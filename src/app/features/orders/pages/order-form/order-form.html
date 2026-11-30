@@ -88,15 +88,18 @@
             </div>
 
             <div class="field">
-              <label>Preço unitário *</label>
+              <label>Preço unitário</label>
 
               <p-inputnumber
                 formControlName="unitPrice"
                 mode="currency"
                 currency="BRL"
                 locale="pt-BR"
-                [min]="0.01"
+                [allowEmpty]="true"
               />
+              @if (item.get('unitPrice')?.hasError('min')) {
+                <small>O preço unitário deve ser de pelo menos R$ 0,01.</small>
+              }
             </div>
 
             <div class="remove">
@@ -125,7 +128,7 @@
           <div class="item-total">
             Total do item:
             <strong>
-              {{ getItemTotal(i) | currency:'BRL':'symbol':'1.2-2' }}
+              {{ (getItemTotal(i) | currency:'BRL':'symbol':'1.2-2') ?? 'Pendente' }}
             </strong>
           </div>
         </div>
@@ -137,7 +140,7 @@
         <span>Total do pedido</span>
 
         <strong>
-          {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2' }}
+          {{ (getOrderTotal() | currency:'BRL':'symbol':'1.2-2') ?? 'Pendente' }}
         </strong>
       </div>
 

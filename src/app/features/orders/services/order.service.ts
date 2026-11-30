@@ -13,7 +13,7 @@ export type OrderStatus =
 export interface OrderItemRequest {
   productId: number;
   quantity: number;
-  unitPrice: number;
+  unitPrice: number | null;
   customDescription: string;
 }
 
@@ -29,8 +29,8 @@ export interface OrderItem {
   productReference: string;
   productName: string;
   quantity: number;
-  unitPrice: number;
-  totalPrice: number;
+  unitPrice: number | null;
+  totalPrice: number | null;
   customDescription: string | null;
 }
 
@@ -41,7 +41,7 @@ export interface Order {
   customerName: string;
   userId: number;
   status: OrderStatus;
-  totalAmount: number;
+  totalAmount: number | null;
   notes: string | null;
   active: boolean;
   createdAt: string;
