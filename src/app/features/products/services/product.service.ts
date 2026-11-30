@@ -31,6 +31,11 @@ export interface ProductDropdown {
   active: boolean;
 }
 
+export type CreateProductRequest = Omit<ProductRequest, 'categoryId'> & (
+  | { categoryId: number; newCategoryName?: never }
+  | { categoryId?: never; newCategoryName: string }
+);
+
 @Injectable({
   providedIn: 'root',
 })
@@ -55,7 +60,7 @@ export class ProductService {
     return this.http.get<Product>(`${this.apiUrl}/${id}`);
   }
 
-  create(request: ProductRequest): Observable<Product> {
+  create(request: CreateProductRequest): Observable<Product> {
     return this.http.post<Product>(this.apiUrl, request);
   }
 
