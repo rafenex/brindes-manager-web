@@ -45,7 +45,7 @@
             />
           </td>
 
-          <td>{{ (order.totalAmount | currency:'BRL':'symbol':'1.2-2') ?? 'Pendente' }}</td>
+          <td>{{ order.totalAmount | currency:'BRL':'symbol':'1.2-2' }}</td>
 
           <td>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
 
