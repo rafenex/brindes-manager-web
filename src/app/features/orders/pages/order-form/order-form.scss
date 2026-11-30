@@ -35,7 +35,8 @@
   gap: 0.5rem;
   margin-bottom: 1.25rem;
 
-  label {
+  label,
+  .field-label {
     font-weight: 500;
     color: var(--app-text);
   }
@@ -69,13 +70,45 @@
 
 .item-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
   align-items: end;
 }
 
-.remove {
-  padding-bottom: 1.25rem;
+.item-actions,
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.item-actions {
+  justify-content: flex-end;
+}
+
+.items-table {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--app-border);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  thead {
+    background: var(--app-surface-secondary);
+  }
+}
+
+.field-error {
+  color: var(--p-red-600);
 }
 
 .actions {
@@ -94,14 +127,6 @@
   .p-inputnumber-input {
     width: 100%;
   }
-}
-
-.item-total {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  font-size: 0.95rem;
 }
 
 .order-total {
@@ -127,9 +152,5 @@
 @media (max-width: 900px) {
   .item-grid {
     grid-template-columns: 1fr;
-  }
-
-  .remove {
-    padding-bottom: 0;
   }
 }

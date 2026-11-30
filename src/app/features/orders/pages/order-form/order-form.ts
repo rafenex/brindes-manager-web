@@ -1,6 +1,5 @@
 import { Component, OnInit } from '@angular/core';
 import {
-  FormArray,
   FormBuilder,
   FormGroup,
   ReactiveFormsModule,
@@ -30,11 +29,9 @@ import {
 } from '../../services/order.service';
 import { CurrencyPipe } from '@angular/common';
 
-interface OrderItemFormValue {
-  productId: number | null;
-  quantity: number | null;
-  unitPrice: number | null;
-  customDescription: string | null;
+interface OrderItemRow extends OrderItemRequest {
+  key: number;
+  productLabel: string;
 }
 
 @Component({
@@ -62,7 +59,8 @@ export class OrderForm implements OnInit {
   }[] = [];
   loading = false;
 
-  form: FormGroup;
+  readonly form: FormGroup;
+  readonly itemForm;
 
   customerOptions: {
     label: string;
@@ -81,7 +79,17 @@ export class OrderForm implements OnInit {
     this.form = this.fb.group({
       customerId: [null as number | null, Validators.required],
       notes: [''],
-      items: this.fb.array([]),
+    });
+
+    this.itemForm = this.fb.group({
+      productId: this.fb.control<number | null>(null, Validators.required),
+      quantity: this.fb.control<number | null>(1, [
+        Validators.required,
+        Validators.min(1),
+        (control) => control.value === null || Number.isInteger(control.value) ? null : { integer: true },
+      ]),
+      unitPrice: this.fb.control<number | null>(null, Validators.min(0.01)),
+      customDescription: this.fb.nonNullable.control('', Validators.maxLength(500)),
     });
 
     const id = this.route.snapshot.paramMap.get('id');
@@ -97,32 +105,90 @@ export class OrderForm implements OnInit {
 
     if (this.orderId) {
       this.loadOrder();
-    } else {
-      this.addItem();
     }
   }
 
-  get items(): FormArray {
-    return this.form.get('items') as FormArray;
+  editingItem: OrderItemRow | null = null;
+  items: OrderItemRow[] = [];
+  editorMessage = '';
+  private nextItemKey = 1;
+
+  private readonly emptyItem = {
+    productId: null as number | null,
+    quantity: 1 as number | null,
+    unitPrice: null as number | null,
+    customDescription: '',
+  };
+
+  private hasUnconfirmedChanges(): boolean {
+    const current = this.itemForm.getRawValue();
+    const initial = this.editingItem ?? this.emptyItem;
+    return current.productId !== initial.productId || current.quantity !== initial.quantity ||
+      current.unitPrice !== initial.unitPrice || current.customDescription !== initial.customDescription;
   }
 
-  addItem(): void {
-    const item = this.fb.group({
-      productId: [null as number | null, Validators.required],
-      quantity: [1, [Validators.required, Validators.min(1)]],
-      unitPrice: [null as number | null, Validators.min(0.01)],
-      customDescription: [''],
-    });
-
-    this.items.push(item);
+  private canLeaveEditor(): boolean {
+    if (this.hasUnconfirmedChanges()) {
+      this.editorMessage = 'Confirme ou descarte as alterações do item antes de continuar.';
+      return false;
+    }
+    return true;
   }
 
-  removeItem(index: number): void {
-    if (this.items.length === 1) {
+  resetItemEditor(): void {
+    this.editingItem = null;
+    this.itemForm.reset(this.emptyItem);
+    this.editorMessage = '';
+  }
+
+  confirmItem(): void {
+    if (this.loading) {
+      return;
+    }
+    this.itemForm.markAllAsTouched();
+    const { productId, quantity, unitPrice, customDescription } = this.itemForm.getRawValue();
+    if (this.itemForm.invalid || productId === null || quantity === null) {
       return;
     }
 
-    this.items.removeAt(index);
+    const values = { quantity, unitPrice, customDescription };
+    const editing = this.editingItem;
+    if (editing) {
+      this.items = this.items.map((item) => item.key === editing.key ? { ...item, ...values } : item);
+    } else {
+      const product = this.products.find((entry) => entry.id === productId && entry.active);
+      if (!product) {
+        this.editorMessage = 'Selecione um produto ativo.';
+        return;
+      }
+      this.items = [...this.items, {
+        key: this.nextItemKey++,
+        productId,
+        productLabel: `${product.reference} - ${product.name}`,
+        ...values,
+      }];
+    }
+    this.resetItemEditor();
+  }
+
+  editItem(item: OrderItemRow): void {
+    if (this.loading || !this.canLeaveEditor()) {
+      return;
+    }
+    this.editingItem = item;
+    const { productId, quantity, unitPrice, customDescription } = item;
+    this.itemForm.reset({ productId, quantity, unitPrice, customDescription });
+    this.editorMessage = '';
+  }
+
+  removeItem(key: number): void {
+    if (this.loading) {
+      return;
+    }
+    this.items = this.items.filter((item) => item.key !== key);
+    if (this.editingItem?.key === key) {
+      this.resetItemEditor();
+    }
   }
 
   loadCustomers(): void {
@@ -178,21 +244,15 @@ export class OrderForm implements OnInit {
           notes: order.notes ?? '',
         });
         this.onCustomerChange(order.customerId);
-        this.items.clear();
-
-        order.items.forEach((item) => {
-          this.items.push(
-            this.fb.group({
-              productId: [item.productId, Validators.required],
-              quantity: [
-                item.quantity,
-                [Validators.required, Validators.min(1)],
-              ],
-              unitPrice: [item.unitPrice, Validators.min(0.01)],
-              customDescription: [item.customDescription ?? ''],
-            }),
-          );
-        });
+        this.items = order.items.map((item) => ({
+          key: this.nextItemKey++,
+          productId: item.productId,
+          productLabel: `${item.productReference} - ${item.productName}`,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          customDescription: item.customDescription ?? '',
+        }));
+        this.resetItemEditor();
 
         this.loading = false;
       },
@@ -204,7 +264,7 @@ export class OrderForm implements OnInit {
   }
 
   save(): void {
-    if (this.form.invalid || this.items.length === 0) {
+    if (this.loading || !this.canLeaveEditor() || this.form.invalid || this.items.length === 0) {
       return;
     }
 
@@ -214,14 +274,11 @@ export class OrderForm implements OnInit {
       return;
     }
 
-    const formItems = value.items as OrderItemFormValue[];
-
-    const items: OrderItemRequest[] = formItems.map((item) => ({
-      productId: item.productId!,
-      quantity: item.quantity!,
-      unitPrice: item.unitPrice,
-      customDescription: item.customDescription ?? '',
-    }));
+    const items: OrderItemRequest[] = this.items.map(
+      ({ productId, quantity, unitPrice, customDescription }) => ({
+        productId, quantity, unitPrice, customDescription,
+      }),
+    );
 
     const request: OrderRequest = {
       customerId: value.customerId,
@@ -260,33 +317,27 @@ export class OrderForm implements OnInit {
     this.router.navigate(['/orders']);
   }
 
-  onProductChange(index: number, productId: number): void {
-    const product = this.products.find((product) => product.id === productId);
-
-    if (!product) {
-      return;
-    }
-
-    this.items.at(index).patchValue({
-      unitPrice: product.basePrice,
-    });
+  onProductChange(productId: number): void {
+    const product = this.products.find((entry) => entry.id === productId);
+    this.itemForm.controls.unitPrice.setValue(product?.basePrice ?? null);
   }
-  getItemTotal(index: number): number | null {
-    const itemForm = this.items.at(index);
-    const quantity = itemForm.get('quantity')?.value ?? 0;
-    const unitPrice: number | null = itemForm.get('unitPrice')?.value ?? null;
 
-    return unitPrice === null ? null : quantity * unitPrice;
+  getItemTotal(item: OrderItemRow): number | null {
+    return item.unitPrice === null ? null : item.quantity * item.unitPrice;
   }
 
   getOrderTotal(): number | null {
+    if (!this.items.length) {
+      return null;
+    }
+
     let total = 0;
-    for (let index = 0; index < this.items.length; index++) {
-      const itemTotal = this.getItemTotal(index);
-      if (itemTotal === null) {
+    for (const item of this.items) {
+      const subtotal = this.getItemTotal(item);
+      if (subtotal === null) {
         return null;
       }
-      total += itemTotal;
+      total += subtotal;
     }
     return total;
   }

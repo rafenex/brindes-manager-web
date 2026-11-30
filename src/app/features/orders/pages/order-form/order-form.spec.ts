@@ -22,13 +22,16 @@ describe('OrderForm optional prices', () => {
     const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
       {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
-    component.addItem();
+    component.products = [{ id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true }];
     component.form.patchValue({ customerId: 7 });
-    component.items.at(0).patchValue({ productId: 2, unitPrice: 0 });
+    component.itemForm.patchValue({ productId: 2, unitPrice: 0 });
+    component.confirmItem();
+    expect(component.items.length).toBe(0);
     component.save();
     expect(service.create).not.toHaveBeenCalled();
 
-    component.items.at(0).patchValue({ unitPrice: null });
+    component.itemForm.patchValue({ unitPrice: null });
+    component.confirmItem();
     expect(component.getOrderTotal()).toBeNull();
     component.save();
     expect(service.create).toHaveBeenCalledOnceWith({
@@ -48,19 +51,40 @@ describe('OrderForm optional prices', () => {
       {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
     component.loadOrder();
-    expect(component.items.at(1).get('unitPrice')?.value).toBeNull();
-    expect(component.getItemTotal(0)).toBe(10);
-    expect(component.getItemTotal(1)).toBeNull();
+    expect(component.items[1].unitPrice).toBeNull();
+    expect(component.getItemTotal(component.items[0])).toBe(10);
+    expect(component.getItemTotal(component.items[1])).toBeNull();
     expect(component.getOrderTotal()).toBeNull();
     component.save();
     expect(service.update.calls.mostRecent().args[1].items.map((item) => item.unitPrice))
       .toEqual([10, null]);
 
-    component.items.at(1).patchValue({ unitPrice: 5 });
+    service.update.calls.reset();
+    component.loading = false;
+    component.editItem(component.items[1]);
+    component.itemForm.patchValue({ unitPrice: 5 });
+    component.save();
+    expect(service.update).not.toHaveBeenCalled();
+    component.editItem(component.items[0]);
+    expect(component.editingItem?.key).toBe(component.items[1].key);
+    component.resetItemEditor();
+    expect(component.items[1].unitPrice).toBeNull();
+    component.editItem(component.items[1]);
+    component.itemForm.patchValue({ unitPrice: 5, productId: 99 });
+    component.confirmItem();
+    expect(component.items.map((item) => item.productId)).toEqual([2, 2]);
     expect(component.getOrderTotal()).toBe(15);
     component.save();
     expect(service.update.calls.mostRecent().args[1].items.map((item) => item.unitPrice))
       .toEqual([10, 5]);
+
+    component.loading = false;
+    component.editItem(component.items[1]);
+    component.removeItem(component.items[0].key);
+    expect(component.editingItem?.key).toBe(component.items[0].key);
+    component.removeItem(component.items[0].key);
+    expect(component.editingItem).toBeNull();
+    expect(component.getOrderTotal()).toBeNull();
   });
 });
 

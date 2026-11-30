@@ -9,7 +9,7 @@
       </p>
     </div>
 
-    <form [formGroup]="form" (ngSubmit)="save()">
+    <div [formGroup]="form">
       <div class="field">
         <label for="customerId">Empresa *</label>
 
@@ -45,122 +45,148 @@
           placeholder="Observações do pedido"
         ></textarea>
       </div>
+    </div>
 
-      <div class="items-header">
-        <h2>Itens</h2>
-
-        <p-button
-          type="button"
-          label="Adicionar produto"
-          icon="pi pi-plus"
-          severity="secondary"
-          (onClick)="addItem()"
-        />
-      </div>
-
-      <div formArrayName="items">
-        @for (item of items.controls; track $index; let i = $index) {
-
-        <div class="item-card" [formGroupName]="i">
-          <div class="item-grid">
-            <div class="field">
-              <label>Produto *</label>
-              <p-select
-                formControlName="productId"
-                [options]="productOptions"
-                optionLabel="label"
-                optionValue="value"
-                optionDisabled="disabled"
-                placeholder="Selecione um produto"
-                appendTo="body"
-                (onChange)="onProductChange(i, $event.value)"
-              />
-            </div>
-
-            <div class="field">
-              <label>Quantidade *</label>
-
-              <p-inputnumber
-                formControlName="quantity"
-                [min]="1"
-                [useGrouping]="false"
-              />
-            </div>
-
-            <div class="field">
-              <label>Preço unitário</label>
-
-              <p-inputnumber
-                formControlName="unitPrice"
-                mode="currency"
-                currency="BRL"
-                locale="pt-BR"
-                [allowEmpty]="true"
-              />
-              @if (item.get('unitPrice')?.hasError('min')) {
-                <small>O preço unitário deve ser de pelo menos R$ 0,01.</small>
-              }
-            </div>
-
-            <div class="remove">
-              <p-button
-                type="button"
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [disabled]="items.length === 1"
-                (onClick)="removeItem(i)"
-              />
-            </div>
-          </div>
-
-          <div class="field">
-            <label>Descrição personalizada</label>
-
-            <textarea
-              pTextarea
-              formControlName="customDescription"
-              rows="2"
-              placeholder="Ex: Caneca branca com logo azul"
-            ></textarea>
-          </div>
-
-          <div class="item-total">
-            Total do item:
-            <strong>
-              {{ getItemTotal(i) | currency:'BRL':'symbol':'1.2-2' }}
-            </strong>
-          </div>
+    <h2 class="items-header">Itens</h2>
+    <form class="item-card" [formGroup]="itemForm" (ngSubmit)="confirmItem()">
+      <div class="item-grid">
+        <div class="field">
+          @if (editingItem; as item) {
+            <span class="field-label">Produto</span>
+            <span>{{ item.productLabel }}</span>
+          } @else {
+            <label for="item-product">Produto *</label>
+            <p-select
+              inputId="item-product"
+              formControlName="productId"
+              [options]="productOptions"
+              optionLabel="label"
+              optionValue="value"
+              optionDisabled="disabled"
+              placeholder="Selecione um produto"
+              appendTo="body"
+              (onChange)="onProductChange($event.value)"
+            />
+            @if (itemForm.controls.productId.touched && itemForm.controls.productId.invalid) {
+              <small class="field-error">Selecione um produto.</small>
+            }
+          }
         </div>
 
+        <div class="field">
+          <label for="item-quantity">Quantidade *</label>
+          <p-inputnumber inputId="item-quantity" formControlName="quantity" [useGrouping]="false" />
+          @if (itemForm.controls.quantity.touched && itemForm.controls.quantity.invalid) {
+            <small class="field-error">Informe uma quantidade inteira a partir de 1.</small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="item-price">Preço unitário</label>
+          <p-inputnumber
+            inputId="item-price"
+            formControlName="unitPrice"
+            mode="currency"
+            currency="BRL"
+            locale="pt-BR"
+            [allowEmpty]="true"
+          />
+          @if (itemForm.controls.unitPrice.hasError('min')) {
+            <small class="field-error">O preço unitário deve ser de pelo menos R$ 0,01.</small>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="item-description">Observação do item</label>
+        <textarea pTextarea id="item-description" formControlName="customDescription" rows="2"></textarea>
+        @if (itemForm.controls.customDescription.hasError('maxlength')) {
+          <small class="field-error">Use até 500 caracteres.</small>
         }
       </div>
 
-      <div class="order-total">
-        <span>Total do pedido</span>
-
-        <strong>
-          {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2' }}
-        </strong>
-      </div>
-
-      <div class="actions">
+      @if (editorMessage) {
+        <p class="field-error" role="status">{{ editorMessage }}</p>
+      }
+      <div class="item-actions">
         <p-button
           type="button"
-          label="Cancelar"
+          [label]="editingItem ? 'Cancelar edição' : 'Limpar campos'"
           severity="secondary"
           [outlined]="true"
-          (onClick)="cancel()"
+          [disabled]="loading"
+          (onClick)="resetItemEditor()"
         />
-
         <p-button
           type="submit"
-          label="Salvar pedido"
-          icon="pi pi-check"
-          [loading]="loading"
-          [disabled]="form.invalid"
+          [label]="editingItem ? 'Confirmar edição' : 'Adicionar produto'"
+          [icon]="editingItem ? 'pi pi-check' : 'pi pi-plus'"
+          [disabled]="loading"
         />
       </div>
     </form>
+
+    <div class="items-table">
+      <table aria-label="Itens do pedido">
+        <thead>
+          <tr>
+            <th scope="col">Produto</th>
+            <th scope="col">Quantidade</th>
+            <th scope="col">Preço unitário</th>
+            <th scope="col">Observação</th>
+            <th scope="col">Subtotal</th>
+            <th scope="col">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items; track item.key) {
+            <tr>
+              <th scope="row">{{ item.productLabel }}</th>
+              <td>{{ item.quantity }}</td>
+              <td>{{ item.unitPrice | currency:'BRL':'symbol':'1.2-2' }}</td>
+              <td>{{ item.customDescription }}</td>
+              <td>{{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2' }}</td>
+              <td>
+                <div class="row-actions">
+                  <p-button type="button" label="Editar" icon="pi pi-pencil" [text]="true"
+                    [disabled]="loading" (onClick)="editItem(item)" />
+                  <p-button type="button" label="Excluir" icon="pi pi-trash" severity="danger"
+                    [text]="true" [disabled]="loading" (onClick)="removeItem(item.key)" />
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">Nenhum item adicionado.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="order-total">
+      <span>Total do pedido</span>
+
+      <strong>
+        {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2' }}
+      </strong>
+    </div>
+
+    <div class="actions">
+      <p-button
+        type="button"
+        label="Cancelar"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cancel()"
+      />
+
+      <p-button
+        type="button"
+        label="Salvar pedido"
+        icon="pi pi-check"
+        [loading]="loading"
+        [disabled]="form.invalid || !items.length || loading"
+        (onClick)="save()"
+      />
+    </div>
   </div>
 </div>
