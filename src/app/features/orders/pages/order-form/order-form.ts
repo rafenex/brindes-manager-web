@@ -110,10 +110,7 @@ export class OrderForm implements OnInit {
     const item = this.fb.group({
       productId: [null as number | null, Validators.required],
       quantity: [1, [Validators.required, Validators.min(1)]],
-      unitPrice: [
-        null as number | null,
-        [Validators.required, Validators.min(0.01)],
-      ],
+      unitPrice: [null as number | null, Validators.min(0.01)],
       customDescription: [''],
     });
 
@@ -191,10 +188,7 @@ export class OrderForm implements OnInit {
                 item.quantity,
                 [Validators.required, Validators.min(1)],
               ],
-              unitPrice: [
-                item.unitPrice,
-                [Validators.required, Validators.min(0.01)],
-              ],
+              unitPrice: [item.unitPrice, Validators.min(0.01)],
               customDescription: [item.customDescription ?? ''],
             }),
           );
@@ -225,7 +219,7 @@ export class OrderForm implements OnInit {
     const items: OrderItemRequest[] = formItems.map((item) => ({
       productId: item.productId!,
       quantity: item.quantity!,
-      unitPrice: item.unitPrice!,
+      unitPrice: item.unitPrice,
       customDescription: item.customDescription ?? '',
     }));
 
@@ -277,20 +271,24 @@ export class OrderForm implements OnInit {
       unitPrice: product.basePrice,
     });
   }
-  getItemTotal(index: number): number {
-    const itemForm = this.items.at(index) as FormGroup;
-
+  getItemTotal(index: number): number | null {
+    const itemForm = this.items.at(index);
     const quantity = itemForm.get('quantity')?.value ?? 0;
-    const unitPrice = itemForm.get('unitPrice')?.value ?? 0;
+    const unitPrice: number | null = itemForm.get('unitPrice')?.value ?? null;
 
-    return quantity * unitPrice;
+    return unitPrice === null ? null : quantity * unitPrice;
   }
 
-  getOrderTotal(): number {
-    return this.items.controls.reduce(
-      (total, _, index) => total + this.getItemTotal(index),
-      0,
-    );
+  getOrderTotal(): number | null {
+    let total = 0;
+    for (let index = 0; index < this.items.length; index++) {
+      const itemTotal = this.getItemTotal(index);
+      if (itemTotal === null) {
+        return null;
+      }
+      total += itemTotal;
+    }
+    return total;
   }
 
   onCustomerChange(customerId: number | null): void {

@@ -1,6 +1,6 @@
 ﻿import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { OrderForm } from './order-form';
 import { Order, OrderService } from '../../services/order.service';
 import { CustomerDropdown, CustomerService } from '../../../customers/services/customer.service';
@@ -14,6 +14,55 @@ const order: Order = { id: 3, code: 'PED-3', customerId: 7, customerName: 'Empre
   status: 'BUDGET', totalAmount: 10, notes: null, active: true, createdAt: '', updatedAt: '',
   items: [{ id: 1, productId: 2, productReference: 'REF', productName: 'Produto', quantity: 1,
     unitPrice: 10, totalPrice: 10, customDescription: null }] };
+
+describe('OrderForm optional prices', () => {
+  it('creates an order with a blank price and rejects an explicit zero', () => {
+    const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
+    service.create.and.returnValue(of(order));
+    const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
+      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
+    component.addItem();
+    component.form.patchValue({ customerId: 7 });
+    component.items.at(0).patchValue({ productId: 2, unitPrice: 0 });
+    component.save();
+    expect(service.create).not.toHaveBeenCalled();
+
+    component.items.at(0).patchValue({ unitPrice: null });
+    expect(component.getOrderTotal()).toBeNull();
+    component.save();
+    expect(service.create).toHaveBeenCalledOnceWith({
+      customerId: 7,
+      notes: '',
+      items: [{ productId: 2, quantity: 1, unitPrice: null, customDescription: '' }],
+    });
+  });
+
+  it('keeps a reopened blank price and preserves the known price when saving', () => {
+    const pendingItem = { ...order.items[0], id: 2, unitPrice: null, totalPrice: null };
+    const pendingOrder = { ...order, items: [order.items[0], pendingItem], totalAmount: null };
+    const service = jasmine.createSpyObj<OrderService>('OrderService', ['findById', 'update']);
+    service.findById.and.returnValue(of(pendingOrder));
+    service.update.and.returnValue(of(pendingOrder));
+    const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
+      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
+    component.loadOrder();
+    expect(component.items.at(1).get('unitPrice')?.value).toBeNull();
+    expect(component.getItemTotal(0)).toBe(10);
+    expect(component.getItemTotal(1)).toBeNull();
+    expect(component.getOrderTotal()).toBeNull();
+    component.save();
+    expect(service.update.calls.mostRecent().args[1].items.map((item) => item.unitPrice))
+      .toEqual([10, null]);
+
+    component.items.at(1).patchValue({ unitPrice: 5 });
+    expect(component.getOrderTotal()).toBe(15);
+    component.save();
+    expect(service.update.calls.mostRecent().args[1].items.map((item) => item.unitPrice))
+      .toEqual([10, 5]);
+  });
+});
 
 describe('OrderForm HU003 address', () => {
   let component: OrderForm;
