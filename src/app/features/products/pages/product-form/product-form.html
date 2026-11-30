@@ -63,6 +63,7 @@
         <label for="categoryId">Categoria *</label>
 
         <p-select
+          #categorySelect
           inputId="categoryId"
           formControlName="categoryId"
           [options]="categoryOptions"
@@ -72,8 +73,34 @@
           placeholder="Selecione uma categoria"
           [loading]="loadingCategories"
           [showClear]="true"
-        />
+          [filter]="true"
+          filterPlaceholder="Buscar categoria"
+          [resetFilterOnHide]="true"
+          (onFilter)="categoryFilter = $event.filter ?? ''"
+          (onHide)="categoryFilter = ''"
+          (onChange)="updateCategoryOptions()"
+        >
+          <ng-template #footer>
+            @if (canCreateCategory) {
+              <p-button type="button" [text]="true" icon="pi pi-plus"
+                [label]="'Criar categoria: ' + categoryName"
+                (onClick)="confirmCategory() && categorySelect.hide(true)" />
+            } @else if (!productId && categoryName && matchingCategory?.active === false) {
+              <small role="status">Já existe uma categoria inativa com esse nome.</small>
+            } @else if (!productId && categoryName.length > 100) {
+              <small role="status">O nome da categoria deve ter no máximo 100 caracteres.</small>
+            }
+          </ng-template>
+        </p-select>
+        @if (categoriesError) {
+          <small role="alert">{{ categoriesError }}</small>
+          <p-button type="button" [text]="true" label="Tentar novamente" (onClick)="loadCategories()" />
+        }
       </div>
+
+      @if (saveError) {
+        <p role="alert">{{ saveError }}</p>
+      }
 
       <div class="actions">
         <p-button
