@@ -128,7 +128,7 @@
           <div class="item-total">
             Total do item:
             <strong>
-              {{ (getItemTotal(i) | currency:'BRL':'symbol':'1.2-2') ?? 'Pendente' }}
+              {{ getItemTotal(i) | currency:'BRL':'symbol':'1.2-2' }}
             </strong>
           </div>
         </div>
@@ -140,7 +140,7 @@
         <span>Total do pedido</span>
 
         <strong>
-          {{ (getOrderTotal() | currency:'BRL':'symbol':'1.2-2') ?? 'Pendente' }}
+          {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2' }}
         </strong>
       </div>
 
