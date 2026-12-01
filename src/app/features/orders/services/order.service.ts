@@ -22,19 +22,17 @@ export interface OrderItemRequest {
 export interface OrderRequest {
   customerId: number;
   notes: string;
-  items: OrderItemRequest[];
+  items: (OrderItemRequest | DraftOrderItem)[];
+  productDrafts?: OrderProductDraft[];
+  categoryDrafts?: { key: string; name: string }[];
 }
 
 type DraftOrderItem = Omit<OrderItemRequest, 'productId'> & { productDraftKey: string };
 export type OrderProductDraft = Omit<ProductRequest, 'categoryId'> & { key: string } &
   ({ categoryId: number } | { categoryDraftKey: string });
-export type CreateOrderRequest = Omit<OrderRequest, 'items' | 'customerId'> & (
+export type CreateOrderRequest = Omit<OrderRequest, 'customerId'> & (
   { customerId: number; customerDraft?: never } | { customerDraft: CustomerRequest; customerId?: never }
-) & {
-  items: (OrderItemRequest | DraftOrderItem)[];
-  productDrafts?: OrderProductDraft[];
-  categoryDrafts?: { key: string; name: string }[];
-};
+);
 
 export interface OrderItem {
   id: number;

@@ -17,6 +17,48 @@ const order: Order = { id: 3, code: 'PED-3', customerId: 7, customerName: 'Empre
     unitPrice: 10, totalPrice: 10, customDescription: null }] };
 
 describe('OrderForm optional prices', () => {
+  it('adds a new product while editing an order and edits only the item details', () => {
+    const service = jasmine.createSpyObj<OrderService>('OrderService', ['findById', 'update', 'create']);
+    service.findById.and.returnValue(of(order));
+    service.update.and.returnValue(of(order));
+    const customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['findAllDropdown']);
+    customers.findAllDropdown.and.returnValue(of([customer()]));
+    const products = jasmine.createSpyObj<ProductService>('ProductService', ['findAllDropdown']);
+    products.findAllDropdown.and.returnValue(of([
+      { id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true },
+    ]));
+    const component = new OrderForm(new FormBuilder(), service, customers, products,
+      jasmine.createSpyObj<Router>('Router', ['navigate']),
+      { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
+    component.ngOnInit();
+
+    component.productFilter = ' Caneca ';
+    expect(component.canCreateProduct).toBeTrue();
+    component.openProductDraft();
+    expect(component.draftForm).toEqual({ name: 'Caneca' });
+    component.confirmProductDraft({
+      reference: 'CAN', name: 'Caneca', basePrice: 10, description: '', categoryId: 8,
+    });
+    const key = component.itemForm.controls.productId.value;
+    component.confirmItem();
+    component.editItem(component.items[1]);
+    component.itemForm.patchValue({ quantity: 2, unitPrice: null, customDescription: 'Logo' });
+    component.confirmItem();
+    component.save();
+
+    expect(service.create).not.toHaveBeenCalled();
+    expect(service.update).toHaveBeenCalledOnceWith(3, {
+      customerId: 7, notes: '',
+      items: [
+        { productId: 2, quantity: 1, unitPrice: 10, customDescription: '' },
+        { productDraftKey: key as string, quantity: 2, unitPrice: null, customDescription: 'Logo' },
+      ],
+      productDrafts: [{ key: key as string, reference: 'CAN', name: 'Caneca', basePrice: 10,
+        description: '', categoryId: 8 }],
+      categoryDrafts: [],
+    });
+  });
+
   it('offers creation only after the customer options recover', () => {
     const customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['findAllDropdown']);
     customers.findAllDropdown.and.returnValues(

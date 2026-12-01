@@ -187,10 +187,6 @@
                 <div class="row-actions">
                   <p-button type="button" label="Editar" icon="pi pi-pencil" [text]="true"
                     [disabled]="loading" (onClick)="editItem(item)" />
-                  @if (isDraft(item.productId)) {
-                    <p-button type="button" label="Editar novo produto" [text]="true"
-                      [disabled]="loading" (onClick)="openProductDraft(item.productId)" />
-                  }
                   @if (isUnavailable(item)) {
                     <p-select [options]="existingProductOptions" optionLabel="label"
                       optionValue="value" optionDisabled="disabled" [filter]="true"
@@ -245,15 +241,9 @@
           (draftCancelled)="customerDialogVisible = false" />
       }
     </p-dialog>
-    <p-dialog [header]="draftKey ? 'Editar novo produto' : 'Novo produto'" [(visible)]="draftVisible" [modal]="true"
+    <p-dialog header="Novo produto" [(visible)]="draftVisible" [modal]="true"
       [style]="{ width: 'min(95vw, 38rem)' }">
       @if (draftVisible && draftForm) {
-        @if (draftKey) {
-          <label for="replace-product">Ou selecione um produto existente</label>
-          <p-select inputId="replace-product" [options]="existingProductOptions" optionLabel="label"
-            optionValue="value" optionDisabled="disabled" [filter]="true"
-            placeholder="Buscar produto existente" (onChange)="useExistingProduct($event.value)" />
-        }
         <app-product-form [draft]="draftForm" [draftCategories]="draftCategories"
           (draftConfirmed)="confirmProductDraft($event)" (draftCancelled)="draftVisible = false" />
       }
