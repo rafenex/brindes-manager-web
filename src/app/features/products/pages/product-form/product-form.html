@@ -34,17 +34,19 @@
         />
       </div>
 
-      <div class="field">
-        <label for="description">Descrição</label>
+      @if (!draft) {
+        <div class="field">
+          <label for="description">Descrição</label>
 
-        <textarea
-          pTextarea
-          id="description"
-          formControlName="description"
-          rows="4"
-          placeholder="Descrição do produto"
-        ></textarea>
-      </div>
+          <textarea
+            pTextarea
+            id="description"
+            formControlName="description"
+            rows="4"
+            placeholder="Descrição do produto"
+          ></textarea>
+        </div>
+      }
 
       <div class="field">
         <label for="basePrice">Preço base *</label>

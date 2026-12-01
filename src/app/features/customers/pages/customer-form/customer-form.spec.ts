@@ -220,6 +220,24 @@ describe('CustomerForm HU003 accessible template', () => {
   });
   afterEach(() => fixture.destroy());
 
+  it('renders only the three customer fields with inset spacing in an order', () => {
+    fixture.componentRef.setInput('draft', { companyName: 'Empresa' });
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(Array.from(root.querySelectorAll('input'), input => input.id))
+      .toEqual(['companyName', 'name', 'phone']);
+    const padding = getComputedStyle(root.querySelector('.form-card')!);
+    expect(parseFloat(padding.paddingLeft)).toBeGreaterThan(0);
+    expect(parseFloat(padding.paddingRight)).toBeGreaterThan(0);
+    expect(parseFloat(padding.paddingTop)).toBeGreaterThan(0);
+    expect(parseFloat(padding.paddingBottom)).toBeGreaterThan(0);
+
+    const confirmed = jasmine.createSpy('confirmed');
+    fixture.componentInstance.draftConfirmed.subscribe(confirmed);
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    expect(confirmed).toHaveBeenCalledWith(jasmine.objectContaining({ companyName: 'Empresa' }));
+  });
+
   it('associates a live notice and keeps fields/save available during lookup', () => {
     fixture.componentInstance.form.patchValue({ companyName: 'Empresa', postalCode: '01001-000' });
     fixture.detectChanges();
@@ -236,6 +254,8 @@ describe('CustomerForm HU003 accessible template', () => {
       expect(root.querySelector(`#${id}`)).not.toBeNull();
     }
     expect(root.querySelector('#address')).toBeNull();
+    expect(root.querySelector('#document')).not.toBeNull();
+    expect(root.querySelector('#email')).not.toBeNull();
     fixture.componentInstance.form.controls.postalCode.setValue('12');
     cep.dispatchEvent(new Event('blur')); fixture.detectChanges();
     expect(notice.textContent).toContain('inválido');
