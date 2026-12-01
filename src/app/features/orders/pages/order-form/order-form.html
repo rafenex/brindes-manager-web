@@ -100,7 +100,7 @@
                 @if (canCreateProduct) {
                   <p-button type="button" [text]="true" icon="pi pi-plus"
                     [label]="'Criar produto: ' + productFilter.trim()"
-                    (onClick)="openProductDraft(); itemProductSelect.hide(true)" />
+                    (onClick)="openProductDraft(productFilter); itemProductSelect.hide(true)" />
                 }
               </ng-template>
             </p-select>
@@ -146,6 +146,10 @@
         <p class="field-error" role="status">{{ editorMessage }}</p>
       }
       <div class="item-actions">
+        @if (orderId && !editingItem) {
+          <p-button type="button" label="Novo produto" icon="pi pi-plus" [outlined]="true"
+            [disabled]="loading || !productsReady" (onClick)="openProductDraft()" />
+        }
         <p-button
           type="button"
           [label]="editingItem ? 'Cancelar edição' : 'Limpar campos'"

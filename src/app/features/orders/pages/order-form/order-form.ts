@@ -248,16 +248,16 @@ export class OrderForm implements OnInit {
       ? { ...row, productId: id, productLabel: `${product.reference} - ${product.name}` } : row);
   }
 
-  openProductDraft(): void {
-    if (!this.canCreateProduct) {
+  openProductDraft(name = ''): void {
+    if (!this.productsReady || this.loading || this.editingItem) {
       return;
     }
-    this.draftForm = { name: this.productFilter.trim() };
+    this.draftForm = { name: name.trim() };
     this.draftVisible = true;
   }
 
   confirmProductDraft(draft: CreateProductRequest): void {
-    const key = String(this.nextDraftKey++);
+    const key = `product-draft-${this.nextDraftKey++}`;
     this.productDrafts.set(key, draft);
     this.itemForm.controls.productId.setValue(key);
     this.discardUnusedDrafts();
