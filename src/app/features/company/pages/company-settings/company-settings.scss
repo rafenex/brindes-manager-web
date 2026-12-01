@@ -1,10 +1,10 @@
 .page {
-  padding: 2rem;
+  padding: var(--app-page-padding);
 }
 
 .form-card {
   max-width: 800px;
-  padding: 2rem;
+  padding: var(--app-card-padding);
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: 12px;
@@ -51,7 +51,7 @@
   margin: 1rem 0;
 
   img {
-    max-width: 220px;
+    max-width: min(220px, 100%);
     max-height: 120px;
     object-fit: contain;
   }

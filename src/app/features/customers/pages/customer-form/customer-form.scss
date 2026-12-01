@@ -1,6 +1,6 @@
 .page {
   min-height: 100vh;
-  padding: 2rem;
+  padding: var(--app-page-padding);
   background: var(--app-bg);
   color: var(--app-text);
 }
@@ -9,7 +9,7 @@
   max-width: 700px;
   margin: 0 auto;
   background: var(--app-surface);
-  padding: 2rem;
+  padding: var(--app-card-padding);
   border: 1px solid var(--app-border);
   border-radius: 12px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);

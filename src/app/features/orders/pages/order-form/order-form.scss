@@ -1,6 +1,6 @@
 .page {
   min-height: 100vh;
-  padding: 2rem;
+  padding: var(--app-page-padding);
   background: var(--app-bg);
   color: var(--app-text);
 }
@@ -9,7 +9,7 @@
   max-width: 1000px;
   margin: 0 auto;
   background: var(--app-surface);
-  padding: 2rem;
+  padding: var(--app-card-padding);
   border: 1px solid var(--app-border);
   border-radius: 12px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
@@ -159,7 +159,20 @@
 }
 
 @media (max-width: 900px) {
+  .item-card {
+    padding: 0.75rem;
+  }
+
   .item-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .items-table table {
+    min-width: 36rem;
+  }
+
+  :host ::ng-deep .items-table .p-button {
+    min-height: 44px;
   }
 }

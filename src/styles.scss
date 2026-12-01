@@ -6,6 +6,8 @@
 
 :root {
   color-scheme: light;
+  --app-page-padding: 2rem;
+  --app-card-padding: 2rem;
 
   --app-bg: #e9edf2;
   --app-surface: #f7f8fa;
@@ -55,5 +57,60 @@ body {
 }
 
 .container {
-  padding: 2rem;
+  padding: var(--app-page-padding);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --app-page-padding: clamp(0.75rem, 3vw, 1.5rem);
+    --app-card-padding: clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .page {
+    overflow-wrap: anywhere;
+  }
+
+  .form-card :is(.actions, .logo-actions, .order-total) {
+    flex-wrap: wrap;
+  }
+
+  .form-card :is(input, textarea, img, .p-select, .p-inputnumber) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  :is(.page, .topbar, .p-dialog) .p-button {
+    min-height: 44px;
+  }
+
+  :is(.page, .p-dialog) :is(.p-inputtext, .p-textarea, .p-select-label) {
+    font-size: 1rem;
+  }
+
+  .table-card {
+    max-width: 100%;
+  }
+
+  .table-card .p-datatable-table {
+    min-width: 38rem;
+    overflow-wrap: normal;
+  }
+
+  .p-dialog {
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .p-dialog .p-dialog-content {
+    padding-inline: var(--app-page-padding);
+  }
+
+  .p-toast {
+    max-width: calc(100vw - 2rem);
+  }
 }

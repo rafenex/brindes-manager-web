@@ -31,6 +31,7 @@ import { Company, CompanyService } from '../../features/company/services/company
 export class MainLayout implements OnInit, OnDestroy {
   company: Company | null = null;
   logoUrl: string | null = null;
+  menuOpen = false;
   private readonly subscriptions = new Subscription();
 
   constructor(
@@ -69,5 +70,12 @@ export class MainLayout implements OnInit, OnDestroy {
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
+  }
+
+  closeMenu(toggle: HTMLButtonElement): void {
+    if (this.menuOpen) {
+      this.menuOpen = false;
+      toggle.focus();
+    }
   }
 }
