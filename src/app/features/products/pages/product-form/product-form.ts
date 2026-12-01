@@ -75,12 +75,6 @@ export class ProductForm implements OnInit {
       ],
       categoryId: [null as number | string | null, Validators.required],
     });
-
-    const id = this.route.snapshot.paramMap.get('id');
-
-    if (id) {
-      this.productId = Number(id);
-    }
   }
 
   ngOnInit(): void {
@@ -90,6 +84,9 @@ export class ProductForm implements OnInit {
       this.form.controls.description.addValidators(Validators.maxLength(500));
       this.form.patchValue({ ...this.draft,
         categoryId: this.draft.categoryId ?? this.draft.newCategoryName ?? null });
+    } else {
+      const id = this.route.snapshot.paramMap.get('id');
+      this.productId = id ? Number(id) : null;
     }
     this.loadCategories();
 
