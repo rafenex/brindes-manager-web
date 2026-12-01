@@ -1,7 +1,7 @@
 <p-toast />
 <p-confirmdialog />
 <div class="layout">
-  <aside class="sidebar">
+  <aside class="sidebar" (keydown.escape)="closeMenu(menuButton)">
     <div class="logo">
       @if (logoUrl) {
         <img [src]="logoUrl" [alt]="company?.name || 'Brindes Manager'" />
@@ -12,39 +12,45 @@
       <span>{{ company?.name || 'Brindes Manager' }}</span>
     </div>
 
-    <nav class="menu">
+    <button #menuButton type="button" class="menu-toggle" aria-controls="main-menu"
+      [attr.aria-expanded]="menuOpen" (click)="menuOpen = !menuOpen">
+      <i class="pi" [class.pi-bars]="!menuOpen" [class.pi-times]="menuOpen" aria-hidden="true"></i>
+      Menu
+    </button>
+
+    <nav id="main-menu" class="menu" aria-label="Navegação principal" [class.expanded]="menuOpen">
       @if (authService.isAdmin()) {
-      <a routerLink="/users" routerLinkActive="active">
+      <a routerLink="/users" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-user"></i>
         Usuários
       </a>
 
-      <a routerLink="/company" routerLinkActive="active">
+      <a routerLink="/company" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-building"></i>
         Empresa
       </a>
       }
 
-      <a routerLink="/dashboard" routerLinkActive="active">
+      <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-home"></i>
         Dashboard
       </a>
 
-      <a routerLink="/customers" routerLinkActive="active">
+      <a routerLink="/customers" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-users"></i>
         Clientes
       </a>
 
-      <a routerLink="/categories" routerLinkActive="active">
+      <a routerLink="/categories" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-tags"></i>
         Categorias
       </a>
-      <a routerLink="/products" routerLinkActive="active">
+      <a routerLink="/products" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-box"></i>
         Produtos
       </a>
 
-      <a routerLink="/orders" routerLinkActive="active">
+      <a routerLink="/orders" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-shopping-cart"></i>
         Pedidos
       </a>

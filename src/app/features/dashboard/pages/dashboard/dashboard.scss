@@ -1,7 +1,7 @@
 .dashboard {
   width: 100%;
   min-height: 100vh;
-  padding: 2rem;
+  padding: var(--app-page-padding);
   box-sizing: border-box;
   background: var(--app-bg);
   color: var(--app-text);

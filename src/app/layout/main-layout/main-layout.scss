@@ -120,3 +120,74 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+.menu-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    display: block;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem var(--app-page-padding);
+    border-right: 0;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .logo {
+    padding: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--app-border);
+    border-radius: 8px;
+    background: var(--app-surface);
+    color: var(--app-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .menu {
+    display: none;
+    grid-column: 1 / -1;
+
+    &.expanded {
+      display: flex;
+    }
+
+    a {
+      min-height: 44px;
+    }
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem var(--app-page-padding);
+  }
+
+  .topbar-user {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .topbar-actions {
+    flex-wrap: wrap;
+  }
+}
