@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { ProductRequest } from '../../products/services/product.service';
 
 export type OrderStatus =
   | 'BUDGET'
@@ -21,6 +22,15 @@ export interface OrderRequest {
   customerId: number;
   notes: string;
   items: OrderItemRequest[];
+}
+
+type DraftOrderItem = Omit<OrderItemRequest, 'productId'> & { productDraftKey: string };
+export type OrderProductDraft = Omit<ProductRequest, 'categoryId'> & { key: string } &
+  ({ categoryId: number } | { categoryDraftKey: string });
+export interface CreateOrderRequest extends Omit<OrderRequest, 'items'> {
+  items: (OrderItemRequest | DraftOrderItem)[];
+  productDrafts?: OrderProductDraft[];
+  categoryDrafts?: { key: string; name: string }[];
 }
 
 export interface OrderItem {
@@ -69,7 +79,7 @@ export class OrderService {
     );
   }
 
-  create(request: OrderRequest): Observable<Order> {
+  create(request: CreateOrderRequest): Observable<Order> {
     return this.http.post<Order>(
       this.apiUrl,
       request

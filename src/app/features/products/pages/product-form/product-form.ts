@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,7 +10,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 
-import { ProductService } from '../../services/product.service';
+import { CreateProductRequest, ProductService } from '../../services/product.service';
 
 import {
   CategoryDropdown,
@@ -32,6 +32,10 @@ import {
   providers: [FilterService],
 })
 export class ProductForm implements OnInit {
+  @Input() draft: Partial<CreateProductRequest> | null = null;
+  @Input() draftCategories: readonly string[] = [];
+  @Output() readonly draftConfirmed = new EventEmitter<CreateProductRequest>();
+  @Output() readonly draftCancelled = new EventEmitter<void>();
   productId: number | null = null;
 
   categoryOptions: {
@@ -80,6 +84,13 @@ export class ProductForm implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.draft) {
+      this.form.controls.reference.addValidators([Validators.pattern(/\S/), Validators.maxLength(50)]);
+      this.form.controls.name.addValidators([Validators.pattern(/\S/), Validators.maxLength(150)]);
+      this.form.controls.description.addValidators(Validators.maxLength(500));
+      this.form.patchValue({ ...this.draft,
+        categoryId: this.draft.categoryId ?? this.draft.newCategoryName ?? null });
+    }
     this.loadCategories();
 
     if (this.productId) {
@@ -145,6 +156,12 @@ export class ProductForm implements OnInit {
     if (typeof selected === 'string') {
       this.categoryOptions.push({ label: `${selected} (nova categoria)`, value: selected, disabled: false });
     }
+    for (const name of this.draftCategories) {
+      if (name !== selected && !this.categories.some(category =>
+        this.normalizeCategoryName(category.name).toLowerCase() === name.toLowerCase())) {
+        this.categoryOptions.push({ label: `${name} (nova categoria)`, value: name, disabled: false });
+      }
+    }
   }
 
   loadProduct(): void {
@@ -196,13 +213,18 @@ export class ProductForm implements OnInit {
       return;
     }
 
+    const creation: CreateProductRequest = typeof category === 'number'
+      ? { ...request, categoryId: category } : { ...request, newCategoryName: category };
+    if (this.draft) {
+      this.draftConfirmed.emit(creation);
+      return;
+    }
+
     this.loading = true;
     this.saveError = '';
     const saveProduct = this.productId && typeof category === 'number'
       ? this.productService.update(this.productId, { ...request, categoryId: category })
-      : this.productService.create(typeof category === 'number'
-        ? { ...request, categoryId: category }
-        : { ...request, newCategoryName: category });
+      : this.productService.create(creation);
 
     saveProduct.subscribe({
       next: () => {
@@ -226,6 +248,10 @@ export class ProductForm implements OnInit {
   }
 
   cancel(): void {
+    if (this.draft) {
+      this.draftCancelled.emit();
+      return;
+    }
     this.router.navigate(['/products']);
   }
 }
