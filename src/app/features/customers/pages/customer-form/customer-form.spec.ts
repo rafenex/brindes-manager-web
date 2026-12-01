@@ -32,6 +32,18 @@ describe('CustomerForm HU003', () => {
   });
   afterEach(() => component.ngOnDestroy());
 
+  it('confirms a local customer with address without saving or navigating', () => {
+    component.draft = { companyName: '  Cliente novo  ', street: 'Rua X', number: '12' };
+    const confirmed = jasmine.createSpy('draftConfirmed');
+    component.draftConfirmed.subscribe(confirmed);
+    component.save();
+    expect(confirmed).toHaveBeenCalledWith(jasmine.objectContaining({
+      companyName: 'Cliente novo', street: 'Rua X', number: '12',
+    }));
+    expect(service.create).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('allows all seven empty fields and invalid CEP without a blocking validator', () => {
     expect(component.form.valid).toBeTrue();
     component.form.controls.postalCode.setValue('abc-12');

@@ -1,11 +1,12 @@
 ﻿import { Component, OnDestroy } from '@angular/core';
+import { EventEmitter, Input, Output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Subscription, TimeoutError } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { CustomerService } from '../../services/customer.service';
+import { CustomerRequest, CustomerService } from '../../services/customer.service';
 
 type LookupField = 'street' | 'neighborhood' | 'city' | 'state';
 const LOOKUP_FIELDS: LookupField[] = ['street', 'neighborhood', 'city', 'state'];
@@ -17,6 +18,24 @@ const LOOKUP_FIELDS: LookupField[] = ['street', 'neighborhood', 'city', 'state']
   styleUrl: './customer-form.scss',
 })
 export class CustomerForm implements OnDestroy {
+  @Input() set draft(value: Partial<CustomerRequest> | null) {
+    this.embedded = value !== null;
+    if (value) {
+      this.form.patchValue({
+        ...value,
+        postalCode: value.postalCode ?? '',
+        street: value.street ?? '',
+        number: value.number ?? '',
+        complement: value.complement ?? '',
+        neighborhood: value.neighborhood ?? '',
+        city: value.city ?? '',
+        state: value.state ?? '',
+      }, { emitEvent: false });
+    }
+  }
+  @Output() readonly draftConfirmed = new EventEmitter<CustomerRequest>();
+  @Output() readonly draftCancelled = new EventEmitter<void>();
+  embedded = false;
   form;
   loading = false;
   saving = false;
@@ -143,6 +162,14 @@ export class CustomerForm implements OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.embedded) {
+      if (!request.companyName.trim() || request.companyName.trim().length > 150) {
+        this.formNotice = 'Informe um nome de empresa com até 150 caracteres.';
+        return;
+      }
+      this.draftConfirmed.emit({ ...request, companyName: request.companyName.trim() });
+      return;
+    }
     this.saving = true;
     this.formNotice = '';
     const save = this.customerId
@@ -159,6 +186,10 @@ export class CustomerForm implements OnDestroy {
 
   cancel(): void {
     this.cancelLookup();
+    if (this.embedded) {
+      this.draftCancelled.emit();
+      return;
+    }
     this.router.navigate(['/customers']);
   }
 

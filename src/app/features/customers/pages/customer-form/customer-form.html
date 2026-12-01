@@ -1,5 +1,6 @@
-<div class="page">
+<div class="page" [class.embedded]="embedded">
   <div class="form-card">
+    @if (!embedded) {
     <div class="header">
       <div>
         <h1>{{ customerId ? 'Editar cliente' : 'Novo cliente' }}</h1>
@@ -11,6 +12,7 @@
       </div>
     </div>
 
+    }
     <form [formGroup]="form" (ngSubmit)="save()">
       <p role="status" aria-live="polite">{{ formNotice }}</p>
       <fieldset [disabled]="loading || saving">
@@ -116,7 +118,7 @@
 
         <p-button
           type="submit"
-          label="Salvar"
+          [label]="embedded ? 'Confirmar cliente' : 'Salvar'"
           icon="pi pi-check"
           [loading]="saving"
           [disabled]="loading || saving || form.invalid"

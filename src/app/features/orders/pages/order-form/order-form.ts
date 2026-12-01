@@ -17,8 +17,10 @@ import { TextareaModule } from 'primeng/textarea';
 
 import {
   CustomerDropdown,
+  CustomerRequest,
   CustomerService,
 } from '../../../customers/services/customer.service';
+import { CustomerForm } from '../../../customers/pages/customer-form/customer-form';
 
 import {
   ProductDropdown,
@@ -48,6 +50,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
     ButtonModule,
     DialogModule,
     ProductForm,
+    CustomerForm,
     InputNumberModule,
     SelectModule,
     TextareaModule,
@@ -60,6 +63,13 @@ export class OrderForm implements OnInit {
   orderId: number | null = null;
   selectedCustomerAddress: string | null = null;
   customers: CustomerDropdown[] = [];
+  readonly newCustomerOption = 'new-customer';
+  customerDraft: CustomerRequest | null = null;
+  customerDialog: Partial<CustomerRequest> | null = null;
+  customerDialogVisible = false;
+  customerFilter = '';
+  customersReady = false;
+  customersError = false;
   products: ProductDropdown[] = [];
   productOptions: {
     label: string;
@@ -82,7 +92,7 @@ export class OrderForm implements OnInit {
 
   customerOptions: {
     label: string;
-    value: number;
+    value: number | string;
     disabled: boolean;
   }[] = [];
 
@@ -95,7 +105,7 @@ export class OrderForm implements OnInit {
     private readonly route: ActivatedRoute,
   ) {
     this.form = this.fb.group({
-      customerId: [null as number | null, Validators.required],
+      customerId: [null as number | string | null, Validators.required],
       notes: [''],
     });
 
@@ -306,23 +316,58 @@ export class OrderForm implements OnInit {
   }
 
   loadCustomers(): void {
+    this.customersReady = false;
+    this.customersError = false;
     this.customerService.findAllDropdown().subscribe({
       next: (customers) => {
         this.customers = customers;
         this.onCustomerChange(this.form.controls['customerId'].value);
 
-        this.customerOptions = customers.map((customer) => ({
+        this.customersReady = true;
+        this.refreshCustomerOptions();
+      },
+      error: () => {
+        this.customersError = true;
+      },
+    });
+  }
+
+  private refreshCustomerOptions(): void {
+    this.customerOptions = this.customers.map((customer) => ({
           label: customer.active
             ? customer.companyName
             : `${customer.companyName} (Inativo)`,
           value: customer.id,
           disabled: !customer.active,
-        }));
-      },
-      error: (error) => {
-        console.error('Erro ao buscar clientes:', error);
-      },
-    });
+    }));
+    if (this.customerDraft) {
+      this.customerOptions.push({
+        label: `${this.customerDraft.companyName} (novo)`,
+        value: this.newCustomerOption,
+        disabled: false,
+      });
+    }
+  }
+
+  get canCreateCustomer(): boolean {
+    const name = this.customerFilter.trim();
+    return !this.orderId && !this.loading && this.customersReady && !!name && name.length <= 150 &&
+      !this.customers.some(customer => customer.active &&
+        customer.companyName.trim().toLowerCase() === name.toLowerCase());
+  }
+
+  openCustomerDialog(edit = false): void {
+    if (this.orderId || this.loading || (!edit && !this.canCreateCustomer)) return;
+    this.customerDialog = edit ? this.customerDraft : { companyName: this.customerFilter.trim() };
+    this.customerDialogVisible = this.customerDialog !== null;
+  }
+
+  confirmCustomer(draft: CustomerRequest): void {
+    this.customerDraft = draft;
+    this.refreshCustomerOptions();
+    this.form.controls['customerId'].setValue(this.newCustomerOption);
+    this.onCustomerChange(this.newCustomerOption);
+    this.customerDialogVisible = false;
   }
 
   loadProducts(): void {
@@ -373,25 +418,27 @@ export class OrderForm implements OnInit {
   }
 
   save(): void {
-    if (this.loading || this.draftVisible || !this.canLeaveEditor() || this.form.invalid || this.items.length === 0) {
+    if (this.loading || this.draftVisible || this.customerDialogVisible || !this.canLeaveEditor() ||
+      this.form.invalid || this.items.length === 0) {
       return;
     }
 
     const value = this.form.getRawValue();
 
-    if (value.customerId === null) {
+    const customerId = value.customerId;
+    if (typeof customerId !== 'number' &&
+      (this.orderId || customerId !== this.newCustomerOption || !this.customerDraft)) {
       return;
     }
 
     const request = {
-      customerId: value.customerId,
       notes: value.notes ?? '',
     };
 
     this.loading = true;
     this.saveError = '';
 
-    if (this.orderId) {
+    if (this.orderId && typeof customerId === 'number') {
       const items: OrderRequest['items'] = [];
       for (const { productId, quantity, unitPrice, customDescription } of this.items) {
         if (typeof productId !== 'number') {
@@ -401,7 +448,7 @@ export class OrderForm implements OnInit {
         }
         items.push({ productId, quantity, unitPrice, customDescription });
       }
-      this.orderService.update(this.orderId, { ...request, items }).subscribe({
+      this.orderService.update(this.orderId, { ...request, customerId, items }).subscribe({
         next: () => {
           this.router.navigate(['/orders']);
         },
@@ -420,7 +467,8 @@ export class OrderForm implements OnInit {
         quantity, unitPrice, customDescription,
       }),
     );
-    this.orderService.create({ ...request, items, ...this.catalogForSave() }).subscribe({
+    const customer = typeof customerId === 'number' ? { customerId } : { customerDraft: this.customerDraft! };
+    this.orderService.create({ ...request, ...customer, items, ...this.catalogForSave() }).subscribe({
       next: () => {
         this.router.navigate(['/orders']);
       },
@@ -488,8 +536,12 @@ export class OrderForm implements OnInit {
     return total;
   }
 
-  onCustomerChange(customerId: number | null): void {
-    const customer = this.customers.find(
+  onCustomerChange(customerId: number | string | null): void {
+    if (customerId !== this.newCustomerOption && this.customerDraft) {
+      this.customerDraft = null;
+      this.refreshCustomerOptions();
+    }
+    const customer = customerId === this.newCustomerOption ? this.customerDraft : this.customers.find(
       (customer) => customer.id === customerId,
     );
 
@@ -497,7 +549,7 @@ export class OrderForm implements OnInit {
       this.selectedCustomerAddress = null;
       return;
     }
-    const text = (value: string | null) => value?.trim() ?? '';
+    const text = (value?: string | null) => value?.trim() ?? '';
     const street = [text(customer.street), text(customer.number)].filter(Boolean).join(', ');
     const city = [text(customer.city), text(customer.state)].filter(Boolean).join('/');
     const rawCode = customer.postalCode ?? '';
