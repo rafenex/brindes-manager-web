@@ -26,21 +26,28 @@ describe('OrderForm optional prices', () => {
     const products = jasmine.createSpyObj<ProductService>('ProductService', ['findAllDropdown']);
     products.findAllDropdown.and.returnValue(of([
       { id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true },
+      { id: 4, reference: 'CAT-4', name: 'Produto do catálogo', basePrice: 40, active: true },
     ]));
     const component = new OrderForm(new FormBuilder(), service, customers, products,
       jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
     component.ngOnInit();
 
+    component.itemForm.controls.productId.setValue(4);
+    component.openProductDraft();
+    expect(component.draftForm).toEqual({ name: '' });
+
     component.productFilter = ' Caneca ';
     expect(component.canCreateProduct).toBeTrue();
-    component.openProductDraft();
+    component.openProductDraft(component.productFilter);
     expect(component.draftForm).toEqual({ name: 'Caneca' });
     component.confirmProductDraft({
       reference: 'CAN', name: 'Caneca', basePrice: 10, description: '', categoryId: 8,
     });
     const key = component.itemForm.controls.productId.value;
+    expect(key).toBe('product-draft-1');
     component.confirmItem();
+    expect(component.items[1].productLabel).toBe('CAN - Caneca');
     component.editItem(component.items[1]);
     component.itemForm.patchValue({ quantity: 2, unitPrice: null, customDescription: 'Logo' });
     component.confirmItem();
