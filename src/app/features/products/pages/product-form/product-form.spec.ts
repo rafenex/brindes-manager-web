@@ -60,7 +60,11 @@ describe('ProductForm category selection', () => {
 });
 
 describe('ProductForm template', () => {
+  let products: jasmine.SpyObj<ProductService>;
+
   beforeEach(async () => {
+    products = jasmine.createSpyObj<ProductService>('ProductService', ['findById']);
+    products.findById.and.returnValue(of());
     await TestBed.configureTestingModule({
       imports: [ProductForm],
       providers: [
@@ -68,19 +72,20 @@ describe('ProductForm template', () => {
         { provide: CategoryService, useValue: { findAllDropdown: () => of([
           { id: 1, name: 'Canecas', active: true },
         ]) } },
-        { provide: ProductService, useValue: {} },
+        { provide: ProductService, useValue: products },
         { provide: Router, useValue: {} },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '4' }) } } },
       ],
     }).compileComponents();
   });
 
-  it('hides description and preserves the required fields in an order', () => {
+  it('preserves the new product fields and ignores the order route ID', () => {
     const fixture = TestBed.createComponent(ProductForm);
     fixture.componentRef.setInput('draft', {
       reference: 'P1', name: 'Produto', basePrice: 10, categoryId: 1,
     });
     fixture.detectChanges();
+    expect(products.findById).not.toHaveBeenCalled();
     const root: HTMLElement = fixture.nativeElement;
     expect(Array.from(root.querySelectorAll('label'), label => label.htmlFor))
       .toEqual(['reference', 'name', 'basePrice', 'categoryId']);
@@ -93,12 +98,15 @@ describe('ProductForm template', () => {
     const confirmed = jasmine.createSpy('confirmed');
     fixture.componentInstance.draftConfirmed.subscribe(confirmed);
     root.querySelector('form')!.dispatchEvent(new Event('submit'));
-    expect(confirmed).toHaveBeenCalledWith(jasmine.objectContaining({ categoryId: 1 }));
+    expect(confirmed).toHaveBeenCalledWith(jasmine.objectContaining({
+      reference: 'P1', name: 'Produto', categoryId: 1,
+    }));
   });
 
-  it('shows description in the full product form', () => {
+  it('loads by route ID and shows description in the full product form', () => {
     const fixture = TestBed.createComponent(ProductForm);
     fixture.detectChanges();
+    expect(products.findById).toHaveBeenCalledOnceWith(4);
     expect(fixture.nativeElement.querySelector('textarea#description')).not.toBeNull();
   });
 });
