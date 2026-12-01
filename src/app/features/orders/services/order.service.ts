@@ -50,6 +50,7 @@ export interface Order {
   code: string;
   customerId: number;
   customerName: string;
+  customerCompanyName?: string | null;
   userId: number;
   status: OrderStatus;
   totalAmount: number | null;
