@@ -17,9 +17,8 @@
     >
       <ng-template pTemplate="header">
         <tr>
-          <th>Código</th>
           <th>Cliente</th>
-          <th>Status</th>
+          <th class="desktop-only">Status</th>
           <th>Total</th>
           <th>Data</th>
           <th>Ações</th>
@@ -28,11 +27,9 @@
 
       <ng-template pTemplate="body" let-order>
         <tr>
-          <td>{{ order.code }}</td>
+          <td>{{ order.customerCompanyName?.trim() || '—' }}</td>
 
-          <td>{{ order.customerName }}</td>
-
-          <td>
+          <td class="desktop-only">
             <p-select
               #statusModel="ngModel"
               [options]="statusOptions"
@@ -76,7 +73,8 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6" class="empty">Nenhum pedido cadastrado.</td>
+          <td colspan="5" class="empty desktop-only">Nenhum pedido cadastrado.</td>
+          <td colspan="4" class="empty mobile-only">Nenhum pedido cadastrado.</td>
         </tr>
       </ng-template>
     </p-table>

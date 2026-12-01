@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { fakeAsync, tick } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { of, Subject, throwError } from 'rxjs';
@@ -37,6 +37,33 @@ describe('OrderList status Pago', () => {
     response.complete();
     expect(list.orders[0].status).toBe('PAID');
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+  });
+
+  it('renders the customer company or a dash and omits the order code', () => {
+    service.findAll.and.returnValue(of([
+      { ...order, customerCompanyName: 'Empresa do cliente' },
+      { ...order, id: 2 },
+      { ...order, id: 3, customerCompanyName: null },
+      { ...order, id: 4, customerCompanyName: '   ' },
+    ]));
+    TestBed.configureTestingModule({
+      imports: [OrderList],
+      providers: [
+        { provide: OrderService, useValue: service },
+        { provide: Router, useValue: {} },
+        { provide: MessageService, useValue: messages },
+        ConfirmationService,
+      ],
+    });
+    const fixture = TestBed.createComponent(OrderList);
+    fixture.detectChanges();
+    const table: HTMLElement = fixture.nativeElement.querySelector('table');
+    const headers = Array.from(table.querySelectorAll('thead th'), cell => cell.textContent?.trim());
+    const customers = Array.from(table.querySelectorAll('tbody tr td:first-child'), cell => cell.textContent?.trim());
+    expect(headers[0]).toBe('Cliente');
+    expect(headers).not.toContain('Código');
+    expect(customers).toEqual(['Empresa do cliente', '—', '—', '—']);
+    expect(table.textContent).not.toContain(order.code);
   });
 
   it('keeps the previous status when the server rejects the change', () => {
