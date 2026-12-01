@@ -81,7 +81,6 @@ export class OrderForm implements OnInit {
   productFilter = '';
   saveError = '';
   draftForm: Partial<CreateProductRequest> | null = null;
-  draftKey: string | null = null;
   draftVisible = false;
   draftCategories: string[] = [];
   private productDrafts = new Map<string, CreateProductRequest>();
@@ -223,13 +222,9 @@ export class OrderForm implements OnInit {
   }
 
   get canCreateProduct(): boolean {
-    return !this.orderId && this.productsReady && !this.loading && !!this.productFilter.trim() &&
+    return this.productsReady && !this.loading && !!this.productFilter.trim() &&
       !this.products.some(product => product.active &&
         product.name.toLowerCase() === this.productFilter.trim().toLowerCase());
-  }
-
-  isDraft(productId: string | number): boolean {
-    return typeof productId === 'string';
   }
 
   get existingProductOptions() {
@@ -253,41 +248,18 @@ export class OrderForm implements OnInit {
       ? { ...row, productId: id, productLabel: `${product.reference} - ${product.name}` } : row);
   }
 
-  openProductDraft(key?: number | string): void {
-    if (this.orderId || this.loading) {
+  openProductDraft(): void {
+    if (!this.canCreateProduct) {
       return;
     }
-    this.draftKey = typeof key === 'string' ? key : null;
-    this.draftForm = this.draftKey ? this.productDrafts.get(this.draftKey) ?? null
-      : { name: this.productFilter.trim() };
-    this.draftVisible = this.draftForm !== null;
+    this.draftForm = { name: this.productFilter.trim() };
+    this.draftVisible = true;
   }
 
   confirmProductDraft(draft: CreateProductRequest): void {
-    const existingKey = this.draftKey;
-    const key = existingKey ?? String(this.nextDraftKey++);
+    const key = String(this.nextDraftKey++);
     this.productDrafts.set(key, draft);
-    if (existingKey) {
-      const label = `${draft.reference} - ${draft.name}`;
-      this.items = this.items.map(item => item.productId === key ? { ...item, productLabel: label } : item);
-    } else {
-      this.itemForm.controls.productId.setValue(key);
-    }
-    this.refreshProductOptions();
-    this.draftVisible = false;
-  }
-
-  useExistingProduct(id: number): void {
-    const product = this.products.find(option => option.id === id && option.active);
-    if (!this.draftKey || !product) {
-      return;
-    }
-    const key = this.draftKey;
-    this.items = this.items.map(item => item.productId === key
-      ? { ...item, productId: id, productLabel: `${product.reference} - ${product.name}` } : item);
-    if (this.itemForm.controls.productId.value === key) {
-      this.itemForm.controls.productId.setValue(id);
-    }
+    this.itemForm.controls.productId.setValue(key);
     this.discardUnusedDrafts();
     this.draftVisible = false;
   }
@@ -431,36 +403,6 @@ export class OrderForm implements OnInit {
       return;
     }
 
-    const request = {
-      notes: value.notes ?? '',
-    };
-
-    this.loading = true;
-    this.saveError = '';
-
-    if (this.orderId && typeof customerId === 'number') {
-      const items: OrderRequest['items'] = [];
-      for (const { productId, quantity, unitPrice, customDescription } of this.items) {
-        if (typeof productId !== 'number') {
-          this.loading = false;
-          this.saveError = 'Selecione produtos do catálogo para editar este pedido.';
-          return;
-        }
-        items.push({ productId, quantity, unitPrice, customDescription });
-      }
-      this.orderService.update(this.orderId, { ...request, customerId, items }).subscribe({
-        next: () => {
-          this.router.navigate(['/orders']);
-        },
-        error: (error) => {
-          console.error('Erro ao editar pedido:', error);
-          this.loading = false;
-        },
-      });
-
-      return;
-    }
-
     const items: CreateOrderRequest['items'] = this.items.map(
       ({ productId, quantity, unitPrice, customDescription }) => ({
         ...(typeof productId === 'number' ? { productId } : { productDraftKey: productId }),
@@ -468,7 +410,17 @@ export class OrderForm implements OnInit {
       }),
     );
     const customer = typeof customerId === 'number' ? { customerId } : { customerDraft: this.customerDraft! };
-    this.orderService.create({ ...request, ...customer, items, ...this.catalogForSave() }).subscribe({
+    const request: Omit<OrderRequest, 'customerId'> = {
+      notes: value.notes ?? '',
+      items,
+      ...this.catalogForSave(),
+    };
+    this.loading = true;
+    this.saveError = '';
+    const save = this.orderId && typeof customerId === 'number'
+      ? this.orderService.update(this.orderId, { ...request, customerId })
+      : this.orderService.create({ ...request, ...customer });
+    save.subscribe({
       next: () => {
         this.router.navigate(['/orders']);
       },
