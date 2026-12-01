@@ -1,4 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { FilterService } from 'primeng/api';
@@ -54,5 +56,49 @@ describe('ProductForm category selection', () => {
     expect(categories.findAllDropdown).toHaveBeenCalledTimes(2);
     expect(form.form.value).toEqual(jasmine.objectContaining({ reference: 'P1', categoryId: null }));
     expect(form.saveError).toContain('Já existe uma categoria');
+  });
+});
+
+describe('ProductForm template', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProductForm],
+      providers: [
+        provideNoopAnimations(),
+        { provide: CategoryService, useValue: { findAllDropdown: () => of([
+          { id: 1, name: 'Canecas', active: true },
+        ]) } },
+        { provide: ProductService, useValue: {} },
+        { provide: Router, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } },
+      ],
+    }).compileComponents();
+  });
+
+  it('hides description and preserves the required fields in an order', () => {
+    const fixture = TestBed.createComponent(ProductForm);
+    fixture.componentRef.setInput('draft', {
+      reference: 'P1', name: 'Produto', basePrice: 10, categoryId: 1,
+    });
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(Array.from(root.querySelectorAll('label'), label => label.htmlFor))
+      .toEqual(['reference', 'name', 'basePrice', 'categoryId']);
+    const padding = getComputedStyle(root.querySelector('.form-card')!);
+    expect(parseFloat(padding.paddingLeft)).toBeGreaterThan(0);
+    expect(parseFloat(padding.paddingRight)).toBeGreaterThan(0);
+    expect(parseFloat(padding.paddingTop)).toBeGreaterThan(0);
+    expect(parseFloat(padding.paddingBottom)).toBeGreaterThan(0);
+
+    const confirmed = jasmine.createSpy('confirmed');
+    fixture.componentInstance.draftConfirmed.subscribe(confirmed);
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    expect(confirmed).toHaveBeenCalledWith(jasmine.objectContaining({ categoryId: 1 }));
+  });
+
+  it('shows description in the full product form', () => {
+    const fixture = TestBed.createComponent(ProductForm);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea#description')).not.toBeNull();
   });
 });

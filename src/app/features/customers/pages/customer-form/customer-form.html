@@ -38,62 +38,64 @@
         />
       </div>
 
-      <div class="field">
-        <label for="postalCode">CEP</label>
-        <input pInputText id="postalCode" formControlName="postalCode"
-          autocomplete="postal-code" placeholder="00000-000"
-          aria-describedby="postal-code-notice" (blur)="onPostalCodeBlur()" />
-        <small id="postal-code-notice" role="status" aria-live="polite" aria-atomic="true">
-          {{ lookupLoading ? 'Consultando CEP…' : postalCodeNotice }}
-        </small>
-      </div>
-      <div class="field">
-        <label for="street">Logradouro</label>
-        <input pInputText id="street" formControlName="street" autocomplete="address-line1" />
-      </div>
-      <div class="field">
-        <label for="number">Número</label>
-        <input pInputText id="number" formControlName="number" autocomplete="off" />
-      </div>
-      <div class="field">
-        <label for="complement">Complemento</label>
-        <input pInputText id="complement" formControlName="complement" autocomplete="address-line2" />
-      </div>
-      <div class="field">
-        <label for="neighborhood">Bairro</label>
-        <input pInputText id="neighborhood" formControlName="neighborhood" autocomplete="off" />
-      </div>
-      <div class="field">
-        <label for="city">Cidade</label>
-        <input pInputText id="city" formControlName="city" autocomplete="address-level2" />
-      </div>
-      <div class="field">
-        <label for="state">UF</label>
-        <input pInputText id="state" formControlName="state" autocomplete="address-level1" />
-      </div>
+      @if (!embedded) {
+        <div class="field">
+          <label for="postalCode">CEP</label>
+          <input pInputText id="postalCode" formControlName="postalCode"
+            autocomplete="postal-code" placeholder="00000-000"
+            aria-describedby="postal-code-notice" (blur)="onPostalCodeBlur()" />
+          <small id="postal-code-notice" role="status" aria-live="polite" aria-atomic="true">
+            {{ lookupLoading ? 'Consultando CEP…' : postalCodeNotice }}
+          </small>
+        </div>
+        <div class="field">
+          <label for="street">Logradouro</label>
+          <input pInputText id="street" formControlName="street" autocomplete="address-line1" />
+        </div>
+        <div class="field">
+          <label for="number">Número</label>
+          <input pInputText id="number" formControlName="number" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="complement">Complemento</label>
+          <input pInputText id="complement" formControlName="complement" autocomplete="address-line2" />
+        </div>
+        <div class="field">
+          <label for="neighborhood">Bairro</label>
+          <input pInputText id="neighborhood" formControlName="neighborhood" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="city">Cidade</label>
+          <input pInputText id="city" formControlName="city" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="state">UF</label>
+          <input pInputText id="state" formControlName="state" autocomplete="address-level1" />
+        </div>
 
-      <div class="field">
-        <label for="document">CPF/CNPJ</label>
+        <div class="field">
+          <label for="document">CPF/CNPJ</label>
 
-        <input
-          pInputText
-          id="document"
-          formControlName="document"
-          placeholder="Documento"
-        />
-      </div>
+          <input
+            pInputText
+            id="document"
+            formControlName="document"
+            placeholder="Documento"
+          />
+        </div>
 
-      <div class="field">
-        <label for="email">E-mail</label>
+        <div class="field">
+          <label for="email">E-mail</label>
 
-        <input
-          pInputText
-          id="email"
-          type="email"
-          formControlName="email"
-          placeholder="cliente@email.com"
-        />
-      </div>
+          <input
+            pInputText
+            id="email"
+            type="email"
+            formControlName="email"
+            placeholder="cliente@email.com"
+          />
+        </div>
+      }
 
       <div class="field">
         <label for="phone">Telefone</label>
