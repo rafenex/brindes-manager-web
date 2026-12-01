@@ -8,6 +8,9 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ProductForm } from '../../../products/pages/product-form/product-form';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
@@ -19,18 +22,22 @@ import {
 
 import {
   ProductDropdown,
+  CreateProductRequest,
   ProductService,
 } from '../../../products/services/product.service';
 
 import {
   OrderItemRequest,
+  CreateOrderRequest,
+  OrderProductDraft,
   OrderRequest,
   OrderService,
 } from '../../services/order.service';
 import { CurrencyPipe } from '@angular/common';
 
-interface OrderItemRow extends OrderItemRequest {
+interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
   key: number;
+  productId: number | string;
   productLabel: string;
 }
 
@@ -39,6 +46,8 @@ interface OrderItemRow extends OrderItemRequest {
   imports: [
     ReactiveFormsModule,
     ButtonModule,
+    DialogModule,
+    ProductForm,
     InputNumberModule,
     SelectModule,
     TextareaModule,
@@ -54,10 +63,19 @@ export class OrderForm implements OnInit {
   products: ProductDropdown[] = [];
   productOptions: {
     label: string;
-    value: number;
+    value: number | string;
     disabled: boolean;
   }[] = [];
   loading = false;
+  productsReady = false;
+  productFilter = '';
+  saveError = '';
+  draftForm: Partial<CreateProductRequest> | null = null;
+  draftKey: string | null = null;
+  draftVisible = false;
+  draftCategories: string[] = [];
+  private productDrafts = new Map<string, CreateProductRequest>();
+  private nextDraftKey = 1;
 
   readonly form: FormGroup;
   readonly itemForm;
@@ -82,7 +100,7 @@ export class OrderForm implements OnInit {
     });
 
     this.itemForm = this.fb.group({
-      productId: this.fb.control<number | null>(null, Validators.required),
+      productId: this.fb.control<number | string | null>(null, Validators.required),
       quantity: this.fb.control<number | null>(1, [
         Validators.required,
         Validators.min(1),
@@ -114,7 +132,7 @@ export class OrderForm implements OnInit {
   private nextItemKey = 1;
 
   private readonly emptyItem = {
-    productId: null as number | null,
+    productId: null as number | string | null,
     quantity: 1 as number | null,
     unitPrice: null as number | null,
     customDescription: '',
@@ -139,6 +157,7 @@ export class OrderForm implements OnInit {
     this.editingItem = null;
     this.itemForm.reset(this.emptyItem);
     this.editorMessage = '';
+    this.discardUnusedDrafts();
   }
 
   confirmItem(): void {
@@ -156,7 +175,8 @@ export class OrderForm implements OnInit {
     if (editing) {
       this.items = this.items.map((item) => item.key === editing.key ? { ...item, ...values } : item);
     } else {
-      const product = this.products.find((entry) => entry.id === productId && entry.active);
+      const product = typeof productId === 'string' ? this.productDrafts.get(productId)
+        : this.products.find((entry) => entry.id === productId && entry.active);
       if (!product) {
         this.editorMessage = 'Selecione um produto ativo.';
         return;
@@ -189,6 +209,100 @@ export class OrderForm implements OnInit {
     if (this.editingItem?.key === key) {
       this.resetItemEditor();
     }
+    this.discardUnusedDrafts();
+  }
+
+  get canCreateProduct(): boolean {
+    return !this.orderId && this.productsReady && !this.loading && !!this.productFilter.trim() &&
+      !this.products.some(product => product.active &&
+        product.name.toLowerCase() === this.productFilter.trim().toLowerCase());
+  }
+
+  isDraft(productId: string | number): boolean {
+    return typeof productId === 'string';
+  }
+
+  get existingProductOptions() {
+    return this.productOptions.filter(option => typeof option.value === 'number');
+  }
+
+  isUnavailable(item: OrderItemRow): boolean {
+    return !this.orderId && this.productsReady && typeof item.productId === 'number' &&
+      !this.products.some(product => product.id === item.productId && product.active);
+  }
+
+  replaceUnavailableItem(item: OrderItemRow, id: number): void {
+    const product = this.products.find(option => option.id === id && option.active);
+    if (!product || !this.isUnavailable(item) || !this.canLeaveEditor()) {
+      return;
+    }
+    if (this.editingItem?.key === item.key) {
+      this.resetItemEditor();
+    }
+    this.items = this.items.map(row => row.key === item.key
+      ? { ...row, productId: id, productLabel: `${product.reference} - ${product.name}` } : row);
+  }
+
+  openProductDraft(key?: number | string): void {
+    if (this.orderId || this.loading) {
+      return;
+    }
+    this.draftKey = typeof key === 'string' ? key : null;
+    this.draftForm = this.draftKey ? this.productDrafts.get(this.draftKey) ?? null
+      : { name: this.productFilter.trim() };
+    this.draftVisible = this.draftForm !== null;
+  }
+
+  confirmProductDraft(draft: CreateProductRequest): void {
+    const existingKey = this.draftKey;
+    const key = existingKey ?? String(this.nextDraftKey++);
+    this.productDrafts.set(key, draft);
+    if (existingKey) {
+      const label = `${draft.reference} - ${draft.name}`;
+      this.items = this.items.map(item => item.productId === key ? { ...item, productLabel: label } : item);
+    } else {
+      this.itemForm.controls.productId.setValue(key);
+    }
+    this.refreshProductOptions();
+    this.draftVisible = false;
+  }
+
+  useExistingProduct(id: number): void {
+    const product = this.products.find(option => option.id === id && option.active);
+    if (!this.draftKey || !product) {
+      return;
+    }
+    const key = this.draftKey;
+    this.items = this.items.map(item => item.productId === key
+      ? { ...item, productId: id, productLabel: `${product.reference} - ${product.name}` } : item);
+    if (this.itemForm.controls.productId.value === key) {
+      this.itemForm.controls.productId.setValue(id);
+    }
+    this.discardUnusedDrafts();
+    this.draftVisible = false;
+  }
+
+  private discardUnusedDrafts(): void {
+    for (const key of this.productDrafts.keys()) {
+      if (this.itemForm.controls.productId.value !== key && !this.items.some(item => item.productId === key)) {
+        this.productDrafts.delete(key);
+      }
+    }
+    this.refreshProductOptions();
+  }
+
+  private refreshProductOptions(): void {
+    this.productOptions = this.products.map(product => ({
+      label: `${product.reference} - ${product.name}${product.active ? '' : ' (Inativo)'}`,
+      value: product.id,
+      disabled: !product.active,
+    }));
+    for (const [key, draft] of this.productDrafts) {
+      this.productOptions.push({ label: `${draft.reference} - ${draft.name} (novo)`, value: key, disabled: false });
+    }
+    this.draftCategories = Array.from(new Map(Array.from(this.productDrafts.values())
+      .flatMap(draft => draft.newCategoryName ? [[draft.newCategoryName.toLowerCase(), draft.newCategoryName] as const] : []))
+      .values());
   }
 
   loadCustomers(): void {
@@ -216,13 +330,8 @@ export class OrderForm implements OnInit {
       next: (products) => {
         this.products = products;
 
-        this.productOptions = products.map((product) => ({
-          label: product.active
-            ? `${product.reference} - ${product.name}`
-            : `${product.reference} - ${product.name} (Inativo)`,
-          value: product.id,
-          disabled: !product.active,
-        }));
+        this.productsReady = true;
+        this.refreshProductOptions();
       },
       error: (error) => {
         console.error('Erro ao buscar produtos:', error);
@@ -264,7 +373,7 @@ export class OrderForm implements OnInit {
   }
 
   save(): void {
-    if (this.loading || !this.canLeaveEditor() || this.form.invalid || this.items.length === 0) {
+    if (this.loading || this.draftVisible || !this.canLeaveEditor() || this.form.invalid || this.items.length === 0) {
       return;
     }
 
@@ -274,22 +383,25 @@ export class OrderForm implements OnInit {
       return;
     }
 
-    const items: OrderItemRequest[] = this.items.map(
-      ({ productId, quantity, unitPrice, customDescription }) => ({
-        productId, quantity, unitPrice, customDescription,
-      }),
-    );
-
-    const request: OrderRequest = {
+    const request = {
       customerId: value.customerId,
       notes: value.notes ?? '',
-      items,
     };
 
     this.loading = true;
+    this.saveError = '';
 
     if (this.orderId) {
-      this.orderService.update(this.orderId, request).subscribe({
+      const items: OrderRequest['items'] = [];
+      for (const { productId, quantity, unitPrice, customDescription } of this.items) {
+        if (typeof productId !== 'number') {
+          this.loading = false;
+          this.saveError = 'Selecione produtos do catálogo para editar este pedido.';
+          return;
+        }
+        items.push({ productId, quantity, unitPrice, customDescription });
+      }
+      this.orderService.update(this.orderId, { ...request, items }).subscribe({
         next: () => {
           this.router.navigate(['/orders']);
         },
@@ -302,24 +414,58 @@ export class OrderForm implements OnInit {
       return;
     }
 
-    this.orderService.create(request).subscribe({
+    const items: CreateOrderRequest['items'] = this.items.map(
+      ({ productId, quantity, unitPrice, customDescription }) => ({
+        ...(typeof productId === 'number' ? { productId } : { productDraftKey: productId }),
+        quantity, unitPrice, customDescription,
+      }),
+    );
+    this.orderService.create({ ...request, items, ...this.catalogForSave() }).subscribe({
       next: () => {
         this.router.navigate(['/orders']);
       },
-      error: (error) => {
-        console.error('Erro ao cadastrar pedido:', error);
+      error: (error: HttpErrorResponse) => {
+        const messages = error.error?.messages;
+        this.saveError = Array.isArray(messages) && messages.length ? messages.join(' ')
+          : 'Não foi possível salvar o pedido.';
+        if (error.status === 409 || error.status === 404) {
+          this.loadProducts();
+        }
         this.loading = false;
       },
     });
+  }
+
+  private catalogForSave(): Pick<CreateOrderRequest, 'productDrafts' | 'categoryDrafts'> {
+    const keys = new Set(this.items.map(item => item.productId));
+    const categories = new Map<string, { key: string; name: string }>();
+    const productDrafts: OrderProductDraft[] = [];
+    for (const [key, draft] of this.productDrafts) {
+      if (!keys.has(key)) {
+        continue;
+      }
+      const { categoryId, newCategoryName, ...fields } = draft;
+      if (categoryId !== undefined) {
+        productDrafts.push({ key, ...fields, categoryId });
+      } else {
+        const nameKey = newCategoryName!.toLowerCase();
+        const category = categories.get(nameKey) ?? { key: String(categories.size + 1), name: newCategoryName! };
+        categories.set(nameKey, category);
+        productDrafts.push({ key, ...fields, categoryDraftKey: category.key });
+      }
+    }
+    return productDrafts.length ? { productDrafts, categoryDrafts: [...categories.values()] } : {};
   }
 
   cancel(): void {
     this.router.navigate(['/orders']);
   }
 
-  onProductChange(productId: number): void {
-    const product = this.products.find((entry) => entry.id === productId);
+  onProductChange(productId: number | string): void {
+    const product = typeof productId === 'string' ? this.productDrafts.get(productId)
+      : this.products.find((entry) => entry.id === productId);
     this.itemForm.controls.unitPrice.setValue(product?.basePrice ?? null);
+    this.discardUnusedDrafts();
   }
 
   getItemTotal(item: OrderItemRow): number | null {

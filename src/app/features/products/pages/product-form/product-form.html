@@ -1,5 +1,6 @@
-<div class="page">
+<div class="page" [class.embedded]="draft">
   <div class="form-card">
+    @if (!draft) {
     <div class="header">
       <h1>{{ productId ? 'Editar produto' : 'Novo produto' }}</h1>
 
@@ -8,6 +9,7 @@
         produto.' }}
       </p>
     </div>
+    }
 
     <form [formGroup]="form" (ngSubmit)="save()">
       <div class="field">
@@ -101,6 +103,9 @@
       @if (saveError) {
         <p role="alert">{{ saveError }}</p>
       }
+      @if (draft && form.invalid && form.touched) {
+        <p role="alert">Confira a referência, o nome, o preço base e a categoria do produto.</p>
+      }
 
       <div class="actions">
         <p-button
@@ -113,7 +118,7 @@
 
         <p-button
           type="submit"
-          label="Salvar"
+          [label]="draft ? 'Confirmar produto' : 'Salvar'"
           icon="pi pi-check"
           [loading]="loading"
           [disabled]="form.invalid"

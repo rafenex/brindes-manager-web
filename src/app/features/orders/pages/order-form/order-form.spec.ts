@@ -1,6 +1,7 @@
 ﻿import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { OrderForm } from './order-form';
 import { Order, OrderService } from '../../services/order.service';
 import { CustomerDropdown, CustomerService } from '../../../customers/services/customer.service';
@@ -16,6 +17,38 @@ const order: Order = { id: 3, code: 'PED-3', customerId: 7, customerName: 'Empre
     unitPrice: 10, totalPrice: 10, customDescription: null }] };
 
 describe('OrderForm optional prices', () => {
+  it('sends linked drafts once and keeps the order after a failed save', () => {
+    const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
+    service.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
+      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
+    component.form.patchValue({ customerId: 7, notes: 'Anotação' });
+    component.confirmProductDraft({ name: 'Caneca', reference: 'A', basePrice: 10,
+      description: '', newCategoryName: 'Brindes' });
+    const first = component.itemForm.controls.productId.value;
+    component.confirmItem();
+    component.itemForm.controls.productId.setValue(first);
+    component.confirmItem();
+    component.confirmProductDraft({ name: 'Bolsa', reference: 'B', basePrice: 10,
+      description: '', newCategoryName: 'BRINDES' });
+    component.confirmItem();
+    component.confirmProductDraft({ name: 'Excluído', reference: 'C', basePrice: 10,
+      description: '', newCategoryName: 'Inutilizada' });
+    component.confirmItem();
+    component.removeItem(component.items[3].key);
+
+    component.save();
+    const request = service.create.calls.mostRecent().args[0];
+    expect(request.productDrafts?.length).toBe(2);
+    expect(request.categoryDrafts?.map(category => category.name)).toEqual(['Brindes']);
+    expect(request.items[0]).toEqual(request.items[1]);
+    expect(request.items.every(item => item.unitPrice === null)).toBeTrue();
+    expect(component.items.length).toBe(3);
+    expect(component.form.get('notes')?.value).toBe('Anotação');
+    expect(component.saveError).toBeTruthy();
+  });
+
   it('creates an order with a blank price and rejects an explicit zero', () => {
     const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
     service.create.and.returnValue(of(order));
