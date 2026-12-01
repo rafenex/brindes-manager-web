@@ -62,3 +62,14 @@ fieldset {
   color: var(--app-muted);
   overflow-wrap: anywhere;
 }
+.page.embedded {
+  padding: 0;
+  min-height: auto;
+  background: transparent;
+
+  .form-card {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+}

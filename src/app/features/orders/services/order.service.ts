@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import type { ProductRequest } from '../../products/services/product.service';
+import type { CustomerRequest } from '../../customers/services/customer.service';
 
 export type OrderStatus =
   | 'BUDGET'
@@ -27,11 +28,13 @@ export interface OrderRequest {
 type DraftOrderItem = Omit<OrderItemRequest, 'productId'> & { productDraftKey: string };
 export type OrderProductDraft = Omit<ProductRequest, 'categoryId'> & { key: string } &
   ({ categoryId: number } | { categoryDraftKey: string });
-export interface CreateOrderRequest extends Omit<OrderRequest, 'items'> {
+export type CreateOrderRequest = Omit<OrderRequest, 'items' | 'customerId'> & (
+  { customerId: number; customerDraft?: never } | { customerDraft: CustomerRequest; customerId?: never }
+) & {
   items: (OrderItemRequest | DraftOrderItem)[];
   productDrafts?: OrderProductDraft[];
   categoryDrafts?: { key: string; name: string }[];
-}
+};
 
 export interface OrderItem {
   id: number;

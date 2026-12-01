@@ -14,6 +14,8 @@
         <label for="customerId">Empresa *</label>
 
         <p-select
+          #customerSelect
+          inputId="customerId"
           formControlName="customerId"
           [options]="customerOptions"
           optionLabel="label"
@@ -21,10 +23,31 @@
           optionDisabled="disabled"
           placeholder="Selecione uma empresa"
           [filter]="true"
+          [showClear]="!orderId"
+          [resetFilterOnHide]="true"
+          filterPlaceholder="Buscar cliente"
           filterBy="label"
           appendTo="body"
           (onChange)="onCustomerChange($event.value)"
-        />
+          (onFilter)="customerFilter = $event.filter ?? ''"
+          (onHide)="customerFilter = ''"
+        >
+          <ng-template #footer>
+            @if (canCreateCustomer) {
+              <p-button type="button" [text]="true" icon="pi pi-plus"
+                [label]="'Criar cliente: ' + customerFilter.trim()"
+                (onClick)="openCustomerDialog(); customerSelect.hide(true)" />
+            }
+          </ng-template>
+        </p-select>
+        @if (customerDraft) {
+          <p-button type="button" [text]="true" label="Editar novo cliente"
+            [disabled]="loading" (onClick)="openCustomerDialog(true)" />
+        }
+        @if (customersError) {
+          <small role="alert">Não foi possível carregar os clientes.</small>
+          <p-button type="button" [text]="true" label="Tentar novamente" (onClick)="loadCustomers()" />
+        }
       </div>
 
       @if (selectedCustomerAddress) {
@@ -215,6 +238,13 @@
     @if (saveError) {
       <p class="field-error" role="alert">{{ saveError }}</p>
     }
+    <p-dialog header="Cadastro de cliente" [(visible)]="customerDialogVisible" [modal]="true"
+      [style]="{ width: 'min(95vw, 46rem)' }">
+      @if (customerDialogVisible && customerDialog) {
+        <app-customer-form [draft]="customerDialog" (draftConfirmed)="confirmCustomer($event)"
+          (draftCancelled)="customerDialogVisible = false" />
+      }
+    </p-dialog>
     <p-dialog [header]="draftKey ? 'Editar novo produto' : 'Novo produto'" [(visible)]="draftVisible" [modal]="true"
       [style]="{ width: 'min(95vw, 38rem)' }">
       @if (draftVisible && draftForm) {

@@ -17,6 +17,59 @@ const order: Order = { id: 3, code: 'PED-3', customerId: 7, customerName: 'Empre
     unitPrice: 10, totalPrice: 10, customDescription: null }] };
 
 describe('OrderForm optional prices', () => {
+  it('offers creation only after the customer options recover', () => {
+    const customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['findAllDropdown']);
+    customers.findAllDropdown.and.returnValues(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+      of([customer()]),
+    );
+    const component = new OrderForm(new FormBuilder(), {} as OrderService, customers,
+      {} as ProductService, {} as Router,
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
+    component.form.patchValue({ customerId: 7, notes: 'Pedido em andamento' });
+    component.customerFilter = 'Outro cliente';
+    component.loadCustomers();
+    expect(component.customersError).toBeTrue();
+    expect(component.canCreateCustomer).toBeFalse();
+    component.loadCustomers();
+    expect(component.customersError).toBeFalse();
+    expect(component.canCreateCustomer).toBeTrue();
+    component.openCustomerDialog();
+    component.customerDialogVisible = false;
+    expect(component.form.value).toEqual({ customerId: 7, notes: 'Pedido em andamento' });
+    expect(component.customerDraft).toBeNull();
+  });
+
+  it('keeps the customer draft after a failed save and discards it on selecting an existing customer', () => {
+    const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
+    service.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
+      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
+    component.products = [{ id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true }];
+    component.customers = [customer()];
+    component.customersReady = true;
+    component.customerFilter = ' empresa ';
+    expect(component.canCreateCustomer).toBeFalse();
+    component.customerFilter = 'Nova empresa';
+    component.openCustomerDialog();
+    expect(component.customerDialog).toEqual({ companyName: 'Nova empresa' });
+    const draft = { companyName: 'Nova empresa', name: '', document: '', email: '', phone: '',
+      postalCode: '', street: 'Rua X', number: '12', complement: '', neighborhood: '', city: '', state: '' };
+    component.confirmCustomer(draft);
+    expect(component.selectedCustomerAddress).toBe('Rua X, 12');
+    component.itemForm.controls.productId.setValue(2);
+    component.confirmItem();
+    component.save();
+    expect(service.create.calls.mostRecent().args[0].customerDraft).toEqual(draft);
+    expect(component.customerDraft).toEqual(draft);
+    component.form.controls['customerId'].setValue(7);
+    component.onCustomerChange(7);
+    component.save();
+    expect(component.customerDraft).toBeNull();
+    expect(service.create.calls.mostRecent().args[0].customerId).toBe(7);
+    expect(service.create.calls.mostRecent().args[0].customerDraft).toBeUndefined();
+  });
   it('sends linked drafts once and keeps the order after a failed save', () => {
     const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
     service.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
