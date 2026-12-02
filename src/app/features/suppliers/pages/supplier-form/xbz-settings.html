@@ -1,0 +1,38 @@
+<section aria-labelledby="xbz-settings-title">
+  <h2 id="xbz-settings-title">Integração XBZ</h2>
+  @if (loading()) {
+    <p role="status">Carregando configuração XBZ…</p>
+  }
+  @if (loaded()) {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="fields">
+        <div>
+          <label for="xbz-cnpj">CNPJ de autenticação</label>
+          <input pInputText id="xbz-cnpj" formControlName="authenticationCnpj" required />
+        </div>
+        <div>
+          <label for="xbz-token">Token XBZ</label>
+          <input pInputText id="xbz-token" type="password" autocomplete="new-password" formControlName="token" />
+          @if (hasToken()) {
+            <p>Token salvo. Deixe em branco para mantê-lo.</p>
+          }
+        </div>
+      </div>
+      @if (quota(); as usage) {
+        <p>Cota local do Brindes Manager</p>
+        <ul>
+          <li>Requisições utilizadas: {{ usage.used }}</li>
+          <li>Requisições restantes: {{ usage.remaining }}</li>
+        </ul>
+      }
+      <div class="actions">
+        <p-button type="submit" label="Salvar configuração" [disabled]="busy()" />
+        <p-button type="button" label="Testar conexão" severity="secondary"
+          [disabled]="busy() || !hasToken()" (onClick)="test()" />
+      </div>
+    </form>
+  }
+  @if (feedback()) {
+    <p role="status">{{ feedback() }}</p>
+  }
+</section>

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { Supplier } from '../../services/supplier.service';
 import { SupplierForm } from './supplier-form';
 
@@ -17,11 +18,12 @@ describe('SupplierForm', () => {
   let messages: MessageService;
   let router: Router;
 
-  function setup(id?: string): SupplierForm {
+  function setup(id?: string, admin = false): SupplierForm {
     TestBed.configureTestingModule({
       imports: [SupplierForm],
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(), MessageService,
+        { provide: AuthService, useValue: { isAdmin: () => admin } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
       ],
     });
@@ -34,6 +36,27 @@ describe('SupplierForm', () => {
   }
 
   afterEach(() => http.verify());
+
+  it('loads XBZ settings for an administrator editing a saved active XBZ supplier', () => {
+    setup('1', true);
+    http.expectOne(url + '/1').flush({ ...supplier, integrationType: 'XBZ' });
+    fixture.detectChanges();
+    http.expectOne(url + '/1/xbz').flush({
+      authenticationCnpj: null, hasToken: false, quota: { used: 0, remaining: 24, limit: 24 },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-xbz-settings')).not.toBeNull();
+  });
+
+  for (const [admin, active] of [[false, true], [true, false]]) {
+    it(`hides XBZ settings with admin=${admin} and active=${active}`, () => {
+      setup('1', admin);
+      http.expectOne(url + '/1').flush({ ...supplier, integrationType: 'XBZ', active });
+      fixture.detectChanges();
+      http.expectNone(url + '/1/xbz');
+      expect(fixture.nativeElement.querySelector('app-xbz-settings')).toBeNull();
+    });
+  }
 
   it('requires a meaningful name and an integration type', () => {
     const page = setup();

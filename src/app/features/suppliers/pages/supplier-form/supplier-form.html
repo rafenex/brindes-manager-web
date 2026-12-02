@@ -58,6 +58,9 @@
           <p-button type="submit" label="Salvar" [loading]="saving()" />
         </div>
       </form>
+      @if (xbzSupplierId(); as supplierId) {
+        <app-xbz-settings [supplierId]="supplierId" />
+      }
     }
   </div>
 </section>
