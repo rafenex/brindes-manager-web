@@ -233,7 +233,9 @@ export class ProductForm implements OnInit {
         this.saveError = Array.isArray(messages) && messages.length
           ? messages.join(' ')
           : 'Não foi possível salvar o produto.';
-        if (error.status === 409 && typeof category === 'string') {
+        const categoryConflict = !Array.isArray(messages) || !messages.length ||
+          messages.some(message => typeof message === 'string' && message.startsWith('Já existe uma categoria'));
+        if (error.status === 409 && typeof category === 'string' && categoryConflict) {
           this.saveError = 'Já existe uma categoria com esse nome. Selecione uma categoria ativa ou informe outro nome.';
           this.form.controls.categoryId.reset();
           this.categoryFilter = '';

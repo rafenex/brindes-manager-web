@@ -1,6 +1,6 @@
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
-import { XbzCatalogService, XbzSyncSummary } from '../../../xbz-catalog/services/xbz-catalog.service';
+import { CatalogService, CatalogSyncSummary } from '../../../catalog/services/catalog.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -30,8 +30,8 @@ const results: Record<XbzOutcome, string> = {
 })
 export class XbzSettingsPanel implements OnInit {
   private readonly service = inject(XbzSettingsService);
-  private readonly catalog = inject(XbzCatalogService);
-  readonly lastSync = signal<XbzSyncSummary | null>(null);
+  private readonly catalog = inject(CatalogService);
+  readonly lastSync = signal<CatalogSyncSummary | null>(null);
   readonly supplierId = input.required<string>();
   readonly form = inject(FormBuilder).nonNullable.group({
     authenticationCnpj: ['', [Validators.required, Validators.pattern(/\S/)]],

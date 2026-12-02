@@ -1,0 +1,179 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter, Router } from '@angular/router';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { Subject, of, throwError } from 'rxjs';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { CatalogList } from './catalog-list';
+import { CatalogPage, CatalogProduct, CatalogService } from '../../services/catalog.service';
+import { ProductService } from '../../../products/services/product.service';
+
+describe('CatalogList', () => {
+  let fixture: ComponentFixture<CatalogList>;
+  let query: jasmine.Spy;
+  let remove: jasmine.Spy;
+  let confirm: jasmine.Spy;
+  let messages: jasmine.Spy;
+  let router: Router;
+  let synced$: Subject<void>;
+  let isAdmin: jasmine.Spy;
+
+  const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1sAAAAASUVORK5CYII=';
+  const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 1 };
+  const manual: CatalogProduct = {
+    id: 1, source: 'MANUAL', reference: 'MAN-1', name: 'Caneca manual', description: 'Feita à mão',
+    active: true, categoryName: 'Manuais', marginPercent: null,
+    variants: [{
+      id: 11, externalCode: null, reference: 'MAN-1', name: 'Caneca manual', description: null,
+      primaryColor: null, secondaryColor: null, sourceCategory: null, sourceSubcategory: null, imageUrl: image,
+      height: null, width: null, depth: null, active: true, sourcePrice: null, salePrice: 25.5,
+      stockQuantity: null, available: null, confirmationStatus: 'PRESENT', supplierName: null,
+    }],
+  };
+  const integrated: CatalogProduct = {
+    id: 2, source: 'XBZ', reference: 'CANECA', name: 'Caneca integrada', description: null,
+    active: true, categoryName: null, marginPercent: 15,
+    variants: [{
+      id: 22, externalCode: '001', reference: null, name: 'Caneca integrada', description: 'Cerâmica',
+      primaryColor: 'Azul', secondaryColor: 'Branco', sourceCategory: 'Canecas', sourceSubcategory: null,
+      imageUrl: null, height: 8, width: null, depth: null, active: true, sourcePrice: 10, salePrice: null,
+      stockQuantity: 5, available: true, confirmationStatus: 'UNCONFIRMED', supplierName: 'XBZ',
+    }],
+  };
+  let page: CatalogPage;
+
+  beforeEach(() => {
+    page = { page: 0, size: 20, totalItems: 21, lastSync, items: [manual, integrated] };
+    query = jasmine.createSpy('query').and.returnValue(of(page));
+    synced$ = new Subject<void>();
+    isAdmin = jasmine.createSpy('isAdmin').and.returnValue(true);
+    remove = jasmine.createSpy('delete').and.returnValue(of(void 0));
+    confirm = jasmine.createSpy('confirm').and.callFake((options: { accept?: () => void }) => options.accept?.());
+    messages = jasmine.createSpy('add');
+    TestBed.configureTestingModule({
+      imports: [CatalogList],
+      providers: [
+        provideNoopAnimations(),
+        provideRouter([]),
+        { provide: CatalogService, useValue: { query, synced$ } },
+        { provide: AuthService, useValue: { isAdmin } },
+        { provide: ProductService, useValue: { delete: remove } },
+        { provide: ConfirmationService, useValue: { confirm } },
+        { provide: MessageService, useValue: { add: messages } },
+      ],
+    });
+    fixture = TestBed.createComponent(CatalogList);
+    router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.resolveTo(true);
+  });
+
+  it('loads both origins with sync summary and localized prices', () => {
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+    expect(query).toHaveBeenCalledWith(0, 20, '', '');
+    expect(text).toContain('2 produtos');
+    expect(text).toContain('Variações sem confirmação de disponibilidade: 1');
+    expect(text).toContain('Manual');
+    expect(text).toContain('Integrado');
+    expect(text).toContain('R$ 25,50');
+    expect(text).toContain('Sem preço');
+    expect(text).toContain('Desconhecido');
+    expect(text).toContain('XBZ');
+    expect(text).not.toContain('Nenhum catálogo integrado importado');
+  });
+
+  it('keeps search, pagination and source filter together', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.search.set(' caneca ');
+    list.applySearch();
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '');
+    list.paginate({ first: 20, rows: 20 });
+    expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '');
+    list.changeSource('XBZ');
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', 'XBZ');
+    list.changeSource('');
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '');
+  });
+
+  it('refreshes the current page and summary following synchronization', () => {
+    fixture.detectChanges();
+    fixture.componentInstance.paginate({ first: 20, rows: 20 });
+    query.and.returnValue(of({ ...page, page: 1, lastSync: { ...lastSync, productCount: 4 } }));
+    synced$.next();
+    expect(query).toHaveBeenCalledWith(1, 20, '', '');
+    expect(fixture.componentInstance.results()?.lastSync?.productCount).toBe(4);
+  });
+
+  it('hides management actions from users without admin access', () => {
+    isAdmin.and.returnValue(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Editar Caneca manual"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Desativar Caneca manual"]')).toBeNull();
+  });
+
+  it('distinguishes the first load without an import from an empty result', () => {
+    query.and.returnValue(of({ ...page, items: [], totalItems: 0, lastSync: null }));
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Nenhum catálogo integrado importado');
+    expect(text).toContain('Nenhum produto encontrado');
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
+
+  it('uses lazy thumbnails and falls back when the image fails', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('img[loading="lazy"]').length).toBe(1);
+    fixture.nativeElement.querySelector('img').dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.thumbnail .pi-image')).not.toBeNull();
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens details with origin price, sale price, stock and supplier', () => {
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button[aria-label="Ver detalhes de Caneca integrada"]').click();
+    fixture.detectChanges();
+    const dialog: HTMLElement = fixture.nativeElement.querySelector('[role="dialog"]');
+    const text = dialog.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Código externo: 001');
+    expect(text).toContain('R$ 10,00');
+    expect(text).toContain('Sem preço');
+    expect(text).toContain('5 unidades');
+    expect(text).toContain('Variação não confirmada');
+    expect(text).toContain('XBZ');
+    expect(text).toContain('Margem: 15%');
+  });
+
+  it('offers creation and manual-only edit and deactivation', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    const button = (label: string) => fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+
+    expect(button('Editar Caneca manual')).not.toBeNull();
+    expect(button('Editar Caneca integrada')).toBeNull();
+    expect(button('Desativar Caneca integrada')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).not.toBeNull();
+
+    button('Editar Caneca manual').click();
+    expect(router.navigate).toHaveBeenCalledWith(['/products', 11, 'edit']);
+
+    button('Desativar Caneca manual').click();
+    expect(confirm).toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith(11);
+    expect(messages).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(list.canManage(integrated)).toBeFalse();
+  });
+
+  it('shows the reference conflict returned when deactivation is refused', () => {
+    remove.and.returnValue(throwError(() => ({ error: { messages: ['Já existe um produto com a referência MAN-1'] } })));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button[aria-label="Desativar Caneca manual"]').click();
+    expect(messages).toHaveBeenCalledWith(jasmine.objectContaining({
+      severity: 'error',
+      detail: 'Já existe um produto com a referência MAN-1',
+    }));
+  });
+});

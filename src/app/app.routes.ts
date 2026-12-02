@@ -1,4 +1,4 @@
-import { XbzCatalogList } from './features/xbz-catalog/pages/xbz-catalog-list/xbz-catalog-list';
+import { CatalogList } from './features/catalog/pages/catalog-list/catalog-list';
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
@@ -11,7 +11,6 @@ import { CustomerList } from './features/customers/pages/customer-list/customer-
 import { CustomerForm } from './features/customers/pages/customer-form/customer-form';
 import { CategoryList } from './features/categories/pages/category-list/category-list';
 import { CategoryForm } from './features/categories/pages/category-form/category-form';
-import { ProductList } from './features/products/pages/product-list/product-list';
 import { ProductForm } from './features/products/pages/product-form/product-form';
 import { OrderList } from './features/orders/pages/order-list/order-list';
 import { OrderForm } from './features/orders/pages/order-form/order-form';
@@ -104,19 +103,22 @@ export const routes: Routes = [
       },
       {
         path: 'xbz-catalog',
-        component: XbzCatalogList,
+        redirectTo: 'products',
+        pathMatch: 'full',
       },
       {
         path: 'products/new',
         component: ProductForm,
+          canActivate: [adminGuard],
       },
       {
         path: 'products/:id/edit',
         component: ProductForm,
+          canActivate: [adminGuard],
       },
       {
         path: 'products',
-        component: ProductList,
+        component: CatalogList,
       },
       {
         path: 'orders/new',

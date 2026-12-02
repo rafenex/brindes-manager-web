@@ -57,6 +57,20 @@ describe('ProductForm category selection', () => {
     expect(form.form.value).toEqual(jasmine.objectContaining({ reference: 'P1', categoryId: null }));
     expect(form.saveError).toContain('Já existe uma categoria');
   });
+
+  it('keeps a new category selected when the product reference conflicts', () => {
+    form.categoryFilter = 'Caneca personalizada';
+    expect(form.confirmCategory()).toBeTrue();
+    const message = 'Já existe um produto com a referência P1';
+    products.create.and.returnValue(throwError(() =>
+      new HttpErrorResponse({ status: 409, error: { messages: [message] } })));
+
+    form.save();
+
+    expect(form.saveError).toBe(message);
+    expect(form.form.controls.categoryId.value).toBe('Caneca personalizada');
+    expect(categories.findAllDropdown).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ProductForm template', () => {

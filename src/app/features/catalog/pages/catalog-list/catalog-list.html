@@ -1,0 +1,222 @@
+<section class="page" aria-labelledby="catalog-title">
+  <header class="page-header">
+    <div>
+      <h1 id="catalog-title">Produtos</h1>
+      <p>Produtos manuais e integrados em um único catálogo.</p>
+    </div>
+    @if (isAdmin()) {
+      <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
+    }
+  </header>
+
+  @if (results()?.lastSync; as sync) {
+    <p class="sync-summary">
+      Última sincronização em {{ sync.completedAt | date:'dd/MM/yyyy HH:mm':undefined:'pt-BR' }} ·
+      {{ sync.productCount | number:'1.0-0':'pt-BR' }} {{ sync.productCount === 1 ? 'produto' : 'produtos' }}
+      @if (sync.unconfirmedVariantCount > 0) {
+        · Variações sem confirmação de disponibilidade:
+        {{ sync.unconfirmedVariantCount | number:'1.0-0':'pt-BR' }}
+      }
+    </p>
+  }
+
+  <div class="table-card">
+    <form class="filters" (ngSubmit)="applySearch()">
+      <div class="search-field">
+        <label for="catalog-search">Nome, referência ou código externo</label>
+        <input id="catalog-search" pInputText name="query" [ngModel]="search()"
+          (ngModelChange)="search.set($event)" />
+      </div>
+      <div class="source-field">
+        <label for="catalog-source">Origem</label>
+        <p-select inputId="catalog-source" name="source" [options]="sourceOptions" optionLabel="label"
+          optionValue="value" [ngModel]="source()" (ngModelChange)="changeSource($event)" />
+      </div>
+      <p-button type="submit" icon="pi pi-search" label="Buscar" />
+    </form>
+
+    @if (loading()) {
+      <p class="status" role="status">Carregando catálogo…</p>
+    }
+    @if (error()) {
+      <p class="status" role="alert">Não foi possível consultar o catálogo.
+        <p-button label="Tentar novamente" [text]="true" (onClick)="retry()" />
+      </p>
+    }
+    @if (results(); as result) {
+      @if (!result.lastSync) {
+        <p class="empty">Nenhum catálogo integrado importado.</p>
+      }
+      @if (!result.items.length) {
+        <p class="empty">Nenhum produto encontrado.</p>
+      } @else {
+        <div class="table-scroll" role="region" aria-label="Produtos do catálogo" tabindex="0">
+          <p-table [value]="result.items" [tableStyle]="{ 'min-width': '56rem' }">
+            <ng-template #header>
+              <tr>
+                <th scope="col">Imagem</th>
+                <th scope="col">Origem</th>
+                <th scope="col">Referência</th>
+                <th scope="col" class="product-column">Produto</th>
+                <th scope="col" class="center">Variações</th>
+                <th scope="col" class="right">Preço de origem</th>
+                <th scope="col" class="right">Preço de venda</th>
+                <th scope="col" class="right">Estoque</th>
+                <th scope="col">Fornecedor</th>
+                <th scope="col" class="center">Ações</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr [class.inactive]="!item.active">
+                <td>
+                  <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item) }" />
+                </td>
+                <td>
+                  <span class="source" [class.manual]="item.source === 'MANUAL'">
+                    {{ item.source === 'MANUAL' ? 'Manual' : 'Integrado' }}
+                  </span>
+                </td>
+                <td>{{ item.reference }}</td>
+                <td class="product-name">
+                  {{ item.name || item.reference }}
+                  @if (!item.active) { <span class="status-note">Inativo</span> }
+                </td>
+                <td class="center">{{ item.variants.length | number:'1.0-0':'pt-BR' }}</td>
+                <td class="right">
+                  {{ originPrice(item) !== null
+                    ? (originPrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR')
+                    : 'Não informado' }}
+                </td>
+                <td class="right">
+                  @if (salePrice(item) !== null) {
+                    {{ salePrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                  } @else {
+                    <span class="status-note">Sem preço</span>
+                  }
+                </td>
+                <td class="right">
+                  {{ stock(item) !== null
+                    ? (stock(item) | number:'1.0-0':'pt-BR') + ' un.'
+                    : 'Desconhecido' }}
+                </td>
+                <td>{{ supplier(item) || '—' }}</td>
+                <td class="center actions">
+                  <p-button icon="pi pi-eye" severity="secondary" [text]="true"
+                    [ariaLabel]="'Ver detalhes de ' + (item.name || item.reference)"
+                    (onClick)="selected.set(item)" />
+                  @if (canEdit(item)) {
+                    <p-button icon="pi pi-pencil" severity="secondary" [text]="true"
+                      [ariaLabel]="'Editar ' + (item.name || item.reference)" (onClick)="edit(item)" />
+                  }
+                  @if (canManage(item)) {
+                    <p-button icon="pi pi-ban" severity="danger" [text]="true"
+                      [ariaLabel]="'Desativar ' + (item.name || item.reference)"
+                      (onClick)="deactivate(item)" />
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        <p-paginator [first]="result.page * result.size" [rows]="result.size" [totalRecords]="result.totalItems"
+          [rowsPerPageOptions]="[20, 50, 100]" (onPageChange)="paginate($event)" />
+      }
+    }
+  </div>
+</section>
+
+<p-dialog [header]="selected()?.name || selected()?.reference || 'Detalhes do produto'"
+  [visible]="selected() !== null" (visibleChange)="!$event && selected.set(null)" [modal]="true"
+  [draggable]="false" [resizable]="false" [style]="{ width: '46rem', maxWidth: 'calc(100vw - 2rem)' }">
+  @if (selected(); as product) {
+    <p class="dialog-meta">
+      {{ product.source === 'MANUAL' ? 'Manual' : 'Integrado' }} · Referência: {{ product.reference }}
+      @if (product.categoryName) { · {{ product.categoryName }} }
+      @if (product.marginPercent !== null) {
+        · Margem: {{ product.marginPercent | number:'1.0-2':'pt-BR' }}%
+      }
+      · {{ product.variants.length | number:'1.0-0':'pt-BR' }}
+      {{ product.variants.length === 1 ? 'variação' : 'variações' }}
+    </p>
+    @if (product.description) { <p class="description">{{ product.description }}</p> }
+    <ul class="variants">
+      @for (variant of product.variants; track variant.id) {
+        <li class="variant">
+          <div class="variant-picture">
+            <ng-container *ngTemplateOutlet="picture; context: { $implicit: variant.imageUrl }" />
+          </div>
+          <div class="variant-content">
+            <h2>{{ variant.name || product.name || product.reference }}</h2>
+            <p class="variant-code">
+              @if (variant.externalCode) { Código externo: {{ variant.externalCode }} }
+              @else { Referência: {{ variant.reference || product.reference }} }
+            </p>
+            @if (variant.description) { <p class="description">{{ variant.description }}</p> }
+            <dl>
+              <div>
+                <dt>Cor</dt>
+                <dd>{{ variant.primaryColor || variant.secondaryColor || 'Não informada' }}
+                  @if (variant.primaryColor && variant.secondaryColor) { / {{ variant.secondaryColor }} }</dd>
+              </div>
+              <div>
+                <dt>Estoque</dt>
+                <dd>
+                  @if (variant.stockQuantity === null) {
+                    Estoque desconhecido
+                  } @else {
+                    {{ variant.stockQuantity | number:'1.0-0':'pt-BR' }} unidades
+                  }
+                  @if (variant.confirmationStatus === 'UNCONFIRMED') {
+                    <span class="status-note">Variação não confirmada</span>
+                  }
+                  @if (variant.confirmationStatus === 'CONFIRMED_ABSENT') {
+                    <span class="status-note">Indisponível na origem</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Preço de origem</dt>
+                <dd>{{ (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') ?? 'Não informado' }}</dd>
+              </div>
+              <div>
+                <dt>Preço de venda</dt>
+                <dd>
+                  @if (variant.salePrice !== null) {
+                    {{ variant.salePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                  } @else {
+                    <span class="status-note">Sem preço</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Fornecedor</dt>
+                <dd>{{ variant.supplierName || 'Não informado' }}</dd>
+              </div>
+              @if (variant.sourceCategory || variant.sourceSubcategory) {
+                <div><dt>Categoria</dt><dd>{{ variant.sourceCategory }} {{ variant.sourceSubcategory }}</dd></div>
+              }
+              @if (variant.height !== null || variant.width !== null || variant.depth !== null) {
+                <div><dt>Dimensões</dt><dd>
+                  @if (variant.height !== null) { <span class="status-note">Altura: {{ variant.height | number:undefined:'pt-BR' }}</span> }
+                  @if (variant.width !== null) { <span class="status-note">Largura: {{ variant.width | number:undefined:'pt-BR' }}</span> }
+                  @if (variant.depth !== null) { <span class="status-note">Profundidade: {{ variant.depth | number:undefined:'pt-BR' }}</span> }
+                </dd></div>
+              }
+            </dl>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</p-dialog>
+
+<ng-template #picture let-url>
+  <div class="thumbnail">
+    @if (url && !failedImages().has(url)) {
+      <img [src]="url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+        (error)="imageFailed(url)" />
+    } @else {
+      <span class="pi pi-image" aria-hidden="true"></span>
+    }
+  </div>
+</ng-template>
