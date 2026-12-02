@@ -46,6 +46,14 @@
         Fornecedores
       </a>
 
+      @if (authService.isAdmin()) {
+        <a routerLink="/integrations" routerLinkActive="active" ariaCurrentWhenActive="page"
+          (click)="closeMenu(menuButton)">
+          <i class="pi pi-link"></i>
+          Integrações
+        </a>
+      }
+
       <a routerLink="/categories" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-tags"></i>
         Categorias

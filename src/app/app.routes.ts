@@ -22,6 +22,8 @@ import { CompanySettings } from './features/company/pages/company-settings/compa
 import { SupplierList } from './features/suppliers/pages/supplier-list/supplier-list';
 import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-form';
 
+import { LojaIntegrada } from './features/integrations/loja-integrada/loja-integrada';
+
 export const routes: Routes = [
   {
     path: 'login',
@@ -54,6 +56,11 @@ export const routes: Routes = [
       {
         path: 'users',
         component: UserList,
+        canActivate: [adminGuard],
+      },
+      {
+        path: 'integrations',
+        component: LojaIntegrada,
         canActivate: [adminGuard],
       },
       {

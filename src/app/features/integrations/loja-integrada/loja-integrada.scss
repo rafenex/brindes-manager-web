@@ -1,0 +1,41 @@
+.page {
+  padding: var(--app-page-padding);
+}
+
+.panel {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  max-width: 50rem;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+.summary, .fields, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+dt, small, .test-date {
+  color: var(--app-muted);
+}
+
+dd {
+  margin: .25rem 0 0;
+}
+
+.fields > div {
+  display: grid;
+  gap: .375rem;
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.test-date {
+  display: block;
+}
