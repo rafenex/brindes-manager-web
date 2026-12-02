@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
-import { Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Subject, catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
 import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
@@ -27,6 +28,7 @@ interface CatalogRequest {
   source: CatalogSource;
   priced: CatalogPricingFilter;
   supplierId: number | null;
+  categoryId: number | null;
 }
 
 @Component({
@@ -52,7 +54,16 @@ export class CatalogList implements OnInit {
   readonly supplierId = signal<number | null>(null);
   readonly supplierOptions = signal<{ label: string; value: number | null }[]>([]);
   readonly supplierError = signal(false);
+  readonly categoryId = signal<number | null>(null);
+  readonly categoriesError = signal(false);
+  private readonly categoriesList = signal<Category[]>([]);
+  readonly categoryOptions = computed(() => [
+    { label: 'Todas', value: null as number | null },
+    ...this.categoriesList()
+      .map(category => ({ label: category.name, value: category.id as number | null })),
+  ]);
   private readonly suppliers = inject(SupplierService);
+  private readonly categories = inject(CategoryService);
   private appliedSearch = '';
   private currentPage = 0;
 
@@ -79,21 +90,41 @@ export class CatalogList implements OnInit {
 
   ngOnInit(): void {
     this.requests.pipe(
-      switchMap(({ page, size, query, source, priced, supplierId }) => (
-        this.orderSelection() ? this.service.query(page, size, query, source, priced, { supplierId })
-          : this.service.query(page, size, query, source, priced)
-      ).pipe(catchError(() => of(null)))),
+      switchMap(({ page, size, query, source, priced, supplierId, categoryId }) => {
+        const hasCategoryFilter = categoryId !== null;
+        const request$ = this.orderSelection() && !hasCategoryFilter
+          ? this.service.query(page, size, query, source, priced, { supplierId })
+          : this.orderSelection() || hasCategoryFilter
+            ? this.service.query(page, size, query, source, priced, {
+                ...(this.orderSelection() && { orderSelection: true, supplierId }),
+                ...(categoryId !== null && { categoryId }),
+              })
+            : this.service.query(page, size, query, source, priced);
+        return request$.pipe(catchError(() => of(null)));
+      }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(result => {
       if (result) this.results.set(result);
       this.error.set(result === null);
       this.loading.set(false);
     });
+    this.loadCategories();
     if (this.orderSelection()) {
       this.loadSuppliers();
     }
-    this.service.synced$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.retry());
+    this.service.synced$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.loadCategories();
+      this.retry();
+    });
     this.load(0);
+  }
+
+  loadCategories(): void {
+    this.categoriesError.set(false);
+    this.categories.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: categories => this.categoriesList.set(categories),
+      error: () => this.categoriesError.set(true),
+    });
   }
 
   loadSuppliers(): void {
@@ -112,6 +143,14 @@ export class CatalogList implements OnInit {
     this.applySearch();
   }
 
+  changeCategory(id: number | null): void {
+    this.categoryId.set(id);
+    this.load(0);
+  }
+
+  categoryLabel(product: CatalogProduct): string | null {
+    return product.categoryName;
+  }
   chooseVariant(product: CatalogProduct, variant: CatalogVariant): void {
     if (product.active && variant.active) {
       this.variantSelected.emit({ product, variant });
@@ -158,7 +197,7 @@ export class CatalogList implements OnInit {
   }
 
   canManage(product: CatalogProduct): boolean {
-    return this.canEdit(product);
+    return product.source === 'MANUAL' && this.canEdit(product);
   }
 
   isAdmin(): boolean {
@@ -166,7 +205,7 @@ export class CatalogList implements OnInit {
   }
 
   canEdit(product: CatalogProduct): boolean {
-    return this.isAdmin() && product.source === 'MANUAL' && product.active && product.variants.length > 0;
+    return this.isAdmin() && (product.source === 'XBZ' || product.active) && product.variants.length > 0;
   }
 
   edit(product: CatalogProduct): void {
@@ -229,6 +268,6 @@ export class CatalogList implements OnInit {
     this.error.set(false);
     if (this.orderSelection()) this.results.set(null);
     this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source(), priced: this.priced(),
-      supplierId: this.supplierId() });
+      supplierId: this.supplierId(), categoryId: this.categoryId() });
   }
 }

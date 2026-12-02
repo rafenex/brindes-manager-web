@@ -45,6 +45,8 @@ export class ProductForm implements OnInit {
   }[] = [];
 
   loading = false;
+  productLoaded = false;
+  integrated = false;
   loadingCategories = false;
   categoriesReady = false;
   categoryFilter = '';
@@ -120,7 +122,8 @@ export class ProductForm implements OnInit {
 
   get matchingCategory(): CategoryDropdown | undefined {
     const name = this.categoryName.toLowerCase();
-    return this.categories.find((category) => this.normalizeCategoryName(category.name).toLowerCase() === name);
+    return this.categories.find((category) =>
+      this.normalizeCategoryName(category.name).toLowerCase() === name);
   }
 
   private normalizeCategoryName(name: string): string {
@@ -144,11 +147,13 @@ export class ProductForm implements OnInit {
   }
 
   updateCategoryOptions(): void {
-    this.categoryOptions = this.categories.map((category) => ({
-      label: category.active ? category.name : `${category.name} (Inativa)`,
-      value: category.id,
-      disabled: !category.active,
-    }));
+    this.categoryOptions = this.categories.map((category) => {
+      return {
+        label: category.active ? category.name : `${category.name} (Inativa)`,
+        value: category.id,
+        disabled: !category.active,
+      };
+    });
     const selected = this.form.controls.categoryId.value;
     if (typeof selected === 'string') {
       this.categoryOptions.push({ label: `${selected} (nova categoria)`, value: selected, disabled: false });
@@ -170,6 +175,14 @@ export class ProductForm implements OnInit {
 
     this.productService.findById(this.productId).subscribe({
       next: (product) => {
+        this.integrated = product.source === 'XBZ';
+        if (this.integrated) {
+          this.form.controls.reference.disable();
+          this.form.controls.name.disable();
+          this.form.controls.description.disable();
+          this.form.controls.basePrice.disable();
+          this.form.controls.categoryId.clearValidators();
+        }
         this.form.patchValue({
           reference: product.reference,
           name: product.name,
@@ -177,22 +190,28 @@ export class ProductForm implements OnInit {
           basePrice: product.basePrice,
           categoryId: product.categoryId,
         });
+        this.productLoaded = true;
 
         this.loading = false;
       },
-      error: (error) => {
-        console.error('Erro ao buscar produto:', error);
+      error: () => {
+        this.saveError = 'Não foi possível carregar o produto.';
         this.loading = false;
       },
     });
   }
 
   save(): void {
-    if (this.form.invalid || this.loading) {
+    if (this.form.invalid || this.loading || (this.productId && !this.productLoaded)) {
       return;
     }
 
     const value = this.form.getRawValue();
+    if (this.productId && this.integrated) {
+      this.saveIntegratedCategory(this.productId,
+        typeof value.categoryId === 'number' ? value.categoryId : null);
+      return;
+    }
 
     if (value.basePrice === null || value.categoryId === null) {
       return;
@@ -242,6 +261,18 @@ export class ProductForm implements OnInit {
           this.updateCategoryOptions();
           this.loadCategories();
         }
+      },
+    });
+  }
+
+  private saveIntegratedCategory(id: number, categoryId: number | null): void {
+    this.loading = true;
+    this.saveError = '';
+    this.productService.updateCategory(id, categoryId).subscribe({
+      next: () => this.router.navigate(['/products']),
+      error: (error: HttpErrorResponse) => {
+        this.loading = false;
+        this.saveError = error.error?.messages?.[0] ?? 'Não foi possível salvar a categoria do produto.';
       },
     });
   }

@@ -7,10 +7,11 @@ export interface Product {
   reference: string;
   name: string;
   description: string | null;
-  basePrice: number;
+  basePrice: number | null;
   active: boolean;
-  categoryId: number;
-  categoryName: string;
+  categoryId: number | null;
+  categoryName: string | null;
+  source: 'MANUAL' | 'XBZ';
   createdAt: string;
   updatedAt: string;
 }
@@ -66,6 +67,10 @@ export class ProductService {
 
   update(id: number, request: ProductRequest): Observable<Product> {
     return this.http.put<Product>(`${this.apiUrl}/${id}`, request);
+  }
+
+  updateCategory(id: number, categoryId: number | null): Observable<void> {
+    return this.http.patch<void>(`${this.apiUrl}/${id}/category`, { categoryId });
   }
 
   delete(id: number): Observable<void> {

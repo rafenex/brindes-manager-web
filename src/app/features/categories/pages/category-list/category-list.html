@@ -25,6 +25,7 @@
       <ng-template pTemplate="header">
         <tr>
           <th>Nome</th>
+          <th>Origem</th>
           <th>Descrição</th>
           <th>Status</th>
           <th>Ações</th>
@@ -34,6 +35,7 @@
       <ng-template pTemplate="body" let-category>
         <tr>
           <td>{{ category.name }}</td>
+          <td>{{ category.source === 'XBZ' ? 'XBZ' : 'Manual' }}</td>
           <td>{{ category.description || '-' }}</td>
           <td>{{ category.active ? 'Ativo' : 'Inativo' }}</td>
 
@@ -57,7 +59,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="4" class="empty">
+          <td colspan="6" class="empty">
             Nenhuma categoria cadastrada.
           </td>
         </tr>

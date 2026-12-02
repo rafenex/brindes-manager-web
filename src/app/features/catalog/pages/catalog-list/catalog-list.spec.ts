@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { Category, CategoryService } from '../../../categories/services/category.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogList } from './catalog-list';
 import { CatalogPage, CatalogProduct, CatalogService } from '../../services/catalog.service';
@@ -14,6 +15,7 @@ import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 describe('CatalogList', () => {
   let fixture: ComponentFixture<CatalogList>;
   let query: jasmine.Spy;
+  let findCategories: jasmine.Spy;
   let remove: jasmine.Spy;
   let confirm: jasmine.Spy;
   let messages: jasmine.Spy;
@@ -24,24 +26,30 @@ describe('CatalogList', () => {
   let synced$: Subject<void>;
   let isAdmin: jasmine.Spy;
 
+  const sampleCategories: Category[] = [
+    { id: 10, name: 'Canecas', description: null, active: true, source: 'XBZ', createdAt: '', updatedAt: '' },
+    { id: 12, name: 'Manuais', description: null, active: true, source: 'MANUAL', createdAt: '', updatedAt: '' },
+    { id: 13, name: 'Garrafas', description: null, active: true, source: 'XBZ', createdAt: '', updatedAt: '' },
+  ];
+
   const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1sAAAAASUVORK5CYII=';
   const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 1 };
   const manual: CatalogProduct = {
     id: 1, source: 'MANUAL', reference: 'MAN-1', name: 'Caneca manual', description: 'Feita à mão',
-    active: true, categoryName: 'Manuais', marginPercent: null,
+    active: true, categoryId: 12, categoryName: 'Manuais', marginPercent: null,
     variants: [{
       id: 11, reference: 'MAN-1', name: 'Caneca manual', description: null,
-      primaryColor: null, secondaryColor: null, sourceCategory: null, sourceSubcategory: null, imageUrl: image,
+      primaryColor: null, secondaryColor: null, sourceCategory: null, imageUrl: image,
       height: null, width: null, depth: null, active: true, sourcePrice: null, salePrice: 25.5,
       stockQuantity: null, available: null, confirmationStatus: 'PRESENT', supplierName: null,
     }],
   };
   const integrated: CatalogProduct = {
     id: 2, source: 'XBZ', reference: 'CANECA', name: 'Caneca integrada', description: null,
-    active: true, categoryName: null, marginPercent: 15,
+    active: true, categoryId: 10, categoryName: 'Canecas', marginPercent: 15,
     variants: [{
       id: 22, reference: 'CANECA-AZ/BCO', name: 'Caneca integrada', description: 'Cerâmica',
-      primaryColor: 'Azul', secondaryColor: 'Branco', sourceCategory: 'Canecas', sourceSubcategory: null,
+      primaryColor: 'Azul', secondaryColor: 'Branco', sourceCategory: 'Canecas',
       imageUrl: null, height: 8, width: null, depth: null, active: true, sourcePrice: 10, salePrice: null,
       stockQuantity: 5, available: true, confirmationStatus: 'UNCONFIRMED', supplierName: 'XBZ',
     }],
@@ -51,6 +59,7 @@ describe('CatalogList', () => {
   beforeEach(() => {
     page = { page: 0, size: 20, totalItems: 21, lastSync, items: [manual, integrated] };
     query = jasmine.createSpy('query').and.returnValue(of(page));
+    findCategories = jasmine.createSpy('findAll').and.returnValue(of(sampleCategories));
     pricing = jasmine.createSpy('pricing');
     previewPricing = jasmine.createSpy('previewPricing');
     savePricing = jasmine.createSpy('savePricing');
@@ -65,6 +74,7 @@ describe('CatalogList', () => {
         provideNoopAnimations(),
         provideRouter([]),
         { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing } },
+        { provide: CategoryService, useValue: { findAll: findCategories } },
         { provide: AuthService, useValue: { isAdmin } },
         { provide: SupplierService, useValue: { findAll: () => of([{ id: 7, name: 'XBZ' }]) } },
         { provide: ProductService, useValue: { delete: remove } },
@@ -223,18 +233,21 @@ describe('CatalogList', () => {
     expect(text).toContain('Margem: 15%');
   });
 
-  it('offers creation and manual-only edit and deactivation', () => {
+  it('offers creation and editing for both sources and deactivation for manual products', () => {
     fixture.detectChanges();
     const list = fixture.componentInstance;
     const button = (label: string) => fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
 
     expect(button('Editar Caneca manual')).not.toBeNull();
-    expect(button('Editar Caneca integrada')).toBeNull();
+    expect(button('Editar Caneca integrada')).not.toBeNull();
     expect(button('Desativar Caneca integrada')).toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).not.toBeNull();
 
     button('Editar Caneca manual').click();
     expect(router.navigate).toHaveBeenCalledWith(['/products', 11, 'edit']);
+
+    button('Editar Caneca integrada').click();
+    expect(router.navigate).toHaveBeenCalledWith(['/products', integrated.variants[0].id, 'edit']);
 
     button('Desativar Caneca manual').click();
     expect(confirm).toHaveBeenCalled();
@@ -252,5 +265,37 @@ describe('CatalogList', () => {
       severity: 'error',
       detail: 'Já existe um produto com a referência MAN-1',
     }));
+  });
+
+  it('displays category in table and details and filters in both modes', () => {
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('Canecas');
+    expect(text).toContain('Manuais');
+
+    const list = fixture.componentInstance;
+    list.changeCategory(10);
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { categoryId: 10 });
+
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { categoryId: 10 });
+
+    list.changeCategory(13);
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { categoryId: 13 });
+
+    synced$.next();
+    expect(findCategories).toHaveBeenCalledTimes(2);
+  });
+
+  it('filters by category in order selection modal', () => {
+    fixture.componentRef.setInput('orderSelection', true);
+    fixture.detectChanges();
+
+    const selector = fixture.componentInstance;
+    selector.changeCategory(10);
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', {
+      orderSelection: true,
+      supplierId: null,
+      categoryId: 10,
+    });
   });
 });

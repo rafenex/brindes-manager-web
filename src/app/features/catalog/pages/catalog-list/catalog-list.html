@@ -37,20 +37,26 @@
       <div class="source-field">
         <label for="catalog-source">Origem</label>
         <p-select inputId="catalog-source" name="source" [options]="sourceOptions" optionLabel="label"
-          optionValue="value" [ngModel]="source()" (ngModelChange)="changeSource($event)" />
+          optionValue="value" [ngModel]="source()" (ngModelChange)="changeSource($event)" appendTo="body" />
+      </div>
+      <div class="source-field">
+        <label for="catalog-category">Categoria</label>
+        <p-select inputId="catalog-category" name="category" [options]="categoryOptions()" optionLabel="label"
+          optionValue="value" placeholder="Todas" [filter]="true" [showClear]="categoryId() !== null"
+          [ngModel]="categoryId()" (ngModelChange)="changeCategory($event)" appendTo="body" />
       </div>
       @if (orderSelection()) {
         <div class="source-field">
           <label for="catalog-supplier">Fornecedor</label>
           <p-select inputId="catalog-supplier" name="supplier" [options]="supplierOptions()"
             optionLabel="label" optionValue="value" placeholder="Todos" [ngModel]="supplierId()"
-            (ngModelChange)="changeSupplier($event)" />
+            (ngModelChange)="changeSupplier($event)" appendTo="body" />
         </div>
       } @else {
       <div class="source-field">
         <label for="catalog-priced">Precificação</label>
         <p-select inputId="catalog-priced" name="priced" [options]="pricingOptions" optionLabel="label"
-          optionValue="value" [ngModel]="priced()" (ngModelChange)="changePricingFilter($event)" />
+          optionValue="value" [ngModel]="priced()" (ngModelChange)="changePricingFilter($event)" appendTo="body" />
       </div>
       }
       <p-button type="submit" icon="pi pi-search" label="Buscar" />
@@ -59,6 +65,11 @@
     @if (orderSelection() && allowProductDraft()) {
       <p-button [label]="search().trim() ? 'Criar produto: ' + search().trim() : 'Novo produto'"
         icon="pi pi-plus" [text]="true" (onClick)="productDraftRequested.emit(search().trim())" />
+    }
+    @if (categoriesError()) {
+      <p class="status" role="alert">Não foi possível carregar as categorias.
+        <p-button label="Tentar novamente" [text]="true" (onClick)="loadCategories()" />
+      </p>
     }
     @if (supplierError()) {
       <p class="status" role="alert">Não foi possível carregar os fornecedores.
@@ -88,6 +99,7 @@
                 <th scope="col">Origem</th>
                 <th scope="col">Referência</th>
                 <th scope="col" class="product-column">Produto</th>
+                <th scope="col">Categoria</th>
                 <th scope="col" class="center">Variações</th>
                 @if (!orderSelection()) { <th scope="col" class="right">Preço de origem</th> }
                 <th scope="col" class="right">Preço de venda</th>
@@ -127,6 +139,7 @@
                   }
                   @if (!item.active) { <span class="status-note">Inativo</span> }
                 </td>
+                <td>{{ categoryLabel(item) || '—' }}</td>
                 <td class="center">{{ item.variants.length | number:'1.0-0':'pt-BR' }}</td>
                 @if (!orderSelection()) {
                 <td class="right">
@@ -200,7 +213,7 @@
   @if (selected(); as product) {
     <p class="dialog-meta">
       {{ product.source === 'MANUAL' ? 'Manual' : 'Integrado' }} · Referência: {{ product.reference }}
-      @if (product.categoryName) { · {{ product.categoryName }} }
+      @if (categoryLabel(product); as cat) { · {{ cat }} }
       @if (!orderSelection() && product.marginPercent !== null) {
         · Margem: {{ product.marginPercent | number:'1.0-2':'pt-BR' }}%
       }
@@ -262,8 +275,8 @@
                 <dt>Fornecedor</dt>
                 <dd>{{ variant.supplierName || 'Não informado' }}</dd>
               </div>
-              @if (variant.sourceCategory || variant.sourceSubcategory) {
-                <div><dt>Categoria</dt><dd>{{ variant.sourceCategory }} {{ variant.sourceSubcategory }}</dd></div>
+              @if (product.categoryName) {
+                <div><dt>Categoria</dt><dd>{{ product.categoryName }}</dd></div>
               }
               @if (variant.height !== null || variant.width !== null || variant.depth !== null) {
                 <div><dt>Dimensões</dt><dd>

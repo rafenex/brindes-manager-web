@@ -15,7 +15,7 @@ describe('ProductForm category selection', () => {
   let categories: jasmine.SpyObj<CategoryService>;
 
   beforeEach(() => {
-    products = jasmine.createSpyObj<ProductService>('ProductService', ['create']);
+    products = jasmine.createSpyObj<ProductService>('ProductService', ['create', 'findById', 'update', 'updateCategory']);
     categories = jasmine.createSpyObj<CategoryService>('CategoryService', ['findAllDropdown']);
     categories.findAllDropdown.and.returnValue(of([
       { id: 1, name: 'Canecas', active: true },
@@ -56,6 +56,31 @@ describe('ProductForm category selection', () => {
     expect(categories.findAllDropdown).toHaveBeenCalledTimes(2);
     expect(form.form.value).toEqual(jasmine.objectContaining({ reference: 'P1', categoryId: null }));
     expect(form.saveError).toContain('Já existe uma categoria');
+  });
+
+  it('loads integrated data as read-only and submits only the category, including a removal', () => {
+    products.findById.and.returnValue(of({
+      id: 7, reference: 'XBZ-7', name: 'Caneca', description: 'Descrição do fornecedor',
+      basePrice: null, active: true, categoryId: 1, categoryName: 'Canecas',
+      source: 'XBZ', createdAt: '', updatedAt: '',
+    }));
+    products.updateCategory.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    form.productId = 7;
+    form.loadProduct();
+
+    expect(form.form.controls.reference.disabled).toBeTrue();
+    expect(form.form.controls.name.disabled).toBeTrue();
+    expect(form.form.controls.description.disabled).toBeTrue();
+    expect(form.form.controls.basePrice.disabled).toBeTrue();
+    expect(form.form.controls.categoryId.enabled).toBeTrue();
+
+    form.save();
+    expect(products.updateCategory).toHaveBeenCalledWith(7, 1);
+    form.form.controls.categoryId.setValue(null);
+    form.save();
+    expect(products.updateCategory).toHaveBeenCalledWith(7, null);
+    expect(products.update).not.toHaveBeenCalled();
+    expect(products.create).not.toHaveBeenCalled();
   });
 
   it('keeps a new category selected when the product reference conflicts', () => {

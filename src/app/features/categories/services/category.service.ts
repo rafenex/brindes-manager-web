@@ -7,6 +7,7 @@ export interface Category {
   name: string;
   description: string | null;
   active: boolean;
+  source: 'MANUAL' | 'XBZ';
   createdAt: string;
   updatedAt: string;
 }

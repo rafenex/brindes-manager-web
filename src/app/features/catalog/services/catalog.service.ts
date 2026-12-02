@@ -36,7 +36,6 @@ export interface CatalogVariant {
   primaryColor: string | null;
   secondaryColor: string | null;
   sourceCategory: string | null;
-  sourceSubcategory: string | null;
   imageUrl: string | null;
   height: number | null;
   width: number | null;
@@ -57,9 +56,16 @@ export interface CatalogProduct {
   name: string | null;
   description: string | null;
   active: boolean;
+  categoryId: number | null;
   categoryName: string | null;
   marginPercent: number | null;
   variants: CatalogVariant[];
+}
+
+export interface CatalogQueryOptions {
+  orderSelection?: boolean;
+  supplierId?: number | null;
+  categoryId?: number | null;
 }
 
 export interface CatalogPage {
@@ -82,11 +88,19 @@ export class CatalogService {
   readonly synced$ = this.syncCompleted.asObservable();
 
   query(page: number, size: number, q = '', source: CatalogSource = '', priced: CatalogPricingFilter = '',
-    selection?: { supplierId: number | null }) {
+    options?: CatalogQueryOptions) {
+    const orderSelection = options?.orderSelection ?? (options?.supplierId !== undefined);
     return this.http.get<CatalogPage>('/api/catalog', {
-      params: { page, size, q, ...(source && { source }), ...(priced && { priced }),
-        ...(selection && { orderSelection: true }),
-        ...(selection?.supplierId != null && { supplierId: selection.supplierId }) },
+      params: {
+        page,
+        size,
+        q,
+        ...(source && { source }),
+        ...(priced && { priced }),
+        ...(orderSelection && { orderSelection: true }),
+        ...(options?.supplierId != null && { supplierId: options.supplierId }),
+        ...(options?.categoryId != null && { categoryId: options.categoryId }),
+      },
     });
   }
 
