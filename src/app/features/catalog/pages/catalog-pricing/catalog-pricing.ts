@@ -69,6 +69,11 @@ export class CatalogPricingDialog implements OnInit {
     return draft && draft.variantId === variantId ? draft.value : fallback;
   }
 
+  priceAnchor(pricing: CatalogPricing) {
+    return pricing.variants.reduce<CatalogPricing['variants'][number] | null>((anchor, variant) =>
+      (variant.sourcePrice ?? 0) > (anchor?.sourcePrice ?? 0) ? variant : anchor, null);
+  }
+
   save(): void {
     const current = this.current();
     const input = this.pricingInput();

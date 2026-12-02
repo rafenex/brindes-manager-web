@@ -4,16 +4,12 @@
     <div class="header">
       <h1>{{ productId ? 'Editar produto' : 'Novo produto' }}</h1>
 
-      <p>
-        {{ integrated ? 'Altere ou remova a categoria do produto integrado.' : productId ? 'Atualize os dados do produto.' : 'Cadastre um novo
-        produto.' }}
-      </p>
     </div>
     }
 
     <form [formGroup]="form" (ngSubmit)="save()">
       <div class="field">
-        <label for="reference">Referência{{ integrated ? '' : ' *' }}</label>
+        <label for="reference">Referência *</label>
 
         <input
           pInputText
@@ -24,7 +20,7 @@
       </div>
 
       <div class="field">
-        <label for="name">Nome{{ integrated ? '' : ' *' }}</label>
+        <label for="name">Nome *</label>
 
         <input
           pInputText
@@ -48,8 +44,19 @@
         </div>
       }
 
+      @if (!draft) {
+        <div class="field">
+          <label for="sourcePrice">Preço de origem</label>
+          <p-inputnumber inputId="sourcePrice" formControlName="sourcePrice"
+            mode="currency" currency="BRL" locale="pt-BR" [min]="0"
+            [minFractionDigits]="2" [maxFractionDigits]="2" />
+          @if (integrated) {
+            <small>Atualizado pelo fornecedor. Exibe o maior preço de origem entre as variações visíveis.</small>
+          }
+        </div>
+      }
       <div class="field">
-        <label for="basePrice">{{ integrated ? 'Preço do fornecedor' : 'Preço base *' }}</label>
+        <label for="basePrice">Preço de venda{{ integrated ? '' : ' *' }}</label>
 
         <p-inputnumber
           inputId="basePrice"
@@ -61,6 +68,9 @@
           [minFractionDigits]="2"
           [maxFractionDigits]="2"
         />
+        @if (!draft && marginPercent !== null) {
+          <small>Margem sobre a venda: {{ marginPercent | number:'1.0-4':'pt-BR' }}%</small>
+        }
       </div>
 
       <div class="field">
@@ -101,6 +111,59 @@
           <p-button type="button" [text]="true" label="Tentar novamente" (onClick)="loadCategories()" />
         }
       </div>
+
+      @if (!draft) {
+        <app-product-images label="Imagens do produto" prefix="product-image" [(urls)]="imageUrls" />
+        <section class="product-variations" aria-label="Variações do produto">
+          <div class="section-header">
+            <h2>Variações</h2>
+            <p-button type="button" label="Adicionar variação" icon="pi pi-plus" [outlined]="true"
+              (onClick)="addVariant()" [disabled]="loading" />
+          </div>
+          @if (!variants.length) {
+            <div class="field">
+              <label for="simple-stock">Estoque</label>
+              <p-inputnumber inputId="simple-stock" [min]="0" [maxFractionDigits]="0"
+                [(ngModel)]="simpleStock" [ngModelOptions]="{ standalone: true }"
+                [disabled]="simpleVariant?.integrated === true" />
+            </div>
+          }
+          @for (variant of variants; track variant; let index = $index) {
+            <fieldset class="variant-card">
+              <legend>Variação {{ index + 1 }}</legend>
+              <div class="variant-fields">
+                <div class="field">
+                  <label [for]="'variant-reference-' + index">Referência da variação</label>
+                  <input pInputText [id]="'variant-reference-' + index" maxlength="150"
+                    [(ngModel)]="variant.reference" [ngModelOptions]="{ standalone: true }" />
+                </div>
+                <div class="field">
+                  <label [for]="'variant-color-' + index">Cor</label>
+                  <input pInputText [id]="'variant-color-' + index" maxlength="100"
+                    [(ngModel)]="variant.color" [ngModelOptions]="{ standalone: true }" />
+                </div>
+                <div class="field">
+                  <label [for]="'variant-size-' + index">Tamanho</label>
+                  <input pInputText [id]="'variant-size-' + index" maxlength="100"
+                    [(ngModel)]="variant.size" [ngModelOptions]="{ standalone: true }" />
+                </div>
+                <div class="field">
+                  <label [for]="'variant-stock-' + index">Estoque</label>
+                  <p-inputnumber [inputId]="'variant-stock-' + index" [min]="0" [maxFractionDigits]="0"
+                    [(ngModel)]="variant.stock" [ngModelOptions]="{ standalone: true }" [disabled]="variant.integrated === true" />
+                  @if (variant.integrated) {
+                    <small>Preço de origem {{ (variant.sourcePrice | currency:'BRL') ?? 'não informado' }}</small>
+                  }
+                </div>
+              </div>
+              <app-product-images label="Imagens da variação" [prefix]="'variant-image-' + index"
+                [(urls)]="variant.imageUrls" />
+              <p-button type="button" label="Remover variação" icon="pi pi-trash" severity="danger" [text]="true"
+                (onClick)="removeVariant(index)" [disabled]="loading" />
+            </fieldset>
+          }
+        </section>
+      }
 
       @if (saveError) {
         <p role="alert">{{ saveError }}</p>

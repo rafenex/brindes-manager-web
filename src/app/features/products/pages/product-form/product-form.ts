@@ -1,8 +1,10 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { ProductImages } from './product-images';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { FilterService } from 'primeng/api';
 import { InputTextModule } from 'primeng/inputtext';
@@ -10,7 +12,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 
-import { CreateProductRequest, ProductService } from '../../services/product.service';
+import { CreateProductRequest, EditorRequest, EditorVariant, ProductService } from '../../services/product.service';
 
 import {
   CategoryDropdown,
@@ -21,6 +23,10 @@ import {
   selector: 'app-product-form',
   imports: [
     ReactiveFormsModule,
+    FormsModule,
+    ProductImages,
+    CurrencyPipe,
+    DecimalPipe,
     ButtonModule,
     InputTextModule,
     InputNumberModule,
@@ -47,6 +53,11 @@ export class ProductForm implements OnInit {
   loading = false;
   productLoaded = false;
   integrated = false;
+  imageUrls: string[] = [];
+  simpleVariant: EditorVariant | null = null;
+  revision?: string;
+  simpleStock: number | null = null;
+  variants: EditorVariant[] = [];
   loadingCategories = false;
   categoriesReady = false;
   categoryFilter = '';
@@ -71,6 +82,7 @@ export class ProductForm implements OnInit {
       reference: ['', Validators.required],
       name: ['', Validators.required],
       description: [''],
+      sourcePrice: [null as number | null, Validators.min(0)],
       basePrice: [
         null as number | null,
         [Validators.required, Validators.min(0)],
@@ -131,7 +143,7 @@ export class ProductForm implements OnInit {
   }
 
   get canCreateCategory(): boolean {
-    return !this.productId && !this.loading && this.categoriesReady &&
+    return !this.loading && this.categoriesReady &&
       !!this.categoryName.trim() && this.categoryName.length <= 100 && !this.matchingCategory;
   }
 
@@ -173,21 +185,25 @@ export class ProductForm implements OnInit {
 
     this.loading = true;
 
-    this.productService.findById(this.productId).subscribe({
+    this.productService.editor(this.productId).subscribe({
       next: (product) => {
-        this.integrated = product.source === 'XBZ';
+        this.integrated = product.source !== 'MANUAL';
         if (this.integrated) {
-          this.form.controls.reference.disable();
-          this.form.controls.name.disable();
-          this.form.controls.description.disable();
-          this.form.controls.basePrice.disable();
+          this.form.controls.basePrice.clearValidators();
           this.form.controls.categoryId.clearValidators();
+          this.form.controls.sourcePrice.disable();
         }
+        this.imageUrls = product.imageUrls;
+        this.simpleVariant = product.simpleVariant;
+        this.revision = product.revision;
+        this.simpleStock = product.simpleVariant?.stock ?? null;
+        this.variants = product.variants;
         this.form.patchValue({
           reference: product.reference,
           name: product.name,
           description: product.description ?? '',
-          basePrice: product.basePrice,
+          basePrice: product.salePrice,
+          sourcePrice: product.sourcePrice ?? null,
           categoryId: product.categoryId,
         });
         this.productLoaded = true;
@@ -207,41 +223,39 @@ export class ProductForm implements OnInit {
     }
 
     const value = this.form.getRawValue();
-    if (this.productId && this.integrated) {
-      this.saveIntegratedCategory(this.productId,
-        typeof value.categoryId === 'number' ? value.categoryId : null);
-      return;
-    }
-
-    if (value.basePrice === null || value.categoryId === null) {
-      return;
-    }
-
-    const request = {
-      reference: value.reference ?? '',
-      name: value.name ?? '',
-      description: value.description ?? '',
-      basePrice: value.basePrice,
-    };
-
+    const reference = (value.reference ?? '').trim();
+    const name = (value.name ?? '').trim();
     const category = value.categoryId;
-    if (this.productId && typeof category !== 'number') {
+    if (!reference || !name) {
+      this.saveError = 'Informe a referência e o nome do produto.';
       return;
     }
 
-    const creation: CreateProductRequest = typeof category === 'number'
-      ? { ...request, categoryId: category } : { ...request, newCategoryName: category };
     if (this.draft) {
-      this.draftConfirmed.emit(creation);
+      if (value.basePrice === null || category === null) return;
+      const basic = { reference, name, description: value.description ?? '', basePrice: value.basePrice };
+      this.draftConfirmed.emit(typeof category === 'number'
+        ? { ...basic, categoryId: category } : { ...basic, newCategoryName: category });
       return;
     }
+
+    const request: EditorRequest = {
+      reference, name, description: value.description,
+      salePrice: value.basePrice,
+      ...(!this.integrated && { sourcePrice: value.sourcePrice }),
+      categoryId: typeof category === 'number' ? category : null,
+      ...(typeof category === 'string' && { newCategoryName: category }),
+      imageUrls: this.cleanUrls(this.imageUrls),
+      simpleVariantId: this.simpleVariant?.id,
+      revision: this.revision,
+      simpleStock: this.simpleStock,
+      variants: this.variants.map(({ id, reference, color, size, stock, imageUrls }) =>
+        ({ id, reference, color, size, stock, imageUrls: this.cleanUrls(imageUrls) })),
+    };
 
     this.loading = true;
     this.saveError = '';
-    const saveProduct = this.productId && typeof category === 'number'
-      ? this.productService.update(this.productId, { ...request, categoryId: category })
-      : this.productService.create(creation);
-
+    const saveProduct = this.productService.saveEditor(request, this.productId);
     saveProduct.subscribe({
       next: () => {
         this.router.navigate(['/products']);
@@ -265,18 +279,33 @@ export class ProductForm implements OnInit {
     });
   }
 
-  private saveIntegratedCategory(id: number, categoryId: number | null): void {
-    this.loading = true;
-    this.saveError = '';
-    this.productService.updateCategory(id, categoryId).subscribe({
-      next: () => this.router.navigate(['/products']),
-      error: (error: HttpErrorResponse) => {
-        this.loading = false;
-        this.saveError = error.error?.messages?.[0] ?? 'Não foi possível salvar a categoria do produto.';
-      },
-    });
+  get marginPercent(): number | null {
+    const { sourcePrice, basePrice } = this.form.getRawValue();
+    if (sourcePrice === null || sourcePrice < 0 || basePrice === null || basePrice <= 0) {
+      return null;
+    }
+    return (basePrice - sourcePrice) / basePrice * 100;
   }
 
+  addVariant(): void {
+    if (this.simpleVariant?.integrated && !this.variants.length) {
+      this.variants.push(this.simpleVariant);
+      this.simpleVariant = null;
+    }
+    this.variants.push({ reference: '', color: '', size: '', stock: null, imageUrls: [] });
+  }
+
+  removeVariant(index: number): void {
+    this.variants.splice(index, 1);
+    if (this.integrated) {
+      const prices = this.variants.flatMap(variant => variant.sourcePrice == null ? [] : [variant.sourcePrice]);
+      this.form.controls.sourcePrice.setValue(prices.length ? Math.max(...prices) : null);
+    }
+  }
+
+  private cleanUrls(urls: string[]): string[] {
+    return urls.map(url => url.trim()).filter(Boolean);
+  }
   cancel(): void {
     if (this.draft) {
       this.draftCancelled.emit();

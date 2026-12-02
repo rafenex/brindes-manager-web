@@ -10,6 +10,11 @@
     <label for="pricing-margin">Margem sobre o preço de venda</label>
     <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [maxFractionDigits]="4"
       [disabled]="saving()" [ngModel]="value(data.marginPercent)" (ngModelChange)="change($event)" />
+    @if (priceAnchor(data); as anchor) {
+      <label [for]="'pricing-sale-' + anchor.id">Preço de venda do produto</label>
+      <p-inputnumber [inputId]="'pricing-sale-' + anchor.id" mode="currency" currency="BRL" locale="pt-BR"
+        [disabled]="saving()" [ngModel]="value(anchor.salePrice, anchor.id)" (ngModelChange)="change($event, anchor.id)" />
+    }
     <div class="variants">
       @for (variant of data.variants; track variant.id) {
         <div class="variant">
@@ -18,15 +23,7 @@
             @if (variant.name && variant.name !== variant.reference) { <div>{{ variant.reference }}</div> }
             <div>Origem {{ variant.sourcePrice === null ? 'indisponível' : (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</div>
           </div>
-          <div>
-            <label [for]="'pricing-sale-' + variant.id">Preço de venda</label>
-            <p-inputnumber [inputId]="'pricing-sale-' + variant.id" mode="currency" currency="BRL" locale="pt-BR"
-              [disabled]="saving() || variant.sourcePrice === null || variant.sourcePrice <= 0"
-              [ngModel]="value(variant.salePrice, variant.id)" (ngModelChange)="change($event, variant.id)" />
-            @if (variant.sourcePrice === null || variant.sourcePrice <= 0) {
-              <small>Preço de origem positivo necessário.</small>
-            }
-          </div>
+
         </div>
       }
     </div>

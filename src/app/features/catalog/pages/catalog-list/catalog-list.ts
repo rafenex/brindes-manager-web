@@ -189,7 +189,8 @@ export class CatalogList implements OnInit {
 
   thumbnail(product: CatalogProduct): string | null {
     const failed = this.failedImages();
-    return product.variants.find(variant => variant.imageUrl && !failed.has(variant.imageUrl))?.imageUrl ?? null;
+    const images = product.imageUrls ?? product.variants.map(variant => variant.imageUrl);
+    return images.find(url => url && !failed.has(url)) ?? null;
   }
 
   imageFailed(url: string): void {
@@ -210,7 +211,7 @@ export class CatalogList implements OnInit {
 
   edit(product: CatalogProduct): void {
     if (this.canEdit(product)) {
-      this.router.navigate(['/products', product.variants[0].id, 'edit']);
+      this.router.navigate(['/products', product.id, 'edit']);
     }
   }
 

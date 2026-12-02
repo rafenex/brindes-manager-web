@@ -37,6 +37,8 @@ export interface CatalogVariant {
   secondaryColor: string | null;
   sourceCategory: string | null;
   imageUrl: string | null;
+  imageUrls?: string[] | null;
+  size?: string | null;
   height: number | null;
   width: number | null;
   depth: number | null;
@@ -59,6 +61,7 @@ export interface CatalogProduct {
   categoryId: number | null;
   categoryName: string | null;
   marginPercent: number | null;
+  imageUrls?: string[] | null;
   variants: CatalogVariant[];
 }
 

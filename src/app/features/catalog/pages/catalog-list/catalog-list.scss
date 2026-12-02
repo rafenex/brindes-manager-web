@@ -145,3 +145,6 @@
 @media (max-width: 380px) {
   .variant { grid-template-columns: 1fr; }
 }
+
+.product-images { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .75rem; }
+.product-images img, .variant-picture img { width: 5rem; height: 5rem; object-fit: contain; }

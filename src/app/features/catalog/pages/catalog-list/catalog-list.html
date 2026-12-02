@@ -221,11 +221,20 @@
       {{ product.variants.length === 1 ? 'variação' : 'variações' }}
     </p>
     @if (product.description) { <p class="description">{{ product.description }}</p> }
+    @if (product.imageUrls?.length) {
+      <div class="product-images" aria-label="Imagens do produto">
+        @for (url of product.imageUrls; track url) {
+          <ng-container *ngTemplateOutlet="picture; context: { $implicit: url }" />
+        }
+      </div>
+    }
     <ul class="variants">
       @for (variant of product.variants; track variant.id) {
         <li class="variant">
           <div class="variant-picture">
-            <ng-container *ngTemplateOutlet="picture; context: { $implicit: variant.imageUrl }" />
+            @for (url of (variant.imageUrls?.length ? variant.imageUrls : [variant.imageUrl]); track url) {
+              <ng-container *ngTemplateOutlet="picture; context: { $implicit: url }" />
+            }
           </div>
           <div class="variant-content">
             <h2>{{ variant.name || product.name || product.reference }}</h2>
@@ -234,6 +243,9 @@
             }
             @if (variant.description) { <p class="description">{{ variant.description }}</p> }
             <dl>
+              @if (variant.size) {
+                <div><dt>Tamanho</dt><dd>{{ variant.size }}</dd></div>
+              }
               <div>
                 <dt>Cor</dt>
                 <dd>{{ variant.primaryColor || variant.secondaryColor || 'Não informada' }}

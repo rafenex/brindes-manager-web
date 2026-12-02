@@ -244,10 +244,10 @@ describe('CatalogList', () => {
     expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).not.toBeNull();
 
     button('Editar Caneca manual').click();
-    expect(router.navigate).toHaveBeenCalledWith(['/products', 11, 'edit']);
+    expect(router.navigate).toHaveBeenCalledWith(['/products', manual.id, 'edit']);
 
     button('Editar Caneca integrada').click();
-    expect(router.navigate).toHaveBeenCalledWith(['/products', integrated.variants[0].id, 'edit']);
+    expect(router.navigate).toHaveBeenCalledWith(['/products', integrated.id, 'edit']);
 
     button('Desativar Caneca manual').click();
     expect(confirm).toHaveBeenCalled();
