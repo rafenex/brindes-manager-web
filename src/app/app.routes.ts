@@ -1,3 +1,4 @@
+import { XbzCatalogList } from './features/xbz-catalog/pages/xbz-catalog-list/xbz-catalog-list';
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
@@ -100,6 +101,10 @@ export const routes: Routes = [
       {
         path: 'categories',
         component: CategoryList,
+      },
+      {
+        path: 'xbz-catalog',
+        component: XbzCatalogList,
       },
       {
         path: 'products/new',

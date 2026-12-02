@@ -1,0 +1,129 @@
+<section class="page" aria-labelledby="xbz-title">
+  <header class="page-header">
+    <h1 id="xbz-title">Catálogo XBZ</h1>
+    @if (results()?.lastSync; as sync) {
+      <p>Última sincronização em {{ sync.completedAt | date:'dd/MM/yyyy HH:mm':undefined:'pt-BR' }} ·
+        {{ sync.productCount | number:'1.0-0':'pt-BR' }} {{ sync.productCount === 1 ? 'produto' : 'produtos' }}</p>
+      @if (sync.unconfirmedVariantCount > 0) {
+        <p>Variações sem confirmação de disponibilidade: {{ sync.unconfirmedVariantCount | number:'1.0-0':'pt-BR' }}</p>
+      }
+    }
+  </header>
+
+  <div class="table-card">
+    <form class="search" (ngSubmit)="applySearch()">
+      <div class="search-field">
+        <label for="xbz-search">Nome, referência ou código XBZ</label>
+        <input id="xbz-search" pInputText name="query" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </div>
+      <p-button type="submit" icon="pi pi-search" label="Buscar" />
+    </form>
+
+    @if (loading()) {
+      <p class="status" role="status">Carregando catálogo…</p>
+    }
+    @if (error()) {
+      <p class="status" role="alert">Não foi possível consultar o catálogo XBZ.</p>
+    }
+    @if (results(); as result) {
+      @if (!result.lastSync) {
+        <p class="empty">Ainda não houve sincronização do catálogo XBZ.</p>
+      } @else if (!result.items.length) {
+        <p class="empty">Nenhum produto encontrado.</p>
+      } @else {
+        <div class="table-scroll" role="region" aria-label="Produtos do catálogo XBZ" tabindex="0">
+          <p-table [value]="result.items" [tableStyle]="{ 'min-width': '32rem' }">
+            <ng-template #header>
+              <tr>
+                <th scope="col">Imagem</th>
+                <th scope="col">Referência</th>
+                <th scope="col" class="product-column">Produto</th>
+                <th scope="col" class="center">Variações</th>
+                <th scope="col" class="center">Ações</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr>
+                <td>
+                  <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item) }" />
+                </td>
+                <td>{{ item.codigoAmigavel }}</td>
+                <td class="product-name">{{ item.name }}</td>
+                <td class="center">{{ item.variants.length | number:'1.0-0':'pt-BR' }}</td>
+                <td class="center">
+                  <p-button icon="pi pi-eye" severity="secondary" [text]="true"
+                    [ariaLabel]="'Ver detalhes de ' + item.name" (onClick)="selected.set(item)" />
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        <p-paginator [first]="result.page * result.size" [rows]="result.size" [totalRecords]="result.totalItems"
+          [rowsPerPageOptions]="[20, 50, 100]" (onPageChange)="paginate($event)" />
+      }
+    }
+  </div>
+</section>
+
+<p-dialog [header]="selected()?.name ?? 'Detalhes do produto'" [visible]="selected() !== null"
+  (visibleChange)="!$event && selected.set(null)" [modal]="true" [draggable]="false" [resizable]="false"
+  [style]="{ width: '46rem', maxWidth: 'calc(100vw - 2rem)' }">
+  @if (selected(); as product) {
+    <p class="dialog-meta">Referência: {{ product.codigoAmigavel }} ·
+      {{ product.variants.length | number:'1.0-0':'pt-BR' }} {{ product.variants.length === 1 ? 'variação' : 'variações' }}</p>
+    <ul class="variants">
+      @for (variant of product.variants; track variant.codigoXbz) {
+        <li class="variant">
+          <div class="variant-picture">
+            <ng-container *ngTemplateOutlet="picture; context: { $implicit: variant.imageUrl }" />
+          </div>
+          <div class="variant-content">
+            <h2>{{ variant.name || product.name }}</h2>
+            <p class="variant-code">Código XBZ: {{ variant.codigoXbz }}</p>
+            @if (variant.description) { <p class="description">{{ variant.description }}</p> }
+            <dl>
+              <div><dt>Cor</dt><dd>{{ variant.primaryColor || variant.secondaryColor || 'Não informada' }} @if (variant.primaryColor && variant.secondaryColor) { / {{ variant.secondaryColor }} }</dd></div>
+              <div>
+                <dt>Estoque</dt>
+                <dd>
+                  @if (variant.stockQuantity === null) {
+                    Estoque desconhecido
+                  } @else {
+                    {{ variant.stockQuantity | number:'1.0-0':'pt-BR' }} unidades
+                  }
+                  @if (variant.confirmationStatus === 'UNCONFIRMED') {
+                    <span class="status-note">Variação não confirmada</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Preço de origem</dt>
+                <dd>{{ (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') ?? 'Não informado' }}</dd>
+              </div>
+              @if (variant.category || variant.subcategory) {
+                <div><dt>Categoria</dt><dd>{{ variant.category }} {{ variant.subcategory }}</dd></div>
+              }
+              @if (variant.height !== null || variant.width !== null || variant.depth !== null) {
+                <div><dt>Dimensões</dt><dd>
+                  @if (variant.height !== null) { <span class="status-note">Altura: {{ variant.height | number:undefined:'pt-BR' }}</span> }
+                  @if (variant.width !== null) { <span class="status-note">Largura: {{ variant.width | number:undefined:'pt-BR' }}</span> }
+                  @if (variant.depth !== null) { <span class="status-note">Profundidade: {{ variant.depth | number:undefined:'pt-BR' }}</span> }
+                </dd></div>
+              }
+            </dl>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</p-dialog>
+
+<ng-template #picture let-url>
+  <div class="thumbnail">
+    @if (url && !failedImages().has(url)) {
+      <img [src]="url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="imageFailed(url)" />
+    } @else {
+      <span class="pi pi-image" aria-hidden="true"></span>
+    }
+  </div>
+</ng-template>

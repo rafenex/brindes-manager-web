@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -12,7 +13,7 @@ describe('XbzSettingsPanel', () => {
   function start() {
     TestBed.configureTestingModule({
       imports: [XbzSettingsPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     const fixture = TestBed.createComponent(XbzSettingsPanel);
     fixture.componentRef.setInput('supplierId', '42');
@@ -60,6 +61,36 @@ describe('XbzSettingsPanel', () => {
     http.verify();
   });
 
+  it('runs one manual sync at a time and shows the initial summary', () => {
+    const { fixture, panel, http } = start();
+    http.expectOne(path).flush(settings);
+    panel.sync();
+    panel.sync();
+    const request = http.expectOne({ method: 'POST', url: path + '/catalog/sync' });
+    expect(panel.busy()).toBeTrue();
+    request.flush({ lastSync: { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 0 }, quota: settings.quota });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('2 produtos');
+    expect(panel.busy()).toBeFalse();
+    panel.sync();
+    http.expectOne(path + '/catalog/sync').flush({ messages: ['Catálogo inválido'] }, { status: 502, statusText: 'Bad Gateway' });
+    expect(panel.feedback()).toContain('Catálogo inválido');
+    http.verify();
+  });
+  it('shows unconfirmed variants and keeps the summary when the next sync fails', () => {
+    const { fixture, panel, http } = start();
+    http.expectOne(path).flush(settings);
+    panel.sync();
+    http.expectOne(path + '/catalog/sync').flush({
+      lastSync: { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 1 }, quota: settings.quota,
+    });
+    panel.sync();
+    http.expectOne(path + '/catalog/sync').flush({ messages: ['Falha'] }, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(panel.lastSync()?.unconfirmedVariantCount).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('1 variações sem confirmação');
+    http.verify();
+  });
   for (const [outcome, message] of [
     ['CONNECTED', 'Conexão bem-sucedida.'],
     ['AUTHENTICATION_REJECTED', 'Confira o CNPJ'],

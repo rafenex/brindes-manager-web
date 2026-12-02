@@ -1,3 +1,6 @@
+import { RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { XbzCatalogService, XbzSyncSummary } from '../../../xbz-catalog/services/xbz-catalog.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,7 +19,7 @@ const results: Record<XbzOutcome, string> = {
 
 @Component({
   selector: 'app-xbz-settings',
-  imports: [ButtonModule, InputTextModule, ReactiveFormsModule],
+  imports: [RouterLink, DatePipe, ButtonModule, InputTextModule, ReactiveFormsModule],
   templateUrl: './xbz-settings.html',
   styles: `
     :host { display: block; margin-top: 2rem; }
@@ -27,6 +30,8 @@ const results: Record<XbzOutcome, string> = {
 })
 export class XbzSettingsPanel implements OnInit {
   private readonly service = inject(XbzSettingsService);
+  private readonly catalog = inject(XbzCatalogService);
+  readonly lastSync = signal<XbzSyncSummary | null>(null);
   readonly supplierId = input.required<string>();
   readonly form = inject(FormBuilder).nonNullable.group({
     authenticationCnpj: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -82,6 +87,20 @@ export class XbzSettingsPanel implements OnInit {
     });
   }
 
+  sync(): void {
+    if (this.busy() || !this.loaded() || !this.hasToken()) return;
+
+    this.busy.set(true);
+    this.feedback.set('Sincronizando catálogo XBZ…');
+    this.catalog.sync(this.supplierId()).pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: result => {
+        this.quota.set(result.quota);
+        this.lastSync.set(result.lastSync);
+        this.feedback.set('Catálogo XBZ sincronizado.');
+      },
+      error: error => this.showError(error),
+    });
+  }
   private apply(settings: XbzSettings): void {
     this.form.reset({ authenticationCnpj: settings.authenticationCnpj ?? '', token: '' });
     this.hasToken.set(settings.hasToken);
