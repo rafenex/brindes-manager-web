@@ -19,6 +19,8 @@ import { adminGuard } from './core/auth/admin.guard';
 import { UserForm } from './features/users/pages/user-form/user-form';
 import { UserList } from './features/users/pages/user-list/user-list';
 import { CompanySettings } from './features/company/pages/company-settings/company-settings';
+import { SupplierList } from './features/suppliers/pages/supplier-list/supplier-list';
+import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-form';
 
 export const routes: Routes = [
   {
@@ -74,6 +76,18 @@ export const routes: Routes = [
         path: '',
         redirectTo: 'dashboard',
         pathMatch: 'full',
+      },
+      {
+        path: 'suppliers/new',
+        component: SupplierForm,
+      },
+      {
+        path: 'suppliers/:id/edit',
+        component: SupplierForm,
+      },
+      {
+        path: 'suppliers',
+        component: SupplierList,
       },
       {
         path: 'categories/new',
