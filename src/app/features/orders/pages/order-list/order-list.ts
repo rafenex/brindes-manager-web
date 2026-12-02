@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
 import { Router } from '@angular/router';
 
 import { ButtonModule } from 'primeng/button';
@@ -12,6 +13,8 @@ import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { catchError, finalize, map, of, timeout } from 'rxjs';
+
+registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-order-list',

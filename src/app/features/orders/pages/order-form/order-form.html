@@ -78,32 +78,10 @@
             <span class="field-label">Produto</span>
             <span>{{ item.productLabel }}</span>
           } @else {
-            <label for="item-product">Produto *</label>
-            <p-select
-              #itemProductSelect
-              inputId="item-product"
-              formControlName="productId"
-              [options]="productOptions"
-              optionLabel="label"
-              optionValue="value"
-              optionDisabled="disabled"
-              placeholder="Selecione um produto"
-              appendTo="body"
-              [filter]="true"
-              filterPlaceholder="Buscar produto"
-              [resetFilterOnHide]="true"
-              (onFilter)="productFilter = $event.filter ?? ''"
-              (onHide)="productFilter = ''"
-              (onChange)="onProductChange($event.value)"
-            >
-              <ng-template #footer>
-                @if (canCreateProduct) {
-                  <p-button type="button" [text]="true" icon="pi pi-plus"
-                    [label]="'Criar produto: ' + productFilter.trim()"
-                    (onClick)="openProductDraft(productFilter); itemProductSelect.hide(true)" />
-                }
-              </ng-template>
-            </p-select>
+            <span class="field-label">Produto *</span>
+            @if (selectedProductLabel; as label) { <span>{{ label }}</span> }
+            <p-button type="button" [label]="selectedProductLabel ? 'Trocar produto' : 'Buscar produto'"
+              icon="pi pi-search" [outlined]="true" [disabled]="loading" (onClick)="openCatalog()" />
             @if (itemForm.controls.productId.touched && itemForm.controls.productId.invalid) {
               <small class="field-error">Selecione um produto.</small>
             }
@@ -146,10 +124,6 @@
         <p class="field-error" role="status">{{ editorMessage }}</p>
       }
       <div class="item-actions">
-        @if (orderId && !editingItem) {
-          <p-button type="button" label="Novo produto" icon="pi pi-plus" [outlined]="true"
-            [disabled]="loading || !productsReady" (onClick)="openProductDraft()" />
-        }
         <p-button
           type="button"
           [label]="editingItem ? 'Cancelar edição' : 'Limpar campos'"
@@ -184,18 +158,16 @@
             <tr>
               <th scope="row">{{ item.productLabel }}</th>
               <td>{{ item.quantity }}</td>
-              <td>{{ item.unitPrice | currency:'BRL':'symbol':'1.2-2' }}</td>
+              <td>{{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
               <td>{{ item.customDescription }}</td>
-              <td>{{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2' }}</td>
+              <td>{{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
               <td>
                 <div class="row-actions">
                   <p-button type="button" label="Editar" icon="pi pi-pencil" [text]="true"
                     [disabled]="loading" (onClick)="editItem(item)" />
-                  @if (isUnavailable(item)) {
-                    <p-select [options]="existingProductOptions" optionLabel="label"
-                      optionValue="value" optionDisabled="disabled" [filter]="true"
-                      [ariaLabel]="'Substituir ' + item.productLabel"
-                      placeholder="Substituir produto" (onChange)="replaceUnavailableItem(item, $event.value)" />
+                  @if (canReplaceProduct(item)) {
+                    <p-button type="button" label="Substituir produto" [text]="true"
+                      [disabled]="loading" (onClick)="openCatalog(item)" />
                   }
                   <p-button type="button" label="Excluir" icon="pi pi-trash" severity="danger"
                     [text]="true" [disabled]="loading" (onClick)="removeItem(item.key)" />
@@ -213,7 +185,7 @@
       <span>Total do pedido</span>
 
       <strong>
-        {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2' }}
+        {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
       </strong>
     </div>
 
@@ -243,6 +215,19 @@
       @if (customerDialogVisible && customerDialog) {
         <app-customer-form [draft]="customerDialog" (draftConfirmed)="confirmCustomer($event)"
           (draftCancelled)="customerDialogVisible = false" />
+      }
+    </p-dialog>
+    <p-dialog header="Buscar produto" [(visible)]="catalogVisible" [modal]="true"
+      [draggable]="false" [resizable]="false" [style]="{ width: 'min(95vw, 66rem)' }">
+      @if (catalogVisible) {
+        @if (!catalogReplacement) {
+          @for (entry of productDrafts; track entry[0]) {
+            <p-button type="button" [label]="entry[1].reference + ' - ' + entry[1].name + ' (novo)'"
+              [text]="true" (onClick)="selectProductDraft(entry[0])" />
+          }
+        }
+        <app-catalog-list [orderSelection]="true" [allowProductDraft]="!catalogReplacement"
+          (variantSelected)="selectCatalogVariant($event)" (productDraftRequested)="openProductDraft($event)" />
       }
     </p-dialog>
     <p-dialog header="Novo produto" [(visible)]="draftVisible" [modal]="true"

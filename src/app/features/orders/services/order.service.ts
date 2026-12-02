@@ -37,7 +37,7 @@ export type CreateOrderRequest = Omit<OrderRequest, 'customerId'> & (
 export interface OrderItem {
   id: number;
   productId: number;
-  productReference: string;
+  productReference: string | null;
   productName: string;
   quantity: number;
   unitPrice: number | null;

@@ -1,4 +1,5 @@
-<section class="page" aria-labelledby="catalog-title">
+<section [class.page]="!orderSelection()" [attr.aria-labelledby]="orderSelection() ? null : 'catalog-title'">
+  @if (!orderSelection()) {
   <header class="page-header">
     <div>
       <h1 id="catalog-title">Produtos</h1>
@@ -20,10 +21,16 @@
     </p>
   }
 
+  }
+
+  @if (orderSelection() && selected()) {
+    <p-button label="Voltar à pesquisa" icon="pi pi-arrow-left" [text]="true" (onClick)="selected.set(null)" />
+    <ng-container *ngTemplateOutlet="variantDetails" />
+  } @else {
   <div class="table-card">
     <form class="filters" (ngSubmit)="applySearch()">
       <div class="search-field">
-        <label for="catalog-search">Nome, referência ou código externo</label>
+        <label for="catalog-search">Nome ou referência</label>
         <input id="catalog-search" pInputText name="query" [ngModel]="search()"
           (ngModelChange)="search.set($event)" />
       </div>
@@ -32,14 +39,32 @@
         <p-select inputId="catalog-source" name="source" [options]="sourceOptions" optionLabel="label"
           optionValue="value" [ngModel]="source()" (ngModelChange)="changeSource($event)" />
       </div>
+      @if (orderSelection()) {
+        <div class="source-field">
+          <label for="catalog-supplier">Fornecedor</label>
+          <p-select inputId="catalog-supplier" name="supplier" [options]="supplierOptions()"
+            optionLabel="label" optionValue="value" placeholder="Todos" [ngModel]="supplierId()"
+            (ngModelChange)="changeSupplier($event)" />
+        </div>
+      } @else {
       <div class="source-field">
         <label for="catalog-priced">Precificação</label>
         <p-select inputId="catalog-priced" name="priced" [options]="pricingOptions" optionLabel="label"
           optionValue="value" [ngModel]="priced()" (ngModelChange)="changePricingFilter($event)" />
       </div>
+      }
       <p-button type="submit" icon="pi pi-search" label="Buscar" />
     </form>
 
+    @if (orderSelection() && allowProductDraft()) {
+      <p-button [label]="search().trim() ? 'Criar produto: ' + search().trim() : 'Novo produto'"
+        icon="pi pi-plus" [text]="true" (onClick)="productDraftRequested.emit(search().trim())" />
+    }
+    @if (supplierError()) {
+      <p class="status" role="alert">Não foi possível carregar os fornecedores.
+        <p-button label="Tentar novamente" [text]="true" (onClick)="loadSuppliers()" />
+      </p>
+    }
     @if (loading()) {
       <p class="status" role="status">Carregando catálogo…</p>
     }
@@ -49,14 +74,14 @@
       </p>
     }
     @if (results(); as result) {
-      @if (!result.lastSync) {
+      @if (!orderSelection() && !result.lastSync) {
         <p class="empty">Nenhum catálogo integrado importado.</p>
       }
       @if (!result.items.length) {
         <p class="empty">Nenhum produto encontrado.</p>
       } @else {
         <div class="table-scroll" role="region" aria-label="Produtos do catálogo" tabindex="0">
-          <p-table [value]="result.items" [tableStyle]="{ 'min-width': '56rem' }">
+          <p-table [value]="result.items" [tableStyle]="{ 'min-width': orderSelection() ? '38rem' : '56rem' }">
             <ng-template #header>
               <tr>
                 <th scope="col">Imagem</th>
@@ -64,10 +89,12 @@
                 <th scope="col">Referência</th>
                 <th scope="col" class="product-column">Produto</th>
                 <th scope="col" class="center">Variações</th>
-                <th scope="col" class="right">Preço de origem</th>
+                @if (!orderSelection()) { <th scope="col" class="right">Preço de origem</th> }
                 <th scope="col" class="right">Preço de venda</th>
-                <th scope="col" class="right">Margem</th>
-                <th scope="col" class="right">Estoque</th>
+                @if (!orderSelection()) {
+                  <th scope="col" class="right">Margem</th>
+                  <th scope="col" class="right">Estoque</th>
+                }
                 <th scope="col">Fornecedor</th>
                 <th scope="col" class="center">Ações</th>
               </tr>
@@ -85,14 +112,29 @@
                 <td>{{ item.reference }}</td>
                 <td class="product-name">
                   {{ item.name || item.reference }}
+                  @if (orderSelection() && item.variants.length === 1) {
+                    @if (item.variants[0]; as variant) {
+                      @if (variant.reference && variant.reference !== item.reference) {
+                        <span class="status-note">{{ variant.reference }}</span>
+                      }
+                      @if (variant.primaryColor || variant.secondaryColor) {
+                        <span class="status-note">
+                          {{ variant.primaryColor || variant.secondaryColor }}
+                          @if (variant.primaryColor && variant.secondaryColor) { / {{ variant.secondaryColor }} }
+                        </span>
+                      }
+                    }
+                  }
                   @if (!item.active) { <span class="status-note">Inativo</span> }
                 </td>
                 <td class="center">{{ item.variants.length | number:'1.0-0':'pt-BR' }}</td>
+                @if (!orderSelection()) {
                 <td class="right">
                   {{ originPrice(item) !== null
                     ? (originPrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR')
                     : 'Não informado' }}
                 </td>
+                }
                 <td class="right">
                   @if (salePrice(item) !== null) {
                     {{ salePrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
@@ -100,6 +142,7 @@
                     <span class="status-note">Sem preço</span>
                   }
                 </td>
+                @if (!orderSelection()) {
                 <td class="right">
                   {{ item.marginPercent === null ? '—' : (item.marginPercent | number:'1.0-4':'pt-BR') + '%' }}
                 </td>
@@ -108,8 +151,14 @@
                     ? (stock(item) | number:'1.0-0':'pt-BR') + ' un.'
                     : 'Desconhecido' }}
                 </td>
+                }
                 <td>{{ supplier(item) || '—' }}</td>
                 <td class="center actions">
+                  @if (orderSelection()) {
+                    <p-button [label]="item.variants.length === 1 ? 'Selecionar' : 'Ver variações'"
+                      [text]="true" (onClick)="item.variants.length === 1
+                        ? chooseVariant(item, item.variants[0]) : selected.set(item)" />
+                  } @else {
                   <p-button icon="pi pi-eye" severity="secondary" [text]="true"
                     [ariaLabel]="'Ver detalhes de ' + (item.name || item.reference)"
                     (onClick)="selected.set(item)" />
@@ -125,6 +174,7 @@
                       [ariaLabel]="'Desativar ' + (item.name || item.reference)"
                       (onClick)="deactivate(item)" />
                   }
+                  }
                 </td>
               </tr>
             </ng-template>
@@ -135,16 +185,23 @@
       }
     }
   </div>
+  }
 </section>
 
+@if (!orderSelection()) {
 <p-dialog [header]="selected()?.name || selected()?.reference || 'Detalhes do produto'"
   [visible]="selected() !== null" (visibleChange)="!$event && selected.set(null)" [modal]="true"
   [draggable]="false" [resizable]="false" [style]="{ width: '46rem', maxWidth: 'calc(100vw - 2rem)' }">
+  <ng-container *ngTemplateOutlet="variantDetails" />
+</p-dialog>
+}
+
+<ng-template #variantDetails>
   @if (selected(); as product) {
     <p class="dialog-meta">
       {{ product.source === 'MANUAL' ? 'Manual' : 'Integrado' }} · Referência: {{ product.reference }}
       @if (product.categoryName) { · {{ product.categoryName }} }
-      @if (product.marginPercent !== null) {
+      @if (!orderSelection() && product.marginPercent !== null) {
         · Margem: {{ product.marginPercent | number:'1.0-2':'pt-BR' }}%
       }
       · {{ product.variants.length | number:'1.0-0':'pt-BR' }}
@@ -159,10 +216,9 @@
           </div>
           <div class="variant-content">
             <h2>{{ variant.name || product.name || product.reference }}</h2>
-            <p class="variant-code">
-              @if (variant.externalCode) { Código externo: {{ variant.externalCode }} }
-              @else { Referência: {{ variant.reference || product.reference }} }
-            </p>
+            @if (variant.reference; as reference) {
+              <p class="variant-code">Referência: {{ reference }}</p>
+            }
             @if (variant.description) { <p class="description">{{ variant.description }}</p> }
             <dl>
               <div>
@@ -170,6 +226,7 @@
                 <dd>{{ variant.primaryColor || variant.secondaryColor || 'Não informada' }}
                   @if (variant.primaryColor && variant.secondaryColor) { / {{ variant.secondaryColor }} }</dd>
               </div>
+              @if (!orderSelection()) {
               <div>
                 <dt>Estoque</dt>
                 <dd>
@@ -190,6 +247,7 @@
                 <dt>Preço de origem</dt>
                 <dd>{{ (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') ?? 'Não informado' }}</dd>
               </div>
+              }
               <div>
                 <dt>Preço de venda</dt>
                 <dd>
@@ -215,12 +273,16 @@
                 </dd></div>
               }
             </dl>
+            @if (orderSelection()) {
+              <p-button label="Selecionar variação" [ariaLabel]="'Selecionar ' + (variant.reference || variant.name || product.reference)"
+                (onClick)="chooseVariant(product, variant)" />
+            }
           </div>
         </li>
       }
     </ul>
   }
-</p-dialog>
+</ng-template>
 
 @if (pricingProduct(); as product) {
   <app-catalog-pricing [product]="product" (closed)="pricingProduct.set(null)" (saved)="pricingSaved()" />

@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogList } from './catalog-list';
 import { CatalogPage, CatalogProduct, CatalogService } from '../../services/catalog.service';
 import { ProductService } from '../../../products/services/product.service';
@@ -29,7 +30,7 @@ describe('CatalogList', () => {
     id: 1, source: 'MANUAL', reference: 'MAN-1', name: 'Caneca manual', description: 'Feita à mão',
     active: true, categoryName: 'Manuais', marginPercent: null,
     variants: [{
-      id: 11, externalCode: null, reference: 'MAN-1', name: 'Caneca manual', description: null,
+      id: 11, reference: 'MAN-1', name: 'Caneca manual', description: null,
       primaryColor: null, secondaryColor: null, sourceCategory: null, sourceSubcategory: null, imageUrl: image,
       height: null, width: null, depth: null, active: true, sourcePrice: null, salePrice: 25.5,
       stockQuantity: null, available: null, confirmationStatus: 'PRESENT', supplierName: null,
@@ -39,7 +40,7 @@ describe('CatalogList', () => {
     id: 2, source: 'XBZ', reference: 'CANECA', name: 'Caneca integrada', description: null,
     active: true, categoryName: null, marginPercent: 15,
     variants: [{
-      id: 22, externalCode: '001', reference: null, name: 'Caneca integrada', description: 'Cerâmica',
+      id: 22, reference: 'CANECA-AZ/BCO', name: 'Caneca integrada', description: 'Cerâmica',
       primaryColor: 'Azul', secondaryColor: 'Branco', sourceCategory: 'Canecas', sourceSubcategory: null,
       imageUrl: null, height: 8, width: null, depth: null, active: true, sourcePrice: 10, salePrice: null,
       stockQuantity: 5, available: true, confirmationStatus: 'UNCONFIRMED', supplierName: 'XBZ',
@@ -65,6 +66,7 @@ describe('CatalogList', () => {
         provideRouter([]),
         { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing } },
         { provide: AuthService, useValue: { isAdmin } },
+        { provide: SupplierService, useValue: { findAll: () => of([{ id: 7, name: 'XBZ' }]) } },
         { provide: ProductService, useValue: { delete: remove } },
         { provide: ConfirmationService, useValue: { confirm } },
         { provide: MessageService, useValue: { add: messages } },
@@ -73,6 +75,35 @@ describe('CatalogList', () => {
     fixture = TestBed.createComponent(CatalogList);
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
+  });
+
+  it('filters and paginates the selector and emits the chosen variation', () => {
+    const second = { ...integrated.variants[0], id: 23, reference: 'CANECA-BCO/INO', salePrice: 19 };
+    const group = { ...integrated, variants: [...integrated.variants, second] };
+    query.and.returnValue(of({ ...page, items: [manual, group] }));
+    fixture.componentRef.setInput('orderSelection', true);
+    fixture.detectChanges();
+
+    const selector = fixture.componentInstance;
+    const picked = jasmine.createSpy('picked');
+    selector.variantSelected.subscribe(picked);
+    selector.search.set('caneca');
+    selector.changeSupplier(7);
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '', '', { supplierId: 7 });
+    selector.paginate({ first: 20, rows: 20 });
+    expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '', '', { supplierId: 7 });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('img')).not.toBeNull();
+
+    const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    buttons().find(button => button.textContent?.trim() === 'Ver variações')!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toMatch(/Estoque|Preço de origem|Margem|Precificar/);
+    expect(fixture.nativeElement.textContent).toContain('CANECA-BCO/INO');
+    expect(fixture.nativeElement.textContent.replace(/\s+/g, ' ')).toContain('Azul / Branco');
+    expect(fixture.nativeElement.textContent).not.toContain('002');
+    buttons().filter(button => button.textContent?.trim() === 'Selecionar variação')[1].click();
+    expect(picked).toHaveBeenCalledOnceWith({ product: group, variant: second });
   });
 
   it('opens initial pricing and then edits an existing sale price', fakeAsync(() => {
@@ -182,7 +213,8 @@ describe('CatalogList', () => {
     fixture.detectChanges();
     const dialog: HTMLElement = fixture.nativeElement.querySelector('[role="dialog"]');
     const text = dialog.textContent!.replace(/\s+/g, ' ');
-    expect(text).toContain('Código externo: 001');
+    expect(text).toContain('Referência: CANECA-AZ/BCO');
+    expect(text).not.toContain('001');
     expect(text).toContain('R$ 10,00');
     expect(text).toContain('Sem preço');
     expect(text).toContain('5 unidades');

@@ -14,7 +14,8 @@
       @for (variant of data.variants; track variant.id) {
         <div class="variant">
           <div>
-            <strong>{{ variant.name || variant.externalCode }}</strong>
+            <strong>{{ variant.name || variant.reference }}</strong>
+            @if (variant.name && variant.name !== variant.reference) { <div>{{ variant.reference }}</div> }
             <div>Origem {{ variant.sourcePrice === null ? 'indisponível' : (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</div>
           </div>
           <div>

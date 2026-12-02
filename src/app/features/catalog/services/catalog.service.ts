@@ -9,7 +9,7 @@ export type CatalogPricingFilter = '' | 'true' | 'false';
 export interface PricingVariant {
   id: number;
   name: string | null;
-  externalCode: string | null;
+  reference: string;
   sourcePrice: number | null;
   salePrice: number | null;
 }
@@ -30,7 +30,6 @@ export interface CatalogSyncSummary {
 
 export interface CatalogVariant {
   id: number;
-  externalCode: string | null;
   reference: string | null;
   name: string | null;
   description: string | null;
@@ -82,9 +81,12 @@ export class CatalogService {
   private readonly syncCompleted = new Subject<void>();
   readonly synced$ = this.syncCompleted.asObservable();
 
-  query(page: number, size: number, q = '', source: CatalogSource = '', priced: CatalogPricingFilter = '') {
+  query(page: number, size: number, q = '', source: CatalogSource = '', priced: CatalogPricingFilter = '',
+    selection?: { supplierId: number | null }) {
     return this.http.get<CatalogPage>('/api/catalog', {
-      params: { page, size, q, ...(source && { source }), ...(priced && { priced }) },
+      params: { page, size, q, ...(source && { source }), ...(priced && { priced }),
+        ...(selection && { orderSelection: true }),
+        ...(selection?.supplierId != null && { supplierId: selection.supplierId }) },
     });
   }
 

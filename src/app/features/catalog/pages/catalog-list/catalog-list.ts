@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -14,7 +14,8 @@ import { TableModule } from 'primeng/table';
 import { Subject, catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ProductService } from '../../../products/services/product.service';
-import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogService, CatalogSource } from '../../services/catalog.service';
+import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
 registerLocaleData(localePt, 'pt-BR');
@@ -25,6 +26,7 @@ interface CatalogRequest {
   query: string;
   source: CatalogSource;
   priced: CatalogPricingFilter;
+  supplierId: number | null;
 }
 
 @Component({
@@ -43,6 +45,14 @@ export class CatalogList implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly requests = new Subject<CatalogRequest>();
+  readonly orderSelection = input(false);
+  readonly allowProductDraft = input(true);
+  readonly variantSelected = output<{ product: CatalogProduct; variant: CatalogVariant }>();
+  readonly productDraftRequested = output<string>();
+  readonly supplierId = signal<number | null>(null);
+  readonly supplierOptions = signal<{ label: string; value: number | null }[]>([]);
+  readonly supplierError = signal(false);
+  private readonly suppliers = inject(SupplierService);
   private appliedSearch = '';
   private currentPage = 0;
 
@@ -69,16 +79,43 @@ export class CatalogList implements OnInit {
 
   ngOnInit(): void {
     this.requests.pipe(
-      switchMap(request => this.service.query(request.page, request.size, request.query, request.source, request.priced)
-        .pipe(catchError(() => of(null)))),
+      switchMap(({ page, size, query, source, priced, supplierId }) => (
+        this.orderSelection() ? this.service.query(page, size, query, source, priced, { supplierId })
+          : this.service.query(page, size, query, source, priced)
+      ).pipe(catchError(() => of(null)))),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(result => {
       if (result) this.results.set(result);
       this.error.set(result === null);
       this.loading.set(false);
     });
+    if (this.orderSelection()) {
+      this.loadSuppliers();
+    }
     this.service.synced$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.retry());
     this.load(0);
+  }
+
+  loadSuppliers(): void {
+    this.supplierError.set(false);
+    this.suppliers.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: suppliers => this.supplierOptions.set([
+        { label: 'Todos', value: null },
+        ...suppliers.map(supplier => ({ label: supplier.name, value: supplier.id })),
+      ]),
+      error: () => this.supplierError.set(true),
+    });
+  }
+
+  changeSupplier(id: number | null): void {
+    this.supplierId.set(id);
+    this.applySearch();
+  }
+
+  chooseVariant(product: CatalogProduct, variant: CatalogVariant): void {
+    if (product.active && variant.active) {
+      this.variantSelected.emit({ product, variant });
+    }
   }
 
   applySearch(): void {
@@ -190,6 +227,8 @@ export class CatalogList implements OnInit {
     this.currentPage = page;
     this.loading.set(true);
     this.error.set(false);
-    this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source(), priced: this.priced() });
+    if (this.orderSelection()) this.results.set(null);
+    this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source(), priced: this.priced(),
+      supplierId: this.supplierId() });
   }
 }

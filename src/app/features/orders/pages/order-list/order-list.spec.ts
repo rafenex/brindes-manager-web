@@ -9,7 +9,7 @@ import { OrderList } from './order-list';
 describe('OrderList status Pago', () => {
   const order: Order = {
     id: 1, code: 'PED-1', customerId: 2, customerName: 'Cliente', userId: 3,
-    status: 'APPROVED', totalAmount: 10, notes: null, active: true,
+    status: 'APPROVED', totalAmount: 3920, notes: null, active: true,
     createdAt: '', updatedAt: '', items: [],
   };
   const paid: Order = { ...order, status: 'PAID' };
@@ -64,6 +64,7 @@ describe('OrderList status Pago', () => {
     expect(headers).not.toContain('Código');
     expect(customers).toEqual(['Empresa do cliente', '—', '—', '—']);
     expect(table.textContent).not.toContain(order.code);
+    expect(table.textContent?.replace(/\s+/g, ' ')).toContain('R$ 3.920,00');
   });
 
   it('keeps the previous status when the server rejects the change', () => {
