@@ -4,6 +4,23 @@ import { Subject, tap } from 'rxjs';
 import { XbzQuota } from '../../suppliers/services/xbz-settings.service';
 
 export type CatalogSource = 'MANUAL' | 'XBZ' | '';
+export type CatalogPricingFilter = '' | 'true' | 'false';
+
+export interface PricingVariant {
+  id: number;
+  name: string | null;
+  externalCode: string | null;
+  sourcePrice: number | null;
+  salePrice: number | null;
+}
+
+export interface CatalogPricing {
+  version: string;
+  marginPercent: number | null;
+  variants: PricingVariant[];
+}
+
+export type PricingInput = { marginPercent: number } | { variantId: number; salePrice: number };
 
 export interface CatalogSyncSummary {
   completedAt: string;
@@ -65,10 +82,22 @@ export class CatalogService {
   private readonly syncCompleted = new Subject<void>();
   readonly synced$ = this.syncCompleted.asObservable();
 
-  query(page: number, size: number, q = '', source: CatalogSource = '') {
+  query(page: number, size: number, q = '', source: CatalogSource = '', priced: CatalogPricingFilter = '') {
     return this.http.get<CatalogPage>('/api/catalog', {
-      params: source ? { page, size, q, source } : { page, size, q },
+      params: { page, size, q, ...(source && { source }), ...(priced && { priced }) },
     });
+  }
+
+  pricing(id: number) {
+    return this.http.get<CatalogPricing>(`/api/catalog/${id}/pricing`);
+  }
+
+  previewPricing(id: number, version: string, input: PricingInput) {
+    return this.http.post<CatalogPricing>(`/api/catalog/${id}/pricing`, { version, ...input });
+  }
+
+  savePricing(id: number, version: string, input: PricingInput) {
+    return this.http.put<CatalogPricing>(`/api/catalog/${id}/pricing`, { version, ...input });
   }
 
   sync(supplierId: string) {

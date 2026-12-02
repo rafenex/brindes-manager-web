@@ -1,0 +1,39 @@
+<p-dialog [header]="'Precificar ' + (product().name || product().reference)"
+  [visible]="true" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
+  (visibleChange)="!$event && closed.emit()" [style]="{ width: '42rem', maxWidth: '95vw' }">
+  @if (message()) {
+    <p role="alert">{{ message() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Carregando precificação…</p>
+  } @else if (preview() || current(); as data) {
+    <label for="pricing-margin">Margem sobre o preço de venda</label>
+    <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [maxFractionDigits]="4"
+      [disabled]="saving()" [ngModel]="value(data.marginPercent)" (ngModelChange)="change($event)" />
+    <div class="variants">
+      @for (variant of data.variants; track variant.id) {
+        <div class="variant">
+          <div>
+            <strong>{{ variant.name || variant.externalCode }}</strong>
+            <div>Origem {{ variant.sourcePrice === null ? 'indisponível' : (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</div>
+          </div>
+          <div>
+            <label [for]="'pricing-sale-' + variant.id">Preço de venda</label>
+            <p-inputnumber [inputId]="'pricing-sale-' + variant.id" mode="currency" currency="BRL" locale="pt-BR"
+              [disabled]="saving() || variant.sourcePrice === null || variant.sourcePrice <= 0"
+              [ngModel]="value(variant.salePrice, variant.id)" (ngModelChange)="change($event, variant.id)" />
+            @if (variant.sourcePrice === null || variant.sourcePrice <= 0) {
+              <small>Preço de origem positivo necessário.</small>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <p-button label="Tentar novamente" (onClick)="load()" />
+  }
+  <div class="actions">
+    <p-button label="Cancelar" severity="secondary" [disabled]="saving()" (onClick)="closed.emit()" />
+    <p-button label="Salvar" [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
+  </div>
+</p-dialog>

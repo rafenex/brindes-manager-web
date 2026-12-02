@@ -14,7 +14,8 @@ import { TableModule } from 'primeng/table';
 import { Subject, catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ProductService } from '../../../products/services/product.service';
-import { CatalogPage, CatalogProduct, CatalogService, CatalogSource } from '../../services/catalog.service';
+import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogService, CatalogSource } from '../../services/catalog.service';
+import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
 registerLocaleData(localePt, 'pt-BR');
 
@@ -23,12 +24,13 @@ interface CatalogRequest {
   size: number;
   query: string;
   source: CatalogSource;
+  priced: CatalogPricingFilter;
 }
 
 @Component({
   selector: 'app-catalog-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule,
-    DialogModule, InputTextModule, PaginatorModule, SelectModule, TableModule],
+    DialogModule, InputTextModule, PaginatorModule, SelectModule, TableModule, CatalogPricingDialog],
   templateUrl: './catalog-list.html',
   styleUrl: './catalog-list.scss',
 })
@@ -46,6 +48,8 @@ export class CatalogList implements OnInit {
 
   readonly search = signal('');
   readonly source = signal<CatalogSource>('');
+  readonly priced = signal<CatalogPricingFilter>('');
+  readonly pricingProduct = signal<CatalogProduct | null>(null);
   readonly size = signal(20);
   readonly results = signal<CatalogPage | null>(null);
   readonly loading = signal(true);
@@ -57,10 +61,15 @@ export class CatalogList implements OnInit {
     { label: 'Manual', value: 'MANUAL' },
     { label: 'Integrado', value: 'XBZ' },
   ];
+  readonly pricingOptions = [
+    { label: 'Todos', value: '' },
+    { label: 'Precificados', value: 'true' },
+    { label: 'Não precificados', value: 'false' },
+  ];
 
   ngOnInit(): void {
     this.requests.pipe(
-      switchMap(request => this.service.query(request.page, request.size, request.query, request.source)
+      switchMap(request => this.service.query(request.page, request.size, request.query, request.source, request.priced)
         .pipe(catchError(() => of(null)))),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(result => {
@@ -80,6 +89,17 @@ export class CatalogList implements OnInit {
   changeSource(source: CatalogSource): void {
     this.source.set(source);
     this.load(0);
+  }
+
+  changePricingFilter(priced: CatalogPricingFilter): void {
+    this.priced.set(priced);
+    this.load(0);
+  }
+
+  pricingSaved(): void {
+    this.pricingProduct.set(null);
+    this.messages.add({ severity: 'success', summary: 'Precificação salva' });
+    this.load(this.priced() ? 0 : this.currentPage);
   }
 
   paginate(event: PaginatorState): void {
@@ -170,6 +190,6 @@ export class CatalogList implements OnInit {
     this.currentPage = page;
     this.loading.set(true);
     this.error.set(false);
-    this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source() });
+    this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source(), priced: this.priced() });
   }
 }

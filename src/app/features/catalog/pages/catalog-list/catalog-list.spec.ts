@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -7,6 +8,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { CatalogList } from './catalog-list';
 import { CatalogPage, CatalogProduct, CatalogService } from '../../services/catalog.service';
 import { ProductService } from '../../../products/services/product.service';
+import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
 describe('CatalogList', () => {
   let fixture: ComponentFixture<CatalogList>;
@@ -15,6 +17,9 @@ describe('CatalogList', () => {
   let confirm: jasmine.Spy;
   let messages: jasmine.Spy;
   let router: Router;
+  let pricing: jasmine.Spy;
+  let previewPricing: jasmine.Spy;
+  let savePricing: jasmine.Spy;
   let synced$: Subject<void>;
   let isAdmin: jasmine.Spy;
 
@@ -45,6 +50,9 @@ describe('CatalogList', () => {
   beforeEach(() => {
     page = { page: 0, size: 20, totalItems: 21, lastSync, items: [manual, integrated] };
     query = jasmine.createSpy('query').and.returnValue(of(page));
+    pricing = jasmine.createSpy('pricing');
+    previewPricing = jasmine.createSpy('previewPricing');
+    savePricing = jasmine.createSpy('savePricing');
     synced$ = new Subject<void>();
     isAdmin = jasmine.createSpy('isAdmin').and.returnValue(true);
     remove = jasmine.createSpy('delete').and.returnValue(of(void 0));
@@ -55,7 +63,7 @@ describe('CatalogList', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: CatalogService, useValue: { query, synced$ } },
+        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing } },
         { provide: AuthService, useValue: { isAdmin } },
         { provide: ProductService, useValue: { delete: remove } },
         { provide: ConfirmationService, useValue: { confirm } },
@@ -67,10 +75,45 @@ describe('CatalogList', () => {
     spyOn(router, 'navigate').and.resolveTo(true);
   });
 
+  it('opens initial pricing and then edits an existing sale price', fakeAsync(() => {
+    const empty = { version: 'initial', marginPercent: null, variants: [{ ...integrated.variants[0], salePrice: null }] };
+    const saved = { version: 'saved', marginPercent: 20, variants: [{ ...empty.variants[0], salePrice: 12.5 }] };
+    const edited = { ...saved, marginPercent: 50, variants: [{ ...saved.variants[0], salePrice: 20 }] };
+    pricing.and.returnValues(of(empty), of(saved));
+    previewPricing.and.returnValues(of(saved), of(edited));
+    savePricing.and.returnValue(of(saved));
+
+    const open = () => {
+      fixture.debugElement.queryAll(By.css('button')).find(button => button.nativeElement.textContent.trim() === 'Precificar')!
+        .nativeElement.click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(CatalogPricingDialog)).componentInstance as CatalogPricingDialog;
+    };
+    fixture.detectChanges();
+    const first = open();
+    expect(first.current()?.marginPercent).toBeNull();
+    first.change(20);
+    tick(200);
+    expect(first.preview()?.variants[0].salePrice).toBe(12.5);
+    first.save();
+    expect(savePricing).toHaveBeenCalledWith(integrated.id, 'initial', { marginPercent: 20 });
+    fixture.detectChanges();
+
+    const second = open();
+    expect(second.current()?.marginPercent).toBe(20);
+    expect(second.current()?.variants[0].salePrice).toBe(12.5);
+    second.change(20, 22);
+    tick(200);
+    expect(second.preview()?.marginPercent).toBe(50);
+    second.save();
+    expect(savePricing).toHaveBeenCalledWith(integrated.id, 'saved', { variantId: 22, salePrice: 20 });
+    fixture.detectChanges();
+  }));
+
   it('loads both origins with sync summary and localized prices', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
-    expect(query).toHaveBeenCalledWith(0, 20, '', '');
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '');
     expect(text).toContain('2 produtos');
     expect(text).toContain('Variações sem confirmação de disponibilidade: 1');
     expect(text).toContain('Manual');
@@ -87,13 +130,15 @@ describe('CatalogList', () => {
     const list = fixture.componentInstance;
     list.search.set(' caneca ');
     list.applySearch();
-    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '');
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '', '');
     list.paginate({ first: 20, rows: 20 });
-    expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '');
+    expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '', '');
     list.changeSource('XBZ');
-    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', 'XBZ');
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', 'XBZ', '');
+    list.changePricingFilter('false');
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', 'XBZ', 'false');
     list.changeSource('');
-    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '');
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '', 'false');
   });
 
   it('refreshes the current page and summary following synchronization', () => {
@@ -101,7 +146,7 @@ describe('CatalogList', () => {
     fixture.componentInstance.paginate({ first: 20, rows: 20 });
     query.and.returnValue(of({ ...page, page: 1, lastSync: { ...lastSync, productCount: 4 } }));
     synced$.next();
-    expect(query).toHaveBeenCalledWith(1, 20, '', '');
+    expect(query).toHaveBeenCalledWith(1, 20, '', '', '');
     expect(fixture.componentInstance.results()?.lastSync?.productCount).toBe(4);
   });
 

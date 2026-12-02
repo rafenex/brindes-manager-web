@@ -32,6 +32,11 @@
         <p-select inputId="catalog-source" name="source" [options]="sourceOptions" optionLabel="label"
           optionValue="value" [ngModel]="source()" (ngModelChange)="changeSource($event)" />
       </div>
+      <div class="source-field">
+        <label for="catalog-priced">Precificação</label>
+        <p-select inputId="catalog-priced" name="priced" [options]="pricingOptions" optionLabel="label"
+          optionValue="value" [ngModel]="priced()" (ngModelChange)="changePricingFilter($event)" />
+      </div>
       <p-button type="submit" icon="pi pi-search" label="Buscar" />
     </form>
 
@@ -61,6 +66,7 @@
                 <th scope="col" class="center">Variações</th>
                 <th scope="col" class="right">Preço de origem</th>
                 <th scope="col" class="right">Preço de venda</th>
+                <th scope="col" class="right">Margem</th>
                 <th scope="col" class="right">Estoque</th>
                 <th scope="col">Fornecedor</th>
                 <th scope="col" class="center">Ações</th>
@@ -95,6 +101,9 @@
                   }
                 </td>
                 <td class="right">
+                  {{ item.marginPercent === null ? '—' : (item.marginPercent | number:'1.0-4':'pt-BR') + '%' }}
+                </td>
+                <td class="right">
                   {{ stock(item) !== null
                     ? (stock(item) | number:'1.0-0':'pt-BR') + ' un.'
                     : 'Desconhecido' }}
@@ -107,6 +116,9 @@
                   @if (canEdit(item)) {
                     <p-button icon="pi pi-pencil" severity="secondary" [text]="true"
                       [ariaLabel]="'Editar ' + (item.name || item.reference)" (onClick)="edit(item)" />
+                  }
+                  @if (isAdmin() && item.source === 'XBZ') {
+                    <p-button label="Precificar" [text]="true" (onClick)="pricingProduct.set(item)" />
                   }
                   @if (canManage(item)) {
                     <p-button icon="pi pi-ban" severity="danger" [text]="true"
@@ -209,6 +221,10 @@
     </ul>
   }
 </p-dialog>
+
+@if (pricingProduct(); as product) {
+  <app-catalog-pricing [product]="product" (closed)="pricingProduct.set(null)" (saved)="pricingSaved()" />
+}
 
 <ng-template #picture let-url>
   <div class="thumbnail">
