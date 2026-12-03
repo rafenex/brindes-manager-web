@@ -67,7 +67,7 @@ describe('OrderForm optional prices', () => {
     component.openProductDraft(' Caneca ');
     expect(component.draftForm).toEqual({ name: 'Caneca' });
     component.confirmProductDraft({
-      reference: 'CAN', name: 'Caneca', basePrice: 10, description: '', categoryId: 8,
+      reference: 'CAN', name: 'Caneca', basePrice: 10, supplierId: 1, description: '', categoryId: 8,
     });
     const key = component.itemForm.controls.productId.value;
     expect(key).toBe('product-draft-1');
@@ -85,7 +85,7 @@ describe('OrderForm optional prices', () => {
         { productId: 2, quantity: 1, unitPrice: 10, customDescription: '' },
         { productDraftKey: key as string, quantity: 2, unitPrice: null, customDescription: 'Logo' },
       ],
-      productDrafts: [{ key: key as string, reference: 'CAN', name: 'Caneca', basePrice: 10,
+      productDrafts: [{ key: key as string, reference: 'CAN', name: 'Caneca', basePrice: 10, supplierId: 1,
         description: '', categoryId: 8 }],
       categoryDrafts: [],
     });
@@ -150,16 +150,16 @@ describe('OrderForm optional prices', () => {
       jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
     component.form.patchValue({ customerId: 7, notes: 'Anotação' });
-    component.confirmProductDraft({ name: 'Caneca', reference: 'A', basePrice: 10,
+    component.confirmProductDraft({ name: 'Caneca', reference: 'A', basePrice: 10, supplierId: 1,
       description: '', newCategoryName: 'Brindes' });
     const first = component.itemForm.controls.productId.value;
     component.confirmItem();
     component.itemForm.controls.productId.setValue(first);
     component.confirmItem();
-    component.confirmProductDraft({ name: 'Bolsa', reference: 'B', basePrice: 10,
+    component.confirmProductDraft({ name: 'Bolsa', reference: 'B', basePrice: 10, supplierId: 1,
       description: '', newCategoryName: 'BRINDES' });
     component.confirmItem();
-    component.confirmProductDraft({ name: 'Excluído', reference: 'C', basePrice: 10,
+    component.confirmProductDraft({ name: 'Excluído', reference: 'C', basePrice: 10, supplierId: 1,
       description: '', newCategoryName: 'Inutilizada' });
     component.confirmItem();
     component.removeItem(component.items[3].key);

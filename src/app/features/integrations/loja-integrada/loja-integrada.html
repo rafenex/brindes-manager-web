@@ -1,65 +1,78 @@
-<section class="page">
-  <h1>Integrações</h1>
-  <section class="panel" aria-labelledby="loja-integrada-title">
-    <h2 id="loja-integrada-title">Loja Integrada</h2>
-    @if (status(); as configuration) {
-      <dl class="summary">
-        <div>
-          <dt>Status</dt>
-          <dd>{{ configuration.configured ? 'Configurada' : 'Sem configuração' }}</dd>
-        </div>
-        <div>
-          <dt>Validade</dt>
-          <dd>{{ validityLabels[configuration.validity] }}</dd>
-        </div>
-        <div>
-          <dt>Último teste</dt>
-          <dd aria-live="polite">
-            {{ configuration.lastTest ? testLabels[configuration.lastTest] : 'Ainda não testada' }}
-            @if (configuration.lastTestAt) {
-              <span class="test-date">{{ configuration.lastTestAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</span>
-            }
-          </dd>
-        </div>
-      </dl>
-
-      <form [formGroup]="form" (ngSubmit)="save()">
-        <div class="fields">
-          <div>
-            <label for="personal-token">Personal Token</label>
-            <input pInputText id="personal-token" formControlName="token" type="password"
-              autocomplete="new-password" spellcheck="false" maxlength="2048" />
-            @if (configuration.configured) {
-              <small>Preencha para substituir o token salvo.</small>
-            }
-            @if (form.controls.token.invalid && form.controls.token.touched) {
-              <small role="alert">Informe um Personal Token sem espaços.</small>
-            }
-          </div>
-          <div>
-            <label for="expires-on">Data de expiração (opcional)</label>
-            <input pInputText id="expires-on" formControlName="expiresOn" type="date" />
-          </div>
-        </div>
-
-        <div class="actions">
-          <p-button type="submit" label="Salvar" [disabled]="busy() || form.invalid ||
-            (!configuration.configured && !form.controls.token.value)" />
-          <p-button type="button" label="Testar conexão" severity="secondary"
-            [disabled]="busy() || !configuration.configured || configuration.validity === 'EXPIRED'"
-            (onClick)="test()" />
-          @if (configuration.configured) {
-            <p-button type="button" label="Remover token" severity="danger" [outlined]="true"
-              [disabled]="busy()" (onClick)="confirmRemove()" />
+<p-card header="Loja Integrada">
+  @if (status(); as configuration) {
+    <dl class="summary">
+      <div>
+        <dt>Status</dt>
+        <dd><p-tag [severity]="configuration.validity === 'EXPIRED' ? 'danger' : configuration.configured ? 'success' : 'secondary'"
+          [value]="configuration.validity === 'EXPIRED' ? 'Credencial expirada' : configuration.configured ? 'Configurada' : 'Sem configuração'" /></dd>
+      </div>
+      <div>
+        <dt>Última operação</dt>
+        <dd>
+          @if (configuration.lastTest && configuration.lastTestAt &&
+            (!configuration.lastConfiguredAt || configuration.lastTestAt >= configuration.lastConfiguredAt)) {
+            {{ outcomes[configuration.lastTest] }} · {{ configuration.lastTestAt | date:'short' }}
+          } @else if (configuration.lastConfiguredAt; as updatedAt) {
+            Credencial atualizada · {{ updatedAt | date:'short' }}
+          } @else {
+            Sem operação registrada
           }
+        </dd>
+      </div>
+      @if (configuration.configured) {
+        <div>
+          <dt>Data de expiração</dt>
+          <dd>{{ configuration.expiresOn ? (configuration.expiresOn | date:'dd/MM/yyyy') : 'Data não informada' }}</dd>
         </div>
-      </form>
-    } @else if (busy()) {
-      <p role="status">Carregando configuração…</p>
-    } @else {
-      <p-button type="button" label="Tentar novamente" (onClick)="load()" />
-    }
-    @if (feedback()) { <p role="status">{{ feedback() }}</p> }
-    @if (error()) { <p role="alert">{{ error() }}</p> }
-  </section>
-</section>
+      }
+    </dl>
+    <div class="actions">
+      <p-button type="button" [label]="configuration.configured ? 'Editar credenciais' : 'Configurar'"
+        [disabled]="busy()" (onClick)="open()" />
+    </div>
+  } @else if (busy()) {
+    <p role="status">Carregando configuração…</p>
+  } @else {
+    <p-button label="Tentar novamente" (onClick)="load()" />
+  }
+  @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
+  @if (error() && !editing) { <p class="feedback" role="alert">{{ error() }}</p> }
+</p-card>
+
+<p-dialog header="Credenciais · Loja Integrada" [(visible)]="editing" [modal]="true"
+  [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false"
+  [style]="{ width: '30rem', maxWidth: 'calc(100vw - 2rem)' }" (onHide)="resetForm()">
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (removing) {
+    <p>Remover as credenciais desta empresa?</p>
+    <div class="actions dialog-actions">
+      <p-button type="button" label="Voltar" severity="secondary" [disabled]="busy()" (onClick)="removing = false" />
+      <p-button type="button" label="Confirmar remoção" severity="danger" [loading]="busy()" (onClick)="remove()" />
+    </div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="field">
+        <label for="personal-token">Personal Token</label>
+        <input pInputText id="personal-token" formControlName="token" type="password"
+          autocomplete="new-password" spellcheck="false" maxlength="2048" />
+        @if (status()?.configured) { <small>Preencha para substituir o token salvo.</small> }
+        @if (form.controls.token.invalid && form.controls.token.touched) {
+          <small role="alert">Informe um Personal Token sem espaços.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="expires-on">Data de expiração (opcional)</label>
+        <input pInputText id="expires-on" formControlName="expiresOn" type="date" />
+      </div>
+      <div class="actions dialog-actions">
+        @if (status()?.configured) {
+          <p-button type="button" label="Remover credenciais" severity="danger" [text]="true"
+            [disabled]="busy()" (onClick)="removing = true" />
+        }
+        <p-button type="button" label="Cancelar" severity="secondary" [disabled]="busy()" (onClick)="editing = false" />
+        <p-button type="submit" label="Salvar" [loading]="busy()" [disabled]="form.invalid ||
+          (!(status()?.configured) && !form.controls.token.value.trim())" />
+      </div>
+    </form>
+  }
+</p-dialog>

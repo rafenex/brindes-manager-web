@@ -12,6 +12,7 @@ export interface Product {
   categoryId: number | null;
   categoryName: string | null;
   source: 'MANUAL' | 'XBZ';
+  supplierId: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,6 +23,7 @@ export interface ProductRequest {
   description: string;
   basePrice: number;
   categoryId: number;
+  supplierId: number;
 }
 
 export interface ProductDropdown {
@@ -53,6 +55,7 @@ export interface EditorRequest {
   name: string;
   description: string | null;
   categoryId: number | null;
+  supplierId: number | null;
   newCategoryName?: string;
   salePrice: number | null;
   sourcePrice?: number | null;

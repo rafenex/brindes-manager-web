@@ -7,6 +7,7 @@ import { FilterService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import { CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../services/product.service';
+import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { ProductForm } from './product-form';
 import { ProductImages } from './product-images';
 
@@ -22,11 +23,12 @@ describe('ProductForm category selection', () => {
       { id: 1, name: 'Canecas', active: true },
       { id: 2, name: 'Camisetas', active: false },
     ]));
-    form = new ProductForm(new FormBuilder(), products, categories,
+    TestBed.configureTestingModule({ providers: [{ provide: SupplierService, useValue: {} }] });
+    form = TestBed.runInInjectionContext(() => new ProductForm(new FormBuilder(), products, categories,
       jasmine.createSpyObj<Router>('Router', ['navigate']),
-      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute, new FilterService());
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute, new FilterService()));
     form.loadCategories();
-    form.form.patchValue({ reference: 'P1', name: 'Produto', basePrice: 10 });
+    form.form.patchValue({ reference: 'P1', name: 'Produto', basePrice: 10, supplierId: 1 });
   });
 
   it('preserves selection by ID and suppresses creation for exact names', () => {
@@ -62,7 +64,7 @@ describe('ProductForm category selection', () => {
   it('edits an integrated product with galleries, variants and one sale price', () => {
     products.editor.and.returnValue(of({
       id: 7, reference: 'XBZ-7', name: 'Caneca', description: null,
-      salePrice: null, sourcePrice: 20, categoryId: 1, source: 'XBZ', imageUrls: [], simpleVariant: null, revision: 'one',
+      salePrice: null, sourcePrice: 20, supplierId: 1, categoryId: 1, source: 'XBZ', imageUrls: [], simpleVariant: null, revision: 'one',
       variants: [{ id: 3, reference: 'AZUL', color: 'Azul', size: null, stock: 5, imageUrls: [], integrated: true }],
     }));
     products.saveEditor.and.returnValue(of());
@@ -119,6 +121,8 @@ describe('ProductImages', () => {
     fixture.componentRef.setInput('prefix', 'test-gallery');
     fixture.componentRef.setInput('label', 'Imagens');
     fixture.componentRef.setInput('urls', ['https://example.test/first.png', 'https://example.test/second.png']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
     const gallery = fixture.componentInstance;
     expect(gallery.preview(gallery.urls()[0])).toBeTrue();
     expect(gallery.preview('file:///tmp/photo.png')).toBeFalse();
@@ -143,6 +147,7 @@ describe('ProductForm template', () => {
           { id: 1, name: 'Canecas', active: true },
         ]) } },
         { provide: ProductService, useValue: products },
+        { provide: SupplierService, useValue: { findAll: () => of([]) } },
         { provide: Router, useValue: {} },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '4' }) } } },
       ],
@@ -152,13 +157,13 @@ describe('ProductForm template', () => {
   it('preserves the new product fields and ignores the order route ID', () => {
     const fixture = TestBed.createComponent(ProductForm);
     fixture.componentRef.setInput('draft', {
-      reference: 'P1', name: 'Produto', basePrice: 10, categoryId: 1,
+      reference: 'P1', name: 'Produto', basePrice: 10, supplierId: 1, categoryId: 1,
     });
     fixture.detectChanges();
     expect(products.editor).not.toHaveBeenCalled();
     const root: HTMLElement = fixture.nativeElement;
     expect(Array.from(root.querySelectorAll('label'), label => label.htmlFor))
-      .toEqual(['reference', 'name', 'basePrice', 'categoryId']);
+      .toEqual(['reference', 'name', 'basePrice', 'product-supplier', 'categoryId']);
     const padding = getComputedStyle(root.querySelector('.form-card')!);
     expect(parseFloat(padding.paddingLeft)).toBeGreaterThan(0);
     expect(parseFloat(padding.paddingRight)).toBeGreaterThan(0);

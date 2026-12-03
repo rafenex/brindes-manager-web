@@ -22,7 +22,7 @@ import { CompanySettings } from './features/company/pages/company-settings/compa
 import { SupplierList } from './features/suppliers/pages/supplier-list/supplier-list';
 import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-form';
 
-import { LojaIntegrada } from './features/integrations/loja-integrada/loja-integrada';
+import { Integrations } from './features/integrations/integrations';
 
 export const routes: Routes = [
   {
@@ -60,7 +60,7 @@ export const routes: Routes = [
       },
       {
         path: 'integrations',
-        component: LojaIntegrada,
+        component: Integrations,
         canActivate: [adminGuard],
       },
       {
@@ -91,6 +91,11 @@ export const routes: Routes = [
       {
         path: 'suppliers/:id/edit',
         component: SupplierForm,
+      },
+      {
+        path: 'suppliers/:id',
+        component: SupplierForm,
+        data: { readOnly: true },
       },
       {
         path: 'suppliers',

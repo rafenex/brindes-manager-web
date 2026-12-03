@@ -51,10 +51,10 @@ export class CategoryList implements OnInit {
 
   deleteCategory(id: number): void {
     this.confirmationService.confirm({
-      header: 'Excluir categoria',
-      message: 'Tem certeza que deseja excluir esta categoria?',
+      header: 'Inativar categoria',
+      message: 'Tem certeza que deseja inativar esta categoria?',
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Excluir',
+      acceptLabel: 'Inativar',
       rejectLabel: 'Cancelar',
 
       accept: () => {
@@ -63,18 +63,18 @@ export class CategoryList implements OnInit {
             this.messageService.add({
               severity: 'success',
               summary: 'Sucesso',
-              detail: 'Categoria excluída.',
+              detail: 'Categoria inativada.',
             });
 
             this.loadCategories();
           },
           error: (error) => {
-            console.error('Erro ao excluir categoria:', error);
-
             this.messageService.add({
               severity: 'error',
               summary: 'Erro',
-              detail: 'Não foi possível excluir a categoria.',
+              detail: error.status === 409
+                ? error.error?.messages?.[0] ?? 'A categoria possui produtos vinculados.'
+                : 'Não foi possível inativar a categoria.',
             });
           },
         });

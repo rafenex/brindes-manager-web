@@ -13,6 +13,7 @@ export interface Supplier {
   notes: string | null;
   integrationType: SupplierIntegrationType;
   active: boolean;
+  hasProducts: boolean;
   createdAt: string;
   updatedAt: string | null;
 }

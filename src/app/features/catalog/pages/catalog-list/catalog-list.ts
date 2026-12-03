@@ -189,8 +189,9 @@ export class CatalogList implements OnInit {
 
   thumbnail(product: CatalogProduct): string | null {
     const failed = this.failedImages();
-    const images = product.imageUrls ?? product.variants.map(variant => variant.imageUrl);
-    return images.find(url => url && !failed.has(url)) ?? null;
+    return product.imageUrls?.find(url => url && !failed.has(url))
+      ?? product.variants.find(variant => variant.imageUrl && !failed.has(variant.imageUrl))?.imageUrl
+      ?? null;
   }
 
   imageFailed(url: string): void {

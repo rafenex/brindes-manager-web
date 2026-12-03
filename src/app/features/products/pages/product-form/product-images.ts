@@ -11,9 +11,12 @@ import { InputTextModule } from 'primeng/inputtext';
       <legend>{{ label() }}</legend>
       @for (url of urls(); track $index; let index = $index) {
         <div class="image">
-          @if (preview(url)) {
+          @if (preview(url) && requestedImages.has(url)) {
             <img [src]="url" alt="Prévia da imagem" referrerpolicy="no-referrer"
               (error)="failedImages.add(url)" />
+          } @else if (preview(url)) {
+            <p-button type="button" icon="pi pi-image" [text]="true" ariaLabel="Carregar prévia"
+              (onClick)="requestedImages.add(url)" />
           }
           <div class="image-field">
             <label [for]="prefix() + '-' + index">{{ index === 0 ? 'Imagem principal' : 'Imagem ' + (index + 1) }}</label>
@@ -46,6 +49,7 @@ export class ProductImages {
   readonly label = input.required<string>();
   readonly prefix = input.required<string>();
   readonly urls = model.required<string[]>();
+  readonly requestedImages = new Set<string>();
   readonly failedImages = new Set<string>();
 
   preview(url: string): boolean {

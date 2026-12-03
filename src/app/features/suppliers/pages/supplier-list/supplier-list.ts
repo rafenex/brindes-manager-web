@@ -34,7 +34,8 @@ export class SupplierList implements OnInit {
   }
 
   changeStatus(supplier: Supplier): void {
-    if (this.changing().has(supplier.id)) return;
+    if (supplier.integrationType !== 'MANUAL' || (supplier.active && supplier.hasProducts)
+      || this.changing().has(supplier.id)) return;
 
     this.changing.update(ids => new Set([...ids, supplier.id]));
     this.service.updateStatus(supplier.id, !supplier.active).pipe(finalize(() => {

@@ -7,6 +7,7 @@ export interface LojaIntegradaStatus {
   validity: 'NOT_CONFIGURED' | 'UNKNOWN' | 'WITHIN_DATE' | 'EXPIRED';
   lastTest: 'CONNECTED' | 'REJECTED' | 'RATE_LIMITED' | 'UNAVAILABLE' | null;
   lastTestAt: string | null;
+  lastConfiguredAt?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -26,7 +27,4 @@ export class LojaIntegradaService {
     return this.http.delete<void>(this.url);
   }
 
-  test() {
-    return this.http.post<LojaIntegradaStatus>(this.url + '/test', null);
-  }
 }

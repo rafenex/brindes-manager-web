@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { Supplier, SupplierService } from '../../../suppliers/services/supplier.service';
 import { ProductImages } from './product-images';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
@@ -66,6 +67,17 @@ export class ProductForm implements OnInit {
   private categories: CategoryDropdown[] = [];
 
   form;
+  private readonly supplierService = inject(SupplierService);
+  suppliers: Supplier[] = [];
+  supplierLoadFailed = false;
+
+  get activeSuppliers(): Supplier[] {
+    return this.suppliers.filter(supplier => supplier.active);
+  }
+
+  get supplierName(): string {
+    return this.suppliers.find(supplier => supplier.id === this.form.controls.supplierId.value)?.name ?? 'XBZ';
+  }
 
   constructor(
     private readonly fb: FormBuilder,
@@ -88,6 +100,7 @@ export class ProductForm implements OnInit {
         [Validators.required, Validators.min(0)],
       ],
       categoryId: [null as number | string | null, Validators.required],
+      supplierId: [null as number | null, Validators.required],
     });
   }
 
@@ -103,6 +116,10 @@ export class ProductForm implements OnInit {
       this.productId = id ? Number(id) : null;
     }
     this.loadCategories();
+    this.supplierService.findAll().subscribe({
+      next: suppliers => this.suppliers = suppliers,
+      error: () => this.supplierLoadFailed = true,
+    });
 
     if (this.productId) {
       this.loadProduct();
@@ -191,6 +208,7 @@ export class ProductForm implements OnInit {
         if (this.integrated) {
           this.form.controls.basePrice.clearValidators();
           this.form.controls.categoryId.clearValidators();
+          this.form.controls.supplierId.clearValidators();
           this.form.controls.sourcePrice.disable();
         }
         this.imageUrls = product.imageUrls;
@@ -205,6 +223,7 @@ export class ProductForm implements OnInit {
           basePrice: product.salePrice,
           sourcePrice: product.sourcePrice ?? null,
           categoryId: product.categoryId,
+          supplierId: product.supplierId,
         });
         this.productLoaded = true;
 
@@ -232,8 +251,8 @@ export class ProductForm implements OnInit {
     }
 
     if (this.draft) {
-      if (value.basePrice === null || category === null) return;
-      const basic = { reference, name, description: value.description ?? '', basePrice: value.basePrice };
+      if (value.basePrice === null || category === null || value.supplierId === null) return;
+      const basic = { reference, name, description: value.description ?? '', basePrice: value.basePrice, supplierId: value.supplierId };
       this.draftConfirmed.emit(typeof category === 'number'
         ? { ...basic, categoryId: category } : { ...basic, newCategoryName: category });
       return;
@@ -242,6 +261,7 @@ export class ProductForm implements OnInit {
     const request: EditorRequest = {
       reference, name, description: value.description,
       salePrice: value.basePrice,
+      supplierId: value.supplierId,
       ...(!this.integrated && { sourcePrice: value.sourcePrice }),
       categoryId: typeof category === 'number' ? category : null,
       ...(typeof category === 'string' && { newCategoryName: category }),

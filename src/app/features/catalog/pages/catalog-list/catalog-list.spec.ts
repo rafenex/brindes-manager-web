@@ -88,7 +88,7 @@ describe('CatalogList', () => {
   });
 
   it('filters and paginates the selector and emits the chosen variation', () => {
-    const second = { ...integrated.variants[0], id: 23, reference: 'CANECA-BCO/INO', salePrice: 19 };
+    const second = { ...integrated.variants[0], id: 23, reference: 'CANECA-BCO/INO', salePrice: 19, imageUrl: image };
     const group = { ...integrated, variants: [...integrated.variants, second] };
     query.and.returnValue(of({ ...page, items: [manual, group] }));
     fixture.componentRef.setInput('orderSelection', true);
@@ -103,11 +103,12 @@ describe('CatalogList', () => {
     selector.paginate({ first: 20, rows: 20 });
     expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '', '', { supplierId: 7 });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('img')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('table img[loading="lazy"]').length).toBe(2);
 
     const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     buttons().find(button => button.textContent?.trim() === 'Ver variações')!.click();
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.variant-picture img[loading="lazy"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toMatch(/Estoque|Preço de origem|Margem|Precificar/);
     expect(fixture.nativeElement.textContent).toContain('CANECA-BCO/INO');
     expect(fixture.nativeElement.textContent.replace(/\s+/g, ' ')).toContain('Azul / Branco');
@@ -208,20 +209,26 @@ describe('CatalogList', () => {
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
   });
 
-  it('uses lazy thumbnails and falls back when the image fails', () => {
+  it('renders lazy thumbnails automatically and falls back for absent or failed images', () => {
+    query.and.returnValue(of({ ...page, items: [{ ...manual, imageUrls: [] }, integrated] }));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('img[loading="lazy"]').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.thumbnail .pi-image').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('button[aria-label="Carregar imagem"]')).toBeNull();
     fixture.nativeElement.querySelector('img').dispatchEvent(new Event('error'));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.thumbnail .pi-image')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.thumbnail .pi-image').length).toBe(2);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
   it('opens details with origin price, sale price, stock and supplier', () => {
+    const item = { ...integrated, variants: [{ ...integrated.variants[0], imageUrl: image }] };
+    query.and.returnValue(of({ ...page, items: [item] }));
     fixture.detectChanges();
     fixture.nativeElement.querySelector('button[aria-label="Ver detalhes de Caneca integrada"]').click();
     fixture.detectChanges();
     const dialog: HTMLElement = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.querySelector('.variant-picture img[loading="lazy"]')?.getAttribute('src')).toBe(image);
     const text = dialog.textContent!.replace(/\s+/g, ' ');
     expect(text).toContain('Referência: CANECA-AZ/BCO');
     expect(text).not.toContain('001');

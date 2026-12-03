@@ -48,7 +48,8 @@
             />
 
             <p-button
-              icon="pi pi-trash"
+              icon="pi pi-ban"
+              [ariaLabel]="'Inativar ' + category.name"
               severity="danger"
               [text]="true"
               (onClick)="deleteCategory(category.id)"

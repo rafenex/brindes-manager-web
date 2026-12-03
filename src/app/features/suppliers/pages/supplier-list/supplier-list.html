@@ -21,15 +21,19 @@
         <ng-template #body let-supplier>
           <tr>
             <td>{{ supplier.name }}</td>
-            <td>{{ supplier.integrationType }}</td>
+            <td>{{ supplier.integrationType === 'MANUAL' ? 'Manual' : 'XBZ' }}</td>
             <td>{{ supplier.active ? 'Ativo' : 'Inativo' }}</td>
             <td>
               <div class="actions">
-                <p-button label="Editar" icon="pi pi-pencil" severity="secondary" size="small"
+                <p-button label="Visualizar" size="small" severity="secondary"
+                  [routerLink]="['/suppliers', supplier.id]" />
+                @if (supplier.integrationType === 'MANUAL') {
+                  <p-button label="Editar" icon="pi pi-pencil" severity="secondary" size="small"
                   [routerLink]="['/suppliers', supplier.id, 'edit']" />
                 <p-button [label]="supplier.active ? 'Desativar' : 'Reativar'" size="small"
                   [severity]="supplier.active ? 'warn' : 'success'"
-                  [loading]="changing().has(supplier.id)" (onClick)="changeStatus(supplier)" />
+                  [loading]="changing().has(supplier.id)" [disabled]="supplier.active && supplier.hasProducts" (onClick)="changeStatus(supplier)" />
+                }
               </div>
             </td>
           </tr>

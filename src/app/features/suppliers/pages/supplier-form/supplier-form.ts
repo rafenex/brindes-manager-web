@@ -4,16 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { finalize } from 'rxjs';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { SupplierIntegrationType, SupplierService } from '../../services/supplier.service';
-import { XbzSettingsPanel } from './xbz-settings';
 
 @Component({
   selector: 'app-supplier-form',
-  imports: [ReactiveFormsModule, RouterLink, ButtonModule, InputTextModule, SelectModule, TextareaModule, XbzSettingsPanel],
+  imports: [ReactiveFormsModule, RouterLink, ButtonModule, InputTextModule, TextareaModule],
   templateUrl: './supplier-form.html',
   styleUrl: './supplier-form.scss',
 })
@@ -22,7 +19,6 @@ export class SupplierForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
-  private readonly auth = inject(AuthService);
 
   private readonly id = this.route.snapshot.paramMap.get('id');
   readonly editing = this.id !== null;
@@ -31,8 +27,7 @@ export class SupplierForm implements OnInit {
   readonly loadFailed = signal(false);
   readonly saveError = signal('');
   readonly active = signal(true);
-  readonly xbzSupplierId = signal<string | null>(null);
-  readonly types: SupplierIntegrationType[] = ['MANUAL', 'XBZ'];
+  readonly readOnly = signal(this.route.snapshot.data['readOnly'] === true);
 
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -41,7 +36,7 @@ export class SupplierForm implements OnInit {
     email: [''],
     website: [''],
     notes: [''],
-    integrationType: inject(FormBuilder).control<SupplierIntegrationType | null>(null, Validators.required),
+    integrationType: inject(FormBuilder).control<SupplierIntegrationType>('MANUAL', { nonNullable: true }),
   });
 
   ngOnInit(): void {
@@ -50,9 +45,8 @@ export class SupplierForm implements OnInit {
     this.loading.set(true);
     this.service.findById(this.id).pipe(finalize(() => this.loading.set(false))).subscribe({
       next: supplier => {
-        if (this.auth.isAdmin() && supplier.active && supplier.integrationType === 'XBZ') {
-          this.xbzSupplierId.set(String(supplier.id));
-        }
+        if (supplier.integrationType !== 'MANUAL') this.readOnly.set(true);
+        if (this.readOnly()) this.form.disable();
         this.active.set(supplier.active);
         this.form.setValue({
           name: supplier.name,
@@ -69,6 +63,7 @@ export class SupplierForm implements OnInit {
   }
 
   save(): void {
+    if (this.readOnly()) return;
     this.form.markAllAsTouched();
     const values = this.form.getRawValue();
     if (this.form.invalid || !values.integrationType || this.loading() || this.loadFailed() || this.saving()) return;

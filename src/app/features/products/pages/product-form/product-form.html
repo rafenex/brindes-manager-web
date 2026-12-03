@@ -74,6 +74,16 @@
       </div>
 
       <div class="field">
+        @if (integrated) {
+          <p>Fornecedor {{ supplierName }}</p>
+        } @else {
+          <label for="product-supplier">Fornecedor *</label>
+          <p-select inputId="product-supplier" formControlName="supplierId" [options]="activeSuppliers"
+            optionLabel="name" optionValue="id" placeholder="Selecione o fornecedor" />
+          @if (supplierLoadFailed) {
+            <p role="alert">Não foi possível carregar os fornecedores.</p>
+          }
+        }
         <label for="categoryId">Categoria{{ integrated ? '' : ' *' }}</label>
 
         <p-select

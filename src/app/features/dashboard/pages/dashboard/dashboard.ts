@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { ProductService } from '../../../products/services/product.service';
@@ -13,6 +14,8 @@ import { OrderService } from '../../../orders/services/order.service';
 })
 export class Dashboard implements OnInit {
 
+  private readonly http = inject(HttpClient);
+  warnings: string[] = [];
   totalCustomers = 0;
   totalProducts = 0;
   totalOrders = 0;
@@ -27,6 +30,10 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     this.loadDashboard();
+    this.http.get<string[]>('/api/integrations/warnings').subscribe({
+      next: warnings => this.warnings = warnings,
+      error: () => this.warnings = [],
+    });
   }
 
   private loadDashboard(): void {

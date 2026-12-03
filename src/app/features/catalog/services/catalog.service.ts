@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Subject, tap } from 'rxjs';
-import { XbzQuota } from '../../suppliers/services/xbz-settings.service';
+import type { XbzQuota } from '../../integrations/xbz/xbz-settings.service';
 
 export type CatalogSource = 'MANUAL' | 'XBZ' | '';
 export type CatalogPricingFilter = '' | 'true' | 'false';
