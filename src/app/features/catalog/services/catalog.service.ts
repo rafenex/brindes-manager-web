@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Subject, tap } from 'rxjs';
 import type { XbzQuota } from '../../integrations/xbz/xbz-settings.service';
 
-export type CatalogSource = 'MANUAL' | 'XBZ' | '';
+export type CatalogSource = 'MANUAL' | 'XBZ' | 'LOJA_INTEGRADA' | '';
 export type CatalogPricingFilter = '' | 'true' | 'false';
 
 export interface PricingVariant {
@@ -53,7 +53,7 @@ export interface CatalogVariant {
 
 export interface CatalogProduct {
   id: number;
-  source: 'MANUAL' | 'XBZ';
+  source: 'MANUAL' | 'XBZ' | 'LOJA_INTEGRADA';
   reference: string;
   name: string | null;
   description: string | null;
@@ -92,7 +92,7 @@ export class CatalogService {
 
   query(page: number, size: number, q = '', source: CatalogSource = '', priced: CatalogPricingFilter = '',
     options?: CatalogQueryOptions) {
-    const orderSelection = options?.orderSelection ?? (options?.supplierId !== undefined);
+    const orderSelection = options?.orderSelection ?? false;
     return this.http.get<CatalogPage>('/api/catalog', {
       params: {
         page,

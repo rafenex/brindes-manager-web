@@ -45,14 +45,14 @@
           optionValue="value" placeholder="Todas" [filter]="true" [showClear]="categoryId() !== null"
           [ngModel]="categoryId()" (ngModelChange)="changeCategory($event)" appendTo="body" />
       </div>
-      @if (orderSelection()) {
-        <div class="source-field">
-          <label for="catalog-supplier">Fornecedor</label>
-          <p-select inputId="catalog-supplier" name="supplier" [options]="supplierOptions()"
-            optionLabel="label" optionValue="value" placeholder="Todos" [ngModel]="supplierId()"
-            (ngModelChange)="changeSupplier($event)" appendTo="body" />
-        </div>
-      } @else {
+      <div class="source-field">
+        <label for="catalog-supplier">Fornecedor</label>
+        <p-select inputId="catalog-supplier" name="supplier" [options]="supplierOptions()"
+          optionLabel="label" optionValue="value" placeholder="Todos" [filter]="true"
+          [showClear]="supplierId() !== null" [ngModel]="supplierId()"
+          (ngModelChange)="changeSupplier($event)" appendTo="body" />
+      </div>
+      @if (!orderSelection()) {
       <div class="source-field">
         <label for="catalog-priced">Precificação</label>
         <p-select inputId="catalog-priced" name="priced" [options]="pricingOptions" optionLabel="label"
@@ -118,7 +118,7 @@
                 </td>
                 <td>
                   <span class="source" [class.manual]="item.source === 'MANUAL'">
-                    {{ item.source === 'MANUAL' ? 'Manual' : 'Integrado' }}
+                    {{ sourceLabel(item.source) }}
                   </span>
                 </td>
                 <td>{{ item.reference }}</td>
@@ -212,7 +212,7 @@
 <ng-template #variantDetails>
   @if (selected(); as product) {
     <p class="dialog-meta">
-      {{ product.source === 'MANUAL' ? 'Manual' : 'Integrado' }} · Referência: {{ product.reference }}
+      {{ sourceLabel(product.source) }} · Referência: {{ product.reference }}
       @if (categoryLabel(product); as cat) { · {{ cat }} }
       @if (!orderSelection() && product.marginPercent !== null) {
         · Margem: {{ product.marginPercent | number:'1.0-2':'pt-BR' }}%

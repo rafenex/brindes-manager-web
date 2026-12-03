@@ -99,9 +99,9 @@ describe('CatalogList', () => {
     selector.variantSelected.subscribe(picked);
     selector.search.set('caneca');
     selector.changeSupplier(7);
-    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '', '', { supplierId: 7 });
+    expect(query).toHaveBeenCalledWith(0, 20, 'caneca', '', '', { orderSelection: true, supplierId: 7 });
     selector.paginate({ first: 20, rows: 20 });
-    expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '', '', { supplierId: 7 });
+    expect(query).toHaveBeenCalledWith(1, 20, 'caneca', '', '', { orderSelection: true, supplierId: 7 });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('table img[loading="lazy"]').length).toBe(2);
 
@@ -301,8 +301,28 @@ describe('CatalogList', () => {
     selector.changeCategory(10);
     expect(query).toHaveBeenCalledWith(0, 20, '', '', '', {
       orderSelection: true,
-      supplierId: null,
       categoryId: 10,
     });
+  });
+
+  it('filters the products screen by supplier with pagination and the other filters', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    expect(fixture.nativeElement.querySelector('label[for="catalog-supplier"]')).not.toBeNull();
+
+    list.changeSupplier(7);
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { supplierId: 7 });
+
+    list.changeSource('LOJA_INTEGRADA');
+    expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', '', { supplierId: 7 });
+
+    list.changePricingFilter('false');
+    expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', 'false', { supplierId: 7 });
+
+    list.paginate({ first: 40, rows: 20 });
+    expect(query).toHaveBeenCalledWith(2, 20, '', 'LOJA_INTEGRADA', 'false', { supplierId: 7 });
+
+    list.changeSupplier(null);
+    expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', 'false');
   });
 });

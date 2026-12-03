@@ -25,10 +25,24 @@
           <dd>{{ configuration.expiresOn ? (configuration.expiresOn | date:'dd/MM/yyyy') : 'Data não informada' }}</dd>
         </div>
       }
+      <div>
+        <dt>Última importação</dt>
+        <dd>
+          @if (configuration.lastImport; as lastImport) {
+            {{ lastImport.importedAt | date:'short' }} · {{ lastImport.importedProducts }}
+            {{ lastImport.importedProducts === 1 ? 'produto' : 'produtos' }} ·
+            {{ lastImport.skipped }} {{ lastImport.skipped === 1 ? 'ignorado' : 'ignorados' }}
+          } @else {
+            Sem importação registrada
+          }
+        </dd>
+      </div>
     </dl>
     <div class="actions">
       <p-button type="button" [label]="configuration.configured ? 'Editar credenciais' : 'Configurar'"
         [disabled]="busy()" (onClick)="open()" />
+      <p-button type="button" label="Importar produtos" severity="secondary"
+        [disabled]="busy() || !configuration.configured" (onClick)="openImport()" />
     </div>
   } @else if (busy()) {
     <p role="status">Carregando configuração…</p>
@@ -36,7 +50,7 @@
     <p-button label="Tentar novamente" (onClick)="load()" />
   }
   @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
-  @if (error() && !editing) { <p class="feedback" role="alert">{{ error() }}</p> }
+  @if (error() && !editing && !importing) { <p class="feedback" role="alert">{{ error() }}</p> }
 </p-card>
 
 <p-dialog header="Credenciais · Loja Integrada" [(visible)]="editing" [modal]="true"
@@ -75,4 +89,27 @@
       </div>
     </form>
   }
+</p-dialog>
+
+<p-dialog header="Importar produtos · Loja Integrada" [(visible)]="importing" [modal]="true"
+  [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false"
+  [style]="{ width: '30rem', maxWidth: 'calc(100vw - 2rem)' }">
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  <p>Os produtos da loja serão adicionados ao catálogo e vinculados ao fornecedor escolhido.</p>
+  @if (suppliersError()) {
+    <p role="alert">Não foi possível carregar os fornecedores.</p>
+  } @else if (suppliers().length === 0) {
+    <p>Cadastre um fornecedor ativo antes de importar.</p>
+  } @else {
+    <div class="field">
+      <label for="import-supplier">Fornecedor</label>
+      <p-select inputId="import-supplier" [options]="suppliers()" optionLabel="name" optionValue="id"
+        [(ngModel)]="supplierId" appendTo="body" />
+    </div>
+  }
+  <div class="actions dialog-actions">
+    <p-button type="button" label="Cancelar" severity="secondary" [disabled]="busy()" (onClick)="importing = false" />
+    <p-button type="button" label="Importar" [loading]="busy()"
+      [disabled]="supplierId === null || suppliers().length === 0" (onClick)="confirmImport()" />
+  </div>
 </p-dialog>

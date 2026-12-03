@@ -15,7 +15,7 @@ import { Subject, catchError, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
-import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
@@ -81,6 +81,7 @@ export class CatalogList implements OnInit {
     { label: 'Todos', value: '' },
     { label: 'Manual', value: 'MANUAL' },
     { label: 'Integrado', value: 'XBZ' },
+    { label: 'Loja Integrada', value: 'LOJA_INTEGRADA' },
   ];
   readonly pricingOptions = [
     { label: 'Todos', value: '' },
@@ -91,15 +92,14 @@ export class CatalogList implements OnInit {
   ngOnInit(): void {
     this.requests.pipe(
       switchMap(({ page, size, query, source, priced, supplierId, categoryId }) => {
-        const hasCategoryFilter = categoryId !== null;
-        const request$ = this.orderSelection() && !hasCategoryFilter
-          ? this.service.query(page, size, query, source, priced, { supplierId })
-          : this.orderSelection() || hasCategoryFilter
-            ? this.service.query(page, size, query, source, priced, {
-                ...(this.orderSelection() && { orderSelection: true, supplierId }),
-                ...(categoryId !== null && { categoryId }),
-              })
-            : this.service.query(page, size, query, source, priced);
+        const options: CatalogQueryOptions = {
+          ...(this.orderSelection() && { orderSelection: true }),
+          ...(supplierId !== null && { supplierId }),
+          ...(categoryId !== null && { categoryId }),
+        };
+        const request$ = Object.keys(options).length
+          ? this.service.query(page, size, query, source, priced, options)
+          : this.service.query(page, size, query, source, priced);
         return request$.pipe(catchError(() => of(null)));
       }),
       takeUntilDestroyed(this.destroyRef),
@@ -109,9 +109,7 @@ export class CatalogList implements OnInit {
       this.loading.set(false);
     });
     this.loadCategories();
-    if (this.orderSelection()) {
-      this.loadSuppliers();
-    }
+    this.loadSuppliers();
     this.service.synced$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.loadCategories();
       this.retry();
@@ -150,6 +148,10 @@ export class CatalogList implements OnInit {
 
   categoryLabel(product: CatalogProduct): string | null {
     return product.categoryName;
+  }
+
+  sourceLabel(source: CatalogProduct['source']): string {
+    return source === 'MANUAL' ? 'Manual' : source === 'XBZ' ? 'Integrado' : 'Loja Integrada';
   }
   chooseVariant(product: CatalogProduct, variant: CatalogVariant): void {
     if (product.active && variant.active) {

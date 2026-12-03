@@ -2,28 +2,36 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
+import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Observable, finalize } from 'rxjs';
-import { LojaIntegradaService, LojaIntegradaStatus } from './loja-integrada.service';
+import { Supplier, SupplierService } from '../../suppliers/services/supplier.service';
+import { LojaIntegradaImportResult, LojaIntegradaService, LojaIntegradaStatus } from './loja-integrada.service';
 
 @Component({
   selector: 'app-loja-integrada',
-  imports: [DatePipe, ReactiveFormsModule, ButtonModule, CardModule, DialogModule, TagModule, InputTextModule],
+  imports: [DatePipe, FormsModule, ReactiveFormsModule, ButtonModule, CardModule, DialogModule, SelectModule, TagModule,
+    InputTextModule],
   templateUrl: './loja-integrada.html',
   styleUrl: '../integration-panel.scss',
 })
 export class LojaIntegrada implements OnInit {
   private readonly service = inject(LojaIntegradaService);
+  private readonly suppliersService = inject(SupplierService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly status = signal<LojaIntegradaStatus | null>(null);
+  protected readonly suppliers = signal<Supplier[]>([]);
+  protected readonly suppliersError = signal(false);
   protected readonly busy = signal(false);
   protected editing = false;
+  protected importing = false;
+  protected supplierId: number | null = null;
   protected removing = false;
   protected readonly feedback = signal('');
   protected readonly error = signal('');
@@ -56,11 +64,36 @@ export class LojaIntegrada implements OnInit {
     REJECTED: 'A Loja Integrada recusou a credencial',
     RATE_LIMITED: 'Limite de consultas atingido',
     UNAVAILABLE: 'Falha de comunicação com a Loja Integrada',
+    INVALID_RESPONSE: 'A Loja Integrada retornou dados inválidos',
   };
 
   protected open(): void {
     this.resetForm();
     this.editing = true;
+  }
+
+  protected openImport(): void {
+    this.supplierId = null;
+    this.importing = true;
+    this.error.set('');
+    this.feedback.set('');
+    this.loadSuppliers();
+  }
+
+  protected confirmImport(): void {
+    if (this.supplierId === null || this.busy()) return;
+    this.run(this.service.importProducts(this.supplierId), result => {
+      this.importing = false;
+      this.feedback.set(this.importMessage(result));
+      this.refreshStatus();
+    });
+  }
+
+  protected importMessage(result: LojaIntegradaImportResult): string {
+    const skipped = result.skippedExisting + result.skippedConflicts + result.skippedInvalid;
+    const imported = `${result.importedProducts} ${result.importedProducts === 1 ? 'produto importado' : 'produtos importados'}` +
+      ` e ${result.importedVariants} ${result.importedVariants === 1 ? 'variação' : 'variações'}`;
+    return skipped === 0 ? `${imported}.` : `${imported}; ${skipped} ${skipped === 1 ? 'item ignorado' : 'itens ignorados'}.`;
   }
 
   protected resetForm(): void {
@@ -75,6 +108,22 @@ export class LojaIntegrada implements OnInit {
       this.editing = false;
       this.resetForm();
       this.feedback.set('Credencial removida.');
+    });
+  }
+
+  private loadSuppliers(): void {
+    this.suppliersError.set(false);
+    this.suppliersService.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: suppliers => this.suppliers.set(
+        suppliers.filter(supplier => supplier.active && supplier.integrationType === 'MANUAL')),
+      error: () => this.suppliersError.set(true),
+    });
+  }
+
+  private refreshStatus(): void {
+    this.service.read().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: status => this.status.set(status),
+      error: () => undefined,
     });
   }
 

@@ -1,13 +1,31 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+export interface LojaIntegradaImportSummary {
+  importedAt: string;
+  importedProducts: number;
+  importedVariants: number;
+  skipped: number;
+}
+
+export interface LojaIntegradaImportResult {
+  importedAt: string;
+  importedProducts: number;
+  importedVariants: number;
+  createdCategories: number;
+  skippedExisting: number;
+  skippedConflicts: number;
+  skippedInvalid: number;
+}
+
 export interface LojaIntegradaStatus {
   configured: boolean;
   expiresOn: string | null;
   validity: 'NOT_CONFIGURED' | 'UNKNOWN' | 'WITHIN_DATE' | 'EXPIRED';
-  lastTest: 'CONNECTED' | 'REJECTED' | 'RATE_LIMITED' | 'UNAVAILABLE' | null;
+  lastTest: 'CONNECTED' | 'REJECTED' | 'RATE_LIMITED' | 'UNAVAILABLE' | 'INVALID_RESPONSE' | null;
   lastTestAt: string | null;
   lastConfiguredAt?: string | null;
+  lastImport?: LojaIntegradaImportSummary | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +43,10 @@ export class LojaIntegradaService {
 
   remove() {
     return this.http.delete<void>(this.url);
+  }
+
+  importProducts(supplierId: number) {
+    return this.http.post<LojaIntegradaImportResult>(`${this.url}/import`, { supplierId });
   }
 
 }
