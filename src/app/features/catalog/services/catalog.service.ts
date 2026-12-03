@@ -51,6 +51,8 @@ export interface CatalogVariant {
   supplierName: string | null;
 }
 
+export type PublicationState = 'NOT_PUBLISHED' | 'PUBLISHED' | 'WITHDRAWN' | 'FAILED';
+
 export interface CatalogProduct {
   id: number;
   source: 'MANUAL' | 'XBZ' | 'LOJA_INTEGRADA';
@@ -63,6 +65,10 @@ export interface CatalogProduct {
   marginPercent: number | null;
   imageUrls?: string[] | null;
   variants: CatalogVariant[];
+  publicationStatus?: PublicationState;
+  publicationError?: string | null;
+  publicationBlockReason?: string | null;
+  canWithdraw?: boolean;
 }
 
 export interface CatalogQueryOptions {
@@ -105,6 +111,11 @@ export class CatalogService {
         ...(options?.categoryId != null && { categoryId: options.categoryId }),
       },
     });
+  }
+
+  publishInStore(id: number, withdraw: boolean) {
+    const action = withdraw ? 'retirar' : 'publicar';
+    return this.http.post<unknown>(`/api/catalog/${id}/loja-integrada/${action}`, null);
   }
 
   pricing(id: number) {

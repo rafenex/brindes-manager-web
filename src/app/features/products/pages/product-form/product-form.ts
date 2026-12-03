@@ -7,6 +7,8 @@ import { Supplier, SupplierService } from '../../../suppliers/services/supplier.
 import { ProductImages } from './product-images';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { TableModule } from 'primeng/table';
 import { FilterService } from 'primeng/api';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -29,6 +31,8 @@ import {
     CurrencyPipe,
     DecimalPipe,
     ButtonModule,
+    DialogModule,
+    TableModule,
     InputTextModule,
     InputNumberModule,
     SelectModule,
@@ -59,6 +63,8 @@ export class ProductForm implements OnInit {
   revision?: string;
   simpleStock: number | null = null;
   variants: EditorVariant[] = [];
+  variationsOpen = false;
+  editingVariantIndex: number | null = null;
   loadingCategories = false;
   categoriesReady = false;
   categoryFilter = '';
@@ -307,16 +313,23 @@ export class ProductForm implements OnInit {
     return (basePrice - sourcePrice) / basePrice * 100;
   }
 
+  closeVariations(): void {
+    this.variationsOpen = false;
+    this.editingVariantIndex = null;
+  }
+
   addVariant(): void {
     if (this.simpleVariant?.integrated && !this.variants.length) {
       this.variants.push(this.simpleVariant);
       this.simpleVariant = null;
     }
     this.variants.push({ reference: '', color: '', size: '', stock: null, imageUrls: [] });
+    this.editingVariantIndex = this.variants.length - 1;
   }
 
   removeVariant(index: number): void {
     this.variants.splice(index, 1);
+    this.editingVariantIndex = null;
     if (this.integrated) {
       const prices = this.variants.flatMap(variant => variant.sourcePrice == null ? [] : [variant.sourcePrice]);
       this.form.controls.sourcePrice.setValue(prices.length ? Math.max(...prices) : null);

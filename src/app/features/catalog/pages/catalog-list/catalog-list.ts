@@ -11,7 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Subject, catchError, of, switchMap } from 'rxjs';
+import { Subject, catchError, finalize, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
@@ -76,6 +76,13 @@ export class CatalogList implements OnInit {
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly selected = signal<CatalogProduct | null>(null);
+  readonly publishing = signal<number | null>(null);
+  private readonly publicationLabels = {
+    NOT_PUBLISHED: 'Não publicado',
+    PUBLISHED: 'Publicado',
+    WITHDRAWN: 'Retirado',
+    FAILED: 'Falha na publicação',
+  };
   readonly failedImages = signal<ReadonlySet<string>>(new Set());
   readonly sourceOptions = [
     { label: 'Todos', value: '' },
@@ -198,6 +205,39 @@ export class CatalogList implements OnInit {
 
   imageFailed(url: string): void {
     this.failedImages.update(failed => new Set([...failed, url]));
+  }
+
+  publicationLabel(product: CatalogProduct): string {
+    return this.publicationLabels[product.publicationStatus ?? 'NOT_PUBLISHED'];
+  }
+
+  publishInStore(product: CatalogProduct, withdraw = false): void {
+    if (!this.isAdmin() || this.orderSelection() || this.publishing() !== null
+        || (!withdraw && (!product.active || product.publicationBlockReason))) return;
+
+    this.confirmation.confirm({
+      header: withdraw ? 'Retirar da Loja Integrada' : 'Publicar na Loja Integrada',
+      message: withdraw ? 'Retirar ' + product.reference + ' da loja?' : 'Publicar ' + product.reference + ' na loja?',
+      acceptLabel: withdraw ? 'Retirar' : 'Publicar',
+      rejectLabel: 'Cancelar',
+      accept: () => {
+        if (this.publishing() !== null) return;
+        this.publishing.set(product.id);
+        this.service.publishInStore(product.id, withdraw)
+          .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.publishing.set(null)))
+          .subscribe({
+            next: () => {
+              this.messages.add({ severity: 'success', summary: withdraw ? 'Produto retirado' : 'Produto publicado' });
+              this.load(this.currentPage);
+            },
+            error: error => {
+              this.messages.add({ severity: 'error', summary: 'Loja Integrada',
+                detail: error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.' });
+              this.load(this.currentPage);
+            },
+          });
+      },
+    });
   }
 
   canManage(product: CatalogProduct): boolean {

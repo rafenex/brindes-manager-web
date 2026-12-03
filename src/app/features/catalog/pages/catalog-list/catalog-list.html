@@ -138,6 +138,15 @@
                     }
                   }
                   @if (!item.active) { <span class="status-note">Inativo</span> }
+                  @if (!orderSelection()) {
+                    <span class="status-note">Loja Integrada · {{ publicationLabel(item) }}</span>
+                    @if (item.publicationBlockReason) {
+                      <span class="status-note" [id]="'publication-reason-' + item.id">{{ item.publicationBlockReason }}</span>
+                    }
+                    @if (item.publicationError && item.publicationError !== item.publicationBlockReason) {
+                      <span class="status-note">{{ item.publicationError }}</span>
+                    }
+                  }
                 </td>
                 <td>{{ categoryLabel(item) || '—' }}</td>
                 <td class="center">{{ item.variants.length | number:'1.0-0':'pt-BR' }}</td>
@@ -181,6 +190,16 @@
                   }
                   @if (isAdmin() && item.source === 'XBZ') {
                     <p-button label="Precificar" [text]="true" (onClick)="pricingProduct.set(item)" />
+                  }
+                  @if (isAdmin()) {
+                    <p-button label="Publicar na Loja Integrada" [text]="true"
+                      [disabled]="publishing() !== null || !item.active || !!item.publicationBlockReason"
+                      [attr.aria-describedby]="item.publicationBlockReason ? 'publication-reason-' + item.id : null"
+                      (onClick)="publishInStore(item)" />
+                    @if (item.canWithdraw) {
+                      <p-button label="Retirar da loja" severity="secondary" [text]="true"
+                        [disabled]="publishing() !== null" (onClick)="publishInStore(item, true)" />
+                    }
                   }
                   @if (canManage(item)) {
                     <p-button icon="pi pi-ban" severity="danger" [text]="true"

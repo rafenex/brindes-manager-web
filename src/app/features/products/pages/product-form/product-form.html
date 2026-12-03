@@ -125,11 +125,6 @@
       @if (!draft) {
         <app-product-images label="Imagens do produto" prefix="product-image" [(urls)]="imageUrls" />
         <section class="product-variations" aria-label="Variações do produto">
-          <div class="section-header">
-            <h2>Variações</h2>
-            <p-button type="button" label="Adicionar variação" icon="pi pi-plus" [outlined]="true"
-              (onClick)="addVariant()" [disabled]="loading" />
-          </div>
           @if (!variants.length) {
             <div class="field">
               <label for="simple-stock">Estoque</label>
@@ -138,40 +133,8 @@
                 [disabled]="simpleVariant?.integrated === true" />
             </div>
           }
-          @for (variant of variants; track variant; let index = $index) {
-            <fieldset class="variant-card">
-              <legend>Variação {{ index + 1 }}</legend>
-              <div class="variant-fields">
-                <div class="field">
-                  <label [for]="'variant-reference-' + index">Referência da variação</label>
-                  <input pInputText [id]="'variant-reference-' + index" maxlength="150"
-                    [(ngModel)]="variant.reference" [ngModelOptions]="{ standalone: true }" />
-                </div>
-                <div class="field">
-                  <label [for]="'variant-color-' + index">Cor</label>
-                  <input pInputText [id]="'variant-color-' + index" maxlength="100"
-                    [(ngModel)]="variant.color" [ngModelOptions]="{ standalone: true }" />
-                </div>
-                <div class="field">
-                  <label [for]="'variant-size-' + index">Tamanho</label>
-                  <input pInputText [id]="'variant-size-' + index" maxlength="100"
-                    [(ngModel)]="variant.size" [ngModelOptions]="{ standalone: true }" />
-                </div>
-                <div class="field">
-                  <label [for]="'variant-stock-' + index">Estoque</label>
-                  <p-inputnumber [inputId]="'variant-stock-' + index" [min]="0" [maxFractionDigits]="0"
-                    [(ngModel)]="variant.stock" [ngModelOptions]="{ standalone: true }" [disabled]="variant.integrated === true" />
-                  @if (variant.integrated) {
-                    <small>Preço de origem {{ (variant.sourcePrice | currency:'BRL') ?? 'não informado' }}</small>
-                  }
-                </div>
-              </div>
-              <app-product-images label="Imagens da variação" [prefix]="'variant-image-' + index"
-                [(urls)]="variant.imageUrls" />
-              <p-button type="button" label="Remover variação" icon="pi pi-trash" severity="danger" [text]="true"
-                (onClick)="removeVariant(index)" [disabled]="loading" />
-            </fieldset>
-          }
+          <p-button type="button" label="Editar variações" icon="pi pi-list" [outlined]="true"
+            (onClick)="variationsOpen = true" [disabled]="loading || (productId !== null && !productLoaded)" />
         </section>
       }
 
@@ -202,3 +165,80 @@
     </form>
   </div>
 </div>
+
+@if (variationsOpen) {
+  <p-dialog header="Editar variações" [visible]="true" [modal]="true" appendTo="body"
+    [style]="{ width: '52rem', maxWidth: '95vw' }"
+    (visibleChange)="!$event && closeVariations()">
+    @if (editingVariantIndex !== null) {
+      @let index = editingVariantIndex;
+      @let variant = variants[index];
+      <div class="variant-fields">
+        <div class="field">
+          <label [for]="'variant-reference-' + index">Referência da variação</label>
+          <input pInputText [id]="'variant-reference-' + index" maxlength="150"
+            [(ngModel)]="variant.reference" [ngModelOptions]="{ standalone: true }" />
+        </div>
+        <div class="field">
+          <label [for]="'variant-color-' + index">Cor</label>
+          <input pInputText [id]="'variant-color-' + index" maxlength="100"
+            [(ngModel)]="variant.color" [ngModelOptions]="{ standalone: true }" />
+        </div>
+        <div class="field">
+          <label [for]="'variant-size-' + index">Tamanho</label>
+          <input pInputText [id]="'variant-size-' + index" maxlength="100"
+            [(ngModel)]="variant.size" [ngModelOptions]="{ standalone: true }" />
+        </div>
+        <div class="field">
+          <label [for]="'variant-stock-' + index">Estoque</label>
+          <p-inputnumber [inputId]="'variant-stock-' + index" [min]="0" [maxFractionDigits]="0"
+            [(ngModel)]="variant.stock" [ngModelOptions]="{ standalone: true }" [disabled]="variant.integrated === true" />
+          @if (variant.integrated) {
+            <small>Preço de origem {{ (variant.sourcePrice | currency:'BRL') ?? 'não informado' }}</small>
+          }
+        </div>
+      </div>
+      <app-product-images label="Imagens da variação" [prefix]="'variant-image-' + index"
+        [(urls)]="variant.imageUrls" />
+      <p-button type="button" label="Remover variação" icon="pi pi-trash" severity="danger" [text]="true"
+        (onClick)="removeVariant(index)" [disabled]="loading" />
+      <div class="variant-actions">
+        <p-button type="button" label="Voltar às variações" (onClick)="editingVariantIndex = null" />
+      </div>
+    } @else {
+      <p-table [value]="variants" size="small" [scrollable]="true" scrollHeight="50vh">
+        <ng-template #header>
+          <tr><th>Referência</th><th>Imagem</th><th>Cor</th><th>Tamanho</th><th>Estoque</th><th>Ações</th></tr>
+        </ng-template>
+        <ng-template #body let-variant let-index="rowIndex">
+          <tr>
+            <td>{{ variant.reference || '—' }}</td>
+            <td>
+              <span class="variant-thumbnail">
+                <i class="pi pi-image" aria-hidden="true"></i>
+                @if (variant.imageUrls[0]; as url) {
+                  <img [src]="url" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
+                }
+              </span>
+            </td>
+            <td>{{ variant.color || '—' }}</td>
+            <td>{{ variant.size || '—' }}</td>
+            <td>{{ variant.stock ?? '—' }}</td>
+            <td>
+              <p-button type="button" label="Editar" [ariaLabel]="'Editar variação ' + (index + 1)" [text]="true"
+                (onClick)="editingVariantIndex = index" />
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr><td colspan="6">Nenhuma variação cadastrada.</td></tr>
+        </ng-template>
+      </p-table>
+      <div class="variant-actions">
+        <p-button type="button" label="Adicionar variação" icon="pi pi-plus" [outlined]="true"
+          (onClick)="addVariant()" />
+        <p-button type="button" label="Concluir" (onClick)="closeVariations()" />
+      </div>
+    }
+  </p-dialog>
+}

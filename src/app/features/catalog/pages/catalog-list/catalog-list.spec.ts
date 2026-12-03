@@ -24,6 +24,7 @@ describe('CatalogList', () => {
   let previewPricing: jasmine.Spy;
   let savePricing: jasmine.Spy;
   let synced$: Subject<void>;
+  let publishInStore: jasmine.Spy;
   let isAdmin: jasmine.Spy;
 
   const sampleCategories: Category[] = [
@@ -64,6 +65,7 @@ describe('CatalogList', () => {
     previewPricing = jasmine.createSpy('previewPricing');
     savePricing = jasmine.createSpy('savePricing');
     synced$ = new Subject<void>();
+    publishInStore = jasmine.createSpy('publishInStore');
     isAdmin = jasmine.createSpy('isAdmin').and.returnValue(true);
     remove = jasmine.createSpy('delete').and.returnValue(of(void 0));
     confirm = jasmine.createSpy('confirm').and.callFake((options: { accept?: () => void }) => options.accept?.());
@@ -73,7 +75,7 @@ describe('CatalogList', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing } },
+        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing, publishInStore } },
         { provide: CategoryService, useValue: { findAll: findCategories } },
         { provide: AuthService, useValue: { isAdmin } },
         { provide: SupplierService, useValue: { findAll: () => of([{ id: 7, name: 'XBZ' }]) } },
@@ -192,12 +194,50 @@ describe('CatalogList', () => {
     expect(fixture.componentInstance.results()?.lastSync?.productCount).toBe(4);
   });
 
+  it('publishes and withdraws using explicit administrative actions and refreshes the current page', () => {
+    const initial = { ...manual, publicationStatus: 'NOT_PUBLISHED' as const };
+    const published = { ...manual, publicationStatus: 'PUBLISHED' as const, canWithdraw: true };
+    query.and.returnValues(of({ ...page, items: [initial] }), of({ ...page, items: [published] }),
+      of({ ...page, items: [{ ...published, publicationStatus: 'WITHDRAWN', canWithdraw: false }] }));
+    publishInStore.and.returnValue(of({}));
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const click = (label: string) => {
+      [...host.querySelectorAll('button')].find(button => button.textContent?.trim() === label)!.click();
+      fixture.detectChanges();
+    };
+    expect(host.textContent).toContain('Não publicado');
+    expect(publishInStore).not.toHaveBeenCalled();
+    click('Publicar na Loja Integrada');
+    expect(publishInStore).toHaveBeenCalledWith(manual.id, false);
+    expect(confirm).toHaveBeenCalled();
+    expect(host.textContent).toContain('Publicado');
+    click('Retirar da loja');
+    expect(publishInStore).toHaveBeenCalledWith(manual.id, true);
+    expect(host.textContent).toContain('Retirado');
+  });
+
+  it('disables publication and displays the current validation reason', () => {
+    const product = { ...manual, publicationBlockReason: 'Selecione uma categoria ativa para publicar o produto.' };
+    query.and.returnValue(of({ ...page, items: [product] }));
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const button = [...host.querySelectorAll('button')]
+      .find(candidate => candidate.textContent?.trim() === 'Publicar na Loja Integrada');
+    expect(button?.disabled).toBeTrue();
+    expect(host.textContent).toContain(product.publicationBlockReason);
+    fixture.componentInstance.publishInStore(product);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(publishInStore).not.toHaveBeenCalled();
+  });
+
   it('hides management actions from users without admin access', () => {
     isAdmin.and.returnValue(false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Editar Caneca manual"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Desativar Caneca manual"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Publicar na Loja Integrada');
   });
 
   it('distinguishes the first load without an import from an empty result', () => {

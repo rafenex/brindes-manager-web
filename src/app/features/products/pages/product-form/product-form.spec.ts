@@ -178,6 +178,34 @@ describe('ProductForm template', () => {
     }));
   });
 
+  it('opens a compact table and edits only the selected variation', async () => {
+    products.editor.and.returnValue(of({
+      id: 4, source: 'XBZ', reference: 'CAN', name: 'Caneca', description: null,
+      salePrice: 10, sourcePrice: 8, supplierId: 1, categoryId: 1, imageUrls: [],
+      simpleVariant: null, revision: 'one',
+      variants: [
+        { reference: 'AZUL', color: 'Azul', size: 'M', stock: 5, imageUrls: [], integrated: true },
+        { reference: 'VERDE', color: 'Verde', size: 'P', stock: 2, imageUrls: [] },
+      ],
+    }));
+    const fixture = TestBed.createComponent(ProductForm);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('input#basePrice')).not.toBeNull();
+    expect(root.querySelector('[id^="variant-reference-"]')).toBeNull();
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Editar variações')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelectorAll('tbody tr').length).toBe(2);
+    expect(dialog.querySelector('tbody')?.textContent).toContain('AZUL');
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Editar variação 1"]')!.click();
+    fixture.detectChanges();
+    expect(dialog.querySelector<HTMLInputElement>('#variant-stock-0')?.disabled).toBeTrue();
+    expect(dialog.querySelector('#variant-reference-1')).toBeNull();
+  });
+
   it('loads by route ID and shows description in the full product form', () => {
     const fixture = TestBed.createComponent(ProductForm);
     fixture.detectChanges();
