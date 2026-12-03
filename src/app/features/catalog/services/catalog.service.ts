@@ -71,10 +71,15 @@ export interface CatalogProduct {
   canWithdraw?: boolean;
 }
 
+export type CatalogSortField = 'product' | 'originPrice' | 'salePrice' | 'stock';
+export type CatalogSortDirection = 'asc' | 'desc';
+
 export interface CatalogQueryOptions {
   orderSelection?: boolean;
   supplierId?: number | null;
   categoryId?: number | null;
+  sort?: CatalogSortField;
+  direction?: CatalogSortDirection;
 }
 
 export interface CatalogPage {
@@ -135,6 +140,8 @@ export class CatalogService {
         ...(orderSelection && { orderSelection: true }),
         ...(options?.supplierId != null && { supplierId: options.supplierId }),
         ...(options?.categoryId != null && { categoryId: options.categoryId }),
+        ...(options?.sort && { sort: options.sort }),
+        ...(options?.direction && { direction: options.direction }),
       },
     });
   }

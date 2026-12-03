@@ -118,14 +118,24 @@
                 <th scope="col">Imagem</th>
                 <th scope="col">Origem</th>
                 <th scope="col">Referência</th>
-                <th scope="col" class="product-column">Produto</th>
+                <th scope="col" class="product-column" [attr.aria-sort]="sortState('product')">
+                  <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'product', label: 'Produto' }" />
+                </th>
                 <th scope="col">Categoria</th>
                 <th scope="col" class="center">Variações</th>
-                @if (!orderSelection()) { <th scope="col" class="right">Preço de origem</th> }
-                <th scope="col" class="right">Preço de venda</th>
+                @if (!orderSelection()) {
+                  <th scope="col" class="right" [attr.aria-sort]="sortState('originPrice')">
+                    <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'originPrice', label: 'Preço de origem' }" />
+                  </th>
+                }
+                <th scope="col" class="right" [attr.aria-sort]="sortState('salePrice')">
+                  <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'salePrice', label: 'Preço de venda' }" />
+                </th>
                 @if (!orderSelection()) {
                   <th scope="col" class="right">Acréscimo (%)</th>
-                  <th scope="col" class="right">Estoque</th>
+                  <th scope="col" class="right" [attr.aria-sort]="sortState('stock')">
+                    <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'stock', label: 'Estoque' }" />
+                  </th>
                 }
                 <th scope="col">Fornecedor</th>
                 <th scope="col" class="center">Ações</th>
@@ -245,6 +255,14 @@
   </div>
   }
 </section>
+
+<ng-template #sortHeader let-field="field" let-label="label">
+  <button type="button" class="sort-header" (click)="sortBy(field)">
+    {{ label }}
+    <i class="pi" [class.pi-sort-alt]="!sortState(field)" [class.pi-sort-amount-up-alt]="sortState(field) === 'ascending'"
+      [class.pi-sort-amount-down]="sortState(field) === 'descending'" aria-hidden="true"></i>
+  </button>
+</ng-template>
 
 @if (!orderSelection()) {
 <p-dialog [header]="selected()?.name || selected()?.reference || 'Detalhes do produto'"

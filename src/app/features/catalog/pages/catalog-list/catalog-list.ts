@@ -15,7 +15,7 @@ import { Observable, Subject, catchError, exhaustMap, finalize, of, switchMap, t
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
-import { BatchHistory, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { BatchHistory, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
@@ -29,6 +29,7 @@ interface CatalogRequest {
   priced: CatalogPricingFilter;
   supplierId: number | null;
   categoryId: number | null;
+  sort: { field: CatalogSortField; direction: CatalogSortDirection } | null;
 }
 
 @Component({
@@ -72,6 +73,7 @@ export class CatalogList implements OnInit {
   readonly priced = signal<CatalogPricingFilter>('');
   readonly pricingProduct = signal<CatalogProduct | null>(null);
   readonly size = signal(20);
+  readonly sort = signal<CatalogRequest['sort']>(null);
   readonly results = signal<CatalogPage | null>(null);
   readonly loading = signal(true);
   readonly error = signal(false);
@@ -127,11 +129,12 @@ export class CatalogList implements OnInit {
       if (previous && progress && previous.published !== progress.published) this.retry();
     });
     this.requests.pipe(
-      switchMap(({ page, size, query, source, priced, supplierId, categoryId }) => {
+      switchMap(({ page, size, query, source, priced, supplierId, categoryId, sort }) => {
         const options: CatalogQueryOptions = {
           ...(this.orderSelection() && { orderSelection: true }),
           ...(supplierId !== null && { supplierId }),
           ...(categoryId !== null && { categoryId }),
+          ...(sort && { sort: sort.field, direction: sort.direction }),
         };
         const request$ = Object.keys(options).length
           ? this.service.query(page, size, query, source, priced, options)
@@ -198,6 +201,18 @@ export class CatalogList implements OnInit {
   applySearch(): void {
     this.appliedSearch = this.search().trim();
     this.load(0);
+  }
+
+  sortBy(field: CatalogSortField): void {
+    const current = this.sort() ?? { field: 'product', direction: 'asc' };
+    this.sort.set({ field, direction: current.field === field && current.direction === 'asc' ? 'desc' : 'asc' });
+    this.load(0);
+  }
+
+  sortState(field: CatalogSortField): 'ascending' | 'descending' | null {
+    const current = this.sort() ?? { field: 'product', direction: 'asc' };
+    if (current.field !== field) return null;
+    return current.direction === 'asc' ? 'ascending' : 'descending';
   }
 
   changeSource(source: CatalogSource): void {
@@ -439,6 +454,6 @@ export class CatalogList implements OnInit {
     this.error.set(false);
     if (this.orderSelection()) this.results.set(null);
     this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source(), priced: this.priced(),
-      supplierId: this.supplierId(), categoryId: this.categoryId() });
+      supplierId: this.supplierId(), categoryId: this.categoryId(), sort: this.sort() });
   }
 }

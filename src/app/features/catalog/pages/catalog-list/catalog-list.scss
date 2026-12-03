@@ -160,3 +160,22 @@
   max-height: 16rem;
   overflow: auto;
 }
+.sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-header i {
+  font-size: .75rem;
+}
+
+.sort-header:hover {
+  text-decoration: underline;
+}

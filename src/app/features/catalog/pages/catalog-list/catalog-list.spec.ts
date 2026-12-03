@@ -100,6 +100,27 @@ describe('CatalogList', () => {
     spyOn(router, 'navigate').and.resolveTo(true);
   });
 
+  it('sorts from the column header across pages and retains selected products', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.toggleBatchSelection([1, 99], true);
+    list.paginate({ first: 20, rows: 20 });
+    const host: HTMLElement = fixture.nativeElement;
+    const stock = [...host.querySelectorAll<HTMLButtonElement>('.sort-header')]
+      .find(button => button.textContent?.trim() === 'Estoque')!;
+    stock.click();
+    fixture.detectChanges();
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { sort: 'stock', direction: 'asc' });
+    expect(stock.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
+    stock.click();
+    fixture.detectChanges();
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { sort: 'stock', direction: 'desc' });
+    expect(stock.closest('th')?.getAttribute('aria-sort')).toBe('descending');
+    expect([...list.batchSelection()]).toEqual([1, 99]);
+    list.paginate({ first: 20, rows: 20 });
+    expect(query).toHaveBeenCalledWith(1, 20, '', '', '', { sort: 'stock', direction: 'desc' });
+  });
+
   it('keeps page selections and starts a batch from a confirmed filtered snapshot', () => {
     fixture.detectChanges();
     const list = fixture.componentInstance;
