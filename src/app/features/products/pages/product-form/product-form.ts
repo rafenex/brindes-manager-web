@@ -275,8 +275,8 @@ export class ProductForm implements OnInit {
       simpleVariantId: this.simpleVariant?.id,
       revision: this.revision,
       simpleStock: this.simpleStock,
-      variants: this.variants.map(({ id, reference, color, size, stock, imageUrls }) =>
-        ({ id, reference, color, size, stock, imageUrls: this.cleanUrls(imageUrls) })),
+      variants: this.variants.map(({ id, reference, color, size, stock, imageUrls, commercialName }) =>
+        ({ id, reference, color, size, stock, imageUrls: this.cleanUrls(imageUrls), commercialName })),
     };
 
     this.loading = true;
@@ -305,12 +305,19 @@ export class ProductForm implements OnInit {
     });
   }
 
-  get marginPercent(): number | null {
+  get markupPercent(): number | null {
     const { sourcePrice, basePrice } = this.form.getRawValue();
-    if (sourcePrice === null || sourcePrice < 0 || basePrice === null || basePrice <= 0) {
+    if (sourcePrice === null || sourcePrice <= 0 || basePrice === null || basePrice < 0) {
       return null;
     }
-    return (basePrice - sourcePrice) / basePrice * 100;
+    return (basePrice - sourcePrice) / sourcePrice * 100;
+  }
+
+  applyMarkup(value: number | null): void {
+    const cost = this.form.getRawValue().sourcePrice;
+    if (value === null || !Number.isFinite(value) || value < 0 || cost === null || cost <= 0) return;
+    const price = cost * (1 + value / 100);
+    if (price < 1e16) this.form.controls.basePrice.setValue(Math.round((price + Number.EPSILON) * 100) / 100);
   }
 
   closeVariations(): void {

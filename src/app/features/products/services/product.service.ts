@@ -41,6 +41,7 @@ export type CreateProductRequest = Omit<ProductRequest, 'categoryId'> & (
 
 export interface EditorVariant {
   id?: number;
+  commercialName?: string | null;
   reference: string | null;
   color: string | null;
   size: string | null;
@@ -71,7 +72,7 @@ export interface EditorProduct extends Omit<EditorRequest, 'simpleStock'> {
   source: 'MANUAL' | 'XBZ';
   simpleVariant: EditorVariant | null;
   revision: string;
-  marginPercent?: number | null;
+  markupPercent?: number | null;
 }
 
 @Injectable({

@@ -148,3 +148,15 @@
 
 .product-images { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .75rem; }
 .product-images img, .variant-picture img { width: 5rem; height: 5rem; object-fit: contain; }
+.batch-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: .75rem;
+}
+
+.batch-issues {
+  max-height: 16rem;
+  overflow: auto;
+}

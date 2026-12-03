@@ -6,7 +6,10 @@
       <p>Produtos manuais e integrados em um único catálogo.</p>
     </div>
     @if (isAdmin()) {
-      <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
+      <div class="batch-actions">
+        <p-button label="Histórico de publicações" [text]="true" (onClick)="showBatch()" />
+        <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
+      </div>
     }
   </header>
 
@@ -85,6 +88,17 @@
       </p>
     }
     @if (results(); as result) {
+      @if (isAdmin() && !orderSelection()) {
+        <div class="batch-actions" aria-label="Operações em lote">
+          <span role="status">{{ batchSelection().size }} selecionados</span>
+          @if (batchSelection().size) {
+            <p-button label="Selecionar todos os filtrados" [text]="true" [disabled]="batchBusy() || loading()"
+              (onClick)="selectFiltered()" />
+            <p-button label="Limpar seleção" [text]="true" [disabled]="batchBusy()" (onClick)="clearBatchSelection()" />
+            <p-button label="Publicar em lote" [disabled]="batchBusy()" (onClick)="previewBatch()" />
+          }
+        </div>
+      }
       @if (!orderSelection() && !result.lastSync) {
         <p class="empty">Nenhum catálogo integrado importado.</p>
       }
@@ -95,6 +109,12 @@
           <p-table [value]="result.items" [tableStyle]="{ 'min-width': orderSelection() ? '38rem' : '56rem' }">
             <ng-template #header>
               <tr>
+                @if (isAdmin() && !orderSelection()) {
+                  <th scope="col">
+                    <input type="checkbox" aria-label="Selecionar página" [checked]="pageSelected()"
+                      (change)="togglePageSelection($any($event.target).checked)" />
+                  </th>
+                }
                 <th scope="col">Imagem</th>
                 <th scope="col">Origem</th>
                 <th scope="col">Referência</th>
@@ -104,7 +124,7 @@
                 @if (!orderSelection()) { <th scope="col" class="right">Preço de origem</th> }
                 <th scope="col" class="right">Preço de venda</th>
                 @if (!orderSelection()) {
-                  <th scope="col" class="right">Margem</th>
+                  <th scope="col" class="right">Acréscimo (%)</th>
                   <th scope="col" class="right">Estoque</th>
                 }
                 <th scope="col">Fornecedor</th>
@@ -113,6 +133,13 @@
             </ng-template>
             <ng-template #body let-item>
               <tr [class.inactive]="!item.active">
+                @if (isAdmin() && !orderSelection()) {
+                  <td>
+                    <input type="checkbox" [attr.aria-label]="'Selecionar ' + item.reference"
+                      [checked]="batchSelection().has(item.id)"
+                      (change)="toggleBatchSelection([item.id], $any($event.target).checked)" />
+                  </td>
+                }
                 <td>
                   <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item) }" />
                 </td>
@@ -139,12 +166,12 @@
                   }
                   @if (!item.active) { <span class="status-note">Inativo</span> }
                   @if (!orderSelection()) {
-                    <span class="status-note">Loja Integrada · {{ publicationLabel(item) }}</span>
-                    @if (item.publicationBlockReason) {
-                      <span class="status-note" [id]="'publication-reason-' + item.id">{{ item.publicationBlockReason }}</span>
-                    }
-                    @if (item.publicationError && item.publicationError !== item.publicationBlockReason) {
-                      <span class="status-note">{{ item.publicationError }}</span>
+                    <span class="status-note">{{ publicationLabel(item) }}</span>
+                    @if (item.publicationBlockReason || item.publicationError) {
+                      <p-button icon="pi pi-info-circle" [text]="true" size="small"
+                        [ariaLabel]="'Ver detalhes de publicação de ' + item.reference"
+                        (onClick)="publicationDetail.set((item.publicationBlockReason || '') +
+                          (item.publicationError && item.publicationError !== item.publicationBlockReason ? ' ' + item.publicationError : ''))" />
                     }
                   }
                 </td>
@@ -161,12 +188,12 @@
                   @if (salePrice(item) !== null) {
                     {{ salePrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                   } @else {
-                    <span class="status-note">Sem preço</span>
+                    <span class="status-note">{{ orderSelection() ? 'Sem preço' : 'Precificação pendente' }}</span>
                   }
                 </td>
                 @if (!orderSelection()) {
                 <td class="right">
-                  {{ item.marginPercent === null ? '—' : (item.marginPercent | number:'1.0-4':'pt-BR') + '%' }}
+                  {{ item.markupPercent === null ? '—' : (item.markupPercent | number:'1.0-4':'pt-BR') + '%' }}
                 </td>
                 <td class="right">
                   {{ stock(item) !== null
@@ -194,7 +221,6 @@
                   @if (isAdmin()) {
                     <p-button label="Publicar na Loja Integrada" [text]="true"
                       [disabled]="publishing() !== null || !item.active || !!item.publicationBlockReason"
-                      [attr.aria-describedby]="item.publicationBlockReason ? 'publication-reason-' + item.id : null"
                       (onClick)="publishInStore(item)" />
                     @if (item.canWithdraw) {
                       <p-button label="Retirar da loja" severity="secondary" [text]="true"
@@ -226,6 +252,90 @@
   [draggable]="false" [resizable]="false" [style]="{ width: '46rem', maxWidth: 'calc(100vw - 2rem)' }">
   <ng-container *ngTemplateOutlet="variantDetails" />
 </p-dialog>
+
+@if (batchPublicationPreview(); as preview) {
+  <p-dialog header="Publicar selecionados" [visible]="true" [modal]="true"
+    (visibleChange)="!$event && batchPublicationPreview.set(null)">
+    <p>{{ preview.data.total }} selecionados · {{ preview.data.eligible }} elegíveis ·
+      {{ preview.data.alreadyPublished }} já publicados · {{ preview.data.invalid }} inelegíveis</p>
+    @if (preview.data.issues.length) {
+      <ul class="batch-issues">
+        @for (issue of preview.data.issues; track issue.productId) {
+          <li><strong>{{ issue.reference }}</strong> · {{ issue.reason }}</li>
+        }
+      </ul>
+    }
+    @if (preview.data.unpriced || batchMarkup() !== null) {
+      <p>O acréscimo se aplica aos produtos elegíveis sem preço.</p>
+      <label for="batch-markup">Acréscimo (%)</label>
+      <input pInputText id="batch-markup" type="number" min="0" step="0.0001" [disabled]="batchBusy()"
+        [ngModel]="batchMarkup()" (ngModelChange)="setBatchMarkup($event)" aria-describedby="batch-markup-help" />
+      <p id="batch-markup-help">{{ markupError() }}</p>
+      <p-button label="Calcular prévia" [outlined]="true" [disabled]="!!markupError() || batchBusy()"
+        (onClick)="calculateBatchPrices()" />
+      @if (preview.markup !== undefined && preview.data.prices.length) {
+        <ul class="batch-issues" aria-label="Prévia de preços">
+          @for (item of preview.data.prices; track item.productId) {
+            <li>{{ item.reference }} · {{ item.salePrice | currency:'BRL' }}</li>
+          }
+        </ul>
+      }
+    }
+    <p-button label="Confirmar lote"
+      [disabled]="!preview.data.eligible || batchBusy() || (preview.data.unpriced > 0 && preview.markup === undefined)"
+      (onClick)="confirmBatch()" />
+  </p-dialog>
+}
+
+@if (publicationDetail()) {
+  <p-dialog header="Detalhes da publicação" [visible]="true" [modal]="true"
+    (visibleChange)="!$event && publicationDetail.set('')">
+    <p>{{ publicationDetail() }}</p>
+  </p-dialog>
+}
+
+@if (batchVisible()) {
+  <p-dialog header="Histórico de publicações" [visible]="true" [modal]="true"
+    [style]="{ width: '42rem', maxWidth: '95vw' }" (visibleChange)="!$event && closeBatch()">
+    @if (batchHistory().length) {
+      <label for="batch-history">Lote</label>
+      <select id="batch-history" [ngModel]="batchJob()?.id" (ngModelChange)="viewBatch($event)">
+        @for (item of batchHistory(); track item.id) {
+          <option [ngValue]="item.id">#{{ item.id }} · {{ item.createdAt | date:'short' }}</option>
+        }
+      </select>
+    }
+    @if (batchJob(); as job) {
+      <p role="status">{{ batchStatus[job.state] }} · {{ job.total }} selecionados</p>
+      <progress [attr.aria-label]="'Progresso da publicação'" [max]="job.total" [value]="job.total - job.pending"></progress>
+      <p>{{ job.pending }} pendentes · {{ job.published }} publicados · {{ job.skipped }} ignorados ·
+        {{ job.failed }} com falha · {{ job.canceled }} cancelados</p>
+      <div class="batch-actions">
+        @if (job.state === 'ACTIVE') {
+          <p-button label="Pausar" [outlined]="true" [disabled]="batchBusy()" (onClick)="controlBatch('pause')" />
+        }
+        @if (job.state === 'PAUSED') {
+          <p-button label="Retomar" [disabled]="batchBusy()" (onClick)="controlBatch('resume')" />
+        }
+        @if (job.state === 'ACTIVE' || job.state === 'PAUSED') {
+          <p-button label="Cancelar restantes" severity="danger" [outlined]="true" [disabled]="batchBusy()"
+            (onClick)="controlBatch('cancel')" />
+        } @else if (job.failed && !job.pending) {
+          <p-button label="Tentar novamente as falhas" [disabled]="batchBusy()" (onClick)="controlBatch('retry')" />
+        }
+      </div>
+      @if (job.issues.length) {
+        <ul class="batch-issues">
+          @for (issue of job.issues; track issue.productId) {
+            <li><strong>{{ issue.reference }}</strong> · {{ issue.reason }}</li>
+          }
+        </ul>
+      }
+    } @else {
+      <p>Nenhum lote disponível.</p>
+    }
+  </p-dialog>
+}
 }
 
 <ng-template #variantDetails>
@@ -233,8 +343,8 @@
     <p class="dialog-meta">
       {{ sourceLabel(product.source) }} · Referência: {{ product.reference }}
       @if (categoryLabel(product); as cat) { · {{ cat }} }
-      @if (!orderSelection() && product.marginPercent !== null) {
-        · Margem: {{ product.marginPercent | number:'1.0-2':'pt-BR' }}%
+      @if (!orderSelection() && product.markupPercent !== null) {
+        · Acréscimo (%): {{ product.markupPercent | number:'1.0-2':'pt-BR' }}%
       }
       · {{ product.variants.length | number:'1.0-0':'pt-BR' }}
       {{ product.variants.length === 1 ? 'variação' : 'variações' }}

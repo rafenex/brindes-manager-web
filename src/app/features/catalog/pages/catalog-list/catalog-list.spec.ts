@@ -25,6 +25,9 @@ describe('CatalogList', () => {
   let savePricing: jasmine.Spy;
   let synced$: Subject<void>;
   let publishInStore: jasmine.Spy;
+  let batchSelection: jasmine.Spy;
+  let batchPreview: jasmine.Spy;
+  let startBatch: jasmine.Spy;
   let isAdmin: jasmine.Spy;
 
   const sampleCategories: Category[] = [
@@ -37,7 +40,7 @@ describe('CatalogList', () => {
   const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 1 };
   const manual: CatalogProduct = {
     id: 1, source: 'MANUAL', reference: 'MAN-1', name: 'Caneca manual', description: 'Feita à mão',
-    active: true, categoryId: 12, categoryName: 'Manuais', marginPercent: null,
+    active: true, categoryId: 12, categoryName: 'Manuais', markupPercent: null,
     variants: [{
       id: 11, reference: 'MAN-1', name: 'Caneca manual', description: null,
       primaryColor: null, secondaryColor: null, sourceCategory: null, imageUrl: image,
@@ -47,7 +50,7 @@ describe('CatalogList', () => {
   };
   const integrated: CatalogProduct = {
     id: 2, source: 'XBZ', reference: 'CANECA', name: 'Caneca integrada', description: null,
-    active: true, categoryId: 10, categoryName: 'Canecas', marginPercent: 15,
+    active: true, categoryId: 10, categoryName: 'Canecas', markupPercent: 15,
     variants: [{
       id: 22, reference: 'CANECA-AZ/BCO', name: 'Caneca integrada', description: 'Cerâmica',
       primaryColor: 'Azul', secondaryColor: 'Branco', sourceCategory: 'Canecas',
@@ -66,6 +69,13 @@ describe('CatalogList', () => {
     savePricing = jasmine.createSpy('savePricing');
     synced$ = new Subject<void>();
     publishInStore = jasmine.createSpy('publishInStore');
+    batchSelection = jasmine.createSpy('batchSelection').and.returnValue(of([1, 2, 99]));
+    batchPreview = jasmine.createSpy('batchPreview').and.returnValue(of({
+      total: 3, eligible: 1, alreadyPublished: 1, invalid: 1, unpriced: 0, prices: [], issues: [],
+    }));
+    startBatch = jasmine.createSpy('startBatch').and.returnValue(of({
+      id: 9, state: 'ACTIVE', total: 3, pending: 1, published: 0, skipped: 2, failed: 0, canceled: 0, issues: [],
+    }));
     isAdmin = jasmine.createSpy('isAdmin').and.returnValue(true);
     remove = jasmine.createSpy('delete').and.returnValue(of(void 0));
     confirm = jasmine.createSpy('confirm').and.callFake((options: { accept?: () => void }) => options.accept?.());
@@ -75,7 +85,8 @@ describe('CatalogList', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing, publishInStore } },
+        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing, publishInStore,
+          batchSelection, batchPreview, startBatch, batchHistory: () => of([]) } },
         { provide: CategoryService, useValue: { findAll: findCategories } },
         { provide: AuthService, useValue: { isAdmin } },
         { provide: SupplierService, useValue: { findAll: () => of([{ id: 7, name: 'XBZ' }]) } },
@@ -87,6 +98,48 @@ describe('CatalogList', () => {
     fixture = TestBed.createComponent(CatalogList);
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
+  });
+
+  it('keeps page selections and starts a batch from a confirmed filtered snapshot', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.togglePageSelection(true);
+    expect([...list.batchSelection()]).toEqual([1, 2]);
+    list.paginate({ first: 20, rows: 20 });
+    expect(list.batchSelection().size).toBe(2);
+    list.search.set('caneca');
+    list.applySearch();
+    list.selectFiltered();
+    expect(batchSelection).toHaveBeenCalledWith('caneca', '', '', null, null);
+    expect([...list.batchSelection()]).toEqual([1, 2, 99]);
+    list.previewBatch();
+    expect(batchPreview).toHaveBeenCalledOnceWith([1, 2, 99]);
+    expect(startBatch).not.toHaveBeenCalled();
+    list.confirmBatch();
+    expect(startBatch).toHaveBeenCalledOnceWith([1, 2, 99], undefined);
+    expect(list.batchJob()?.id).toBe(9);
+    list.closeBatch();
+  });
+
+  it('requires a valid markup and a calculated preview for unpriced items', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.toggleBatchSelection([2], true);
+    batchPreview.and.returnValues(of({ total: 1, eligible: 0, alreadyPublished: 0,
+      invalid: 0, unpriced: 1, prices: [], issues: [] }), of({ total: 1, eligible: 1,
+      alreadyPublished: 0, invalid: 0, unpriced: 1, prices: [{ productId: 2, reference: 'CANECA', salePrice: 25 }], issues: [] }));
+    list.previewBatch();
+    list.confirmBatch();
+    expect(startBatch).not.toHaveBeenCalled();
+    list.setBatchMarkup(-1);
+    expect(list.markupError()).toContain('não negativo');
+    list.setBatchMarkup(150);
+    list.calculateBatchPrices();
+    expect(batchPreview).toHaveBeenCalledWith([2], 150);
+    expect(list.batchPublicationPreview()?.data.prices[0].salePrice).toBe(25);
+    list.confirmBatch();
+    expect(startBatch).toHaveBeenCalledWith([2], 150);
+    list.closeBatch();
   });
 
   it('filters and paginates the selector and emits the chosen variation', () => {
@@ -120,9 +173,9 @@ describe('CatalogList', () => {
   });
 
   it('opens initial pricing and then edits an existing sale price', fakeAsync(() => {
-    const empty = { version: 'initial', marginPercent: null, variants: [{ ...integrated.variants[0], salePrice: null }] };
-    const saved = { version: 'saved', marginPercent: 20, variants: [{ ...empty.variants[0], salePrice: 12.5 }] };
-    const edited = { ...saved, marginPercent: 50, variants: [{ ...saved.variants[0], salePrice: 20 }] };
+    const empty = { version: 'initial', markupPercent: null, variants: [{ ...integrated.variants[0], salePrice: null }] };
+    const saved = { version: 'saved', markupPercent: 20, variants: [{ ...empty.variants[0], salePrice: 12.5 }] };
+    const edited = { ...saved, markupPercent: 50, variants: [{ ...saved.variants[0], salePrice: 20 }] };
     pricing.and.returnValues(of(empty), of(saved));
     previewPricing.and.returnValues(of(saved), of(edited));
     savePricing.and.returnValue(of(saved));
@@ -135,20 +188,20 @@ describe('CatalogList', () => {
     };
     fixture.detectChanges();
     const first = open();
-    expect(first.current()?.marginPercent).toBeNull();
+    expect(first.current()?.markupPercent).toBeNull();
     first.change(20);
     tick(200);
     expect(first.preview()?.variants[0].salePrice).toBe(12.5);
     first.save();
-    expect(savePricing).toHaveBeenCalledWith(integrated.id, 'initial', { marginPercent: 20 });
+    expect(savePricing).toHaveBeenCalledWith(integrated.id, 'initial', { markupPercent: 20 });
     fixture.detectChanges();
 
     const second = open();
-    expect(second.current()?.marginPercent).toBe(20);
+    expect(second.current()?.markupPercent).toBe(20);
     expect(second.current()?.variants[0].salePrice).toBe(12.5);
     second.change(20, 22);
     tick(200);
-    expect(second.preview()?.marginPercent).toBe(50);
+    expect(second.preview()?.markupPercent).toBe(50);
     second.save();
     expect(savePricing).toHaveBeenCalledWith(integrated.id, 'saved', { variantId: 22, salePrice: 20 });
     fixture.detectChanges();
@@ -163,7 +216,7 @@ describe('CatalogList', () => {
     expect(text).toContain('Manual');
     expect(text).toContain('Integrado');
     expect(text).toContain('R$ 25,50');
-    expect(text).toContain('Sem preço');
+    expect(text).toContain('Precificação pendente');
     expect(text).toContain('Desconhecido');
     expect(text).toContain('XBZ');
     expect(text).not.toContain('Nenhum catálogo integrado importado');
@@ -225,6 +278,9 @@ describe('CatalogList', () => {
     const button = [...host.querySelectorAll('button')]
       .find(candidate => candidate.textContent?.trim() === 'Publicar na Loja Integrada');
     expect(button?.disabled).toBeTrue();
+    expect(host.textContent).not.toContain(product.publicationBlockReason);
+    host.querySelector<HTMLButtonElement>('button[aria-label="Ver detalhes de publicação de MAN-1"]')!.click();
+    fixture.detectChanges();
     expect(host.textContent).toContain(product.publicationBlockReason);
     fixture.componentInstance.publishInStore(product);
     expect(confirm).not.toHaveBeenCalled();
@@ -277,7 +333,7 @@ describe('CatalogList', () => {
     expect(text).toContain('5 unidades');
     expect(text).toContain('Variação não confirmada');
     expect(text).toContain('XBZ');
-    expect(text).toContain('Margem: 15%');
+    expect(text).toContain('Acréscimo (%): 15%');
   });
 
   it('offers creation and editing for both sources and deactivation for manual products', () => {

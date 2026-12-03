@@ -16,11 +16,11 @@ export interface PricingVariant {
 
 export interface CatalogPricing {
   version: string;
-  marginPercent: number | null;
+  markupPercent: number | null;
   variants: PricingVariant[];
 }
 
-export type PricingInput = { marginPercent: number } | { variantId: number; salePrice: number };
+export type PricingInput = { markupPercent: number } | { variantId: number; salePrice: number };
 
 export interface CatalogSyncSummary {
   completedAt: string;
@@ -62,7 +62,7 @@ export interface CatalogProduct {
   active: boolean;
   categoryId: number | null;
   categoryName: string | null;
-  marginPercent: number | null;
+  markupPercent: number | null;
   imageUrls?: string[] | null;
   variants: CatalogVariant[];
   publicationStatus?: PublicationState;
@@ -90,8 +90,34 @@ export interface CatalogSyncResult {
   quota: XbzQuota;
 }
 
+export interface BatchPreview {
+  total: number;
+  eligible: number;
+  alreadyPublished: number;
+  invalid: number;
+  unpriced: number;
+  prices: { productId: number; reference: string; salePrice: number }[];
+  issues: BatchIssue[];
+}
+
+export interface BatchIssue { productId: number; reference: string; reason: string }
+export interface BatchHistory { id: number; state: BatchProgress['state']; createdAt: string }
+
+export interface BatchProgress {
+  id: number;
+  state: 'ACTIVE' | 'PAUSED' | 'CANCELED' | 'DONE';
+  total: number;
+  pending: number;
+  published: number;
+  skipped: number;
+  failed: number;
+  canceled: number;
+  issues: BatchIssue[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
+  private readonly batch = '/api/catalog/batch';
   private readonly http = inject(HttpClient);
   private readonly syncCompleted = new Subject<void>();
   readonly synced$ = this.syncCompleted.asObservable();
@@ -116,6 +142,34 @@ export class CatalogService {
   publishInStore(id: number, withdraw: boolean) {
     const action = withdraw ? 'retirar' : 'publicar';
     return this.http.post<unknown>(`/api/catalog/${id}/loja-integrada/${action}`, null);
+  }
+
+  batchSelection(q: string, source: CatalogSource, priced: CatalogPricingFilter,
+    supplierId: number | null, categoryId: number | null) {
+    return this.http.get<number[]>(this.batch + '/selection', {
+      params: { q, ...(source && { source }), ...(priced && { priced }),
+        ...(supplierId !== null && { supplierId }), ...(categoryId !== null && { categoryId }) },
+    });
+  }
+
+  batchHistory() {
+    return this.http.get<BatchHistory[]>(this.batch + '/jobs');
+  }
+
+  batchPreview(ids: number[], markupPercent?: number) {
+    return this.http.post<BatchPreview>(this.batch + '/preview', { ids, markupPercent });
+  }
+
+  startBatch(ids: number[], markupPercent?: number) {
+    return this.http.post<BatchProgress>(this.batch + '/jobs', { ids, markupPercent });
+  }
+
+  batchProgress(id?: number) {
+    return this.http.get<BatchProgress | null>(this.batch + '/jobs/' + (id ?? 'latest'));
+  }
+
+  controlBatch(id: number, action: string) {
+    return this.http.post<BatchProgress>(this.batch + '/jobs/' + id + '/' + action, null);
   }
 
   pricing(id: number) {

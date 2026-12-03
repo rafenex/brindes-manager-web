@@ -68,8 +68,11 @@
           [minFractionDigits]="2"
           [maxFractionDigits]="2"
         />
-        @if (!draft && marginPercent !== null) {
-          <small>Margem sobre a venda: {{ marginPercent | number:'1.0-4':'pt-BR' }}%</small>
+        @if (!draft) {
+          <label for="product-markup">Acréscimo (%)</label>
+          <p-inputnumber inputId="product-markup" locale="pt-BR" [min]="0" [maxFractionDigits]="4"
+            [disabled]="loading || integrated || (form.controls.sourcePrice.value ?? 0) <= 0"
+            [ngModel]="markupPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="applyMarkup($event)" />
         }
       </div>
 
@@ -178,6 +181,12 @@
           <label [for]="'variant-reference-' + index">Referência da variação</label>
           <input pInputText [id]="'variant-reference-' + index" maxlength="150"
             [(ngModel)]="variant.reference" [ngModelOptions]="{ standalone: true }" />
+        </div>
+        <div class="field">
+          <label [for]="'variant-commercial-name-' + index">Nome comercial</label>
+          <input pInputText [id]="'variant-commercial-name-' + index" maxlength="100"
+            placeholder="Gerado automaticamente quando vazio"
+            [(ngModel)]="variant.commercialName" [ngModelOptions]="{ standalone: true }" />
         </div>
         <div class="field">
           <label [for]="'variant-color-' + index">Cor</label>

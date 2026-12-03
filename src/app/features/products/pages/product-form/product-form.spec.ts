@@ -74,7 +74,7 @@ describe('ProductForm category selection', () => {
     expect(form.form.controls.reference.enabled).toBeTrue();
     expect(form.form.controls.sourcePrice.disabled).toBeTrue();
     form.form.patchValue({ categoryId: null, basePrice: 25 });
-    expect(form.marginPercent).toBe(20);
+    expect(form.markupPercent).toBe(25);
     form.imageUrls = ['https://example.test/a.png'];
     form.variants[0].size = 'M';
     form.addVariant();
@@ -93,11 +93,13 @@ describe('ProductForm category selection', () => {
   it('shows a margin for an optional manual cost and clears it when the cost is removed', () => {
     form.form.patchValue({ sourcePrice: 8, basePrice: 10 });
     expect(form.form.controls.sourcePrice.enabled).toBeTrue();
-    expect(form.marginPercent).toBe(20);
+    expect(form.markupPercent).toBe(25);
+    form.applyMarkup(150);
+    expect(form.form.controls.basePrice.value).toBe(20);
     form.form.controls.sourcePrice.setValue(null);
-    expect(form.marginPercent).toBeNull();
+    expect(form.markupPercent).toBeNull();
     form.form.patchValue({ sourcePrice: 8, basePrice: 0 });
-    expect(form.marginPercent).toBeNull();
+    expect(form.markupPercent).toBe(-100);
   });
   it('keeps a new category selected when the product reference conflicts', () => {
     form.categoryFilter = 'Caneca personalizada';

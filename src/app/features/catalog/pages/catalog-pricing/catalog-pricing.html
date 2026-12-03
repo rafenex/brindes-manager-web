@@ -7,9 +7,9 @@
   @if (loading()) {
     <p role="status">Carregando precificação…</p>
   } @else if (preview() || current(); as data) {
-    <label for="pricing-margin">Margem sobre o preço de venda</label>
-    <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [maxFractionDigits]="4"
-      [disabled]="saving()" [ngModel]="value(data.marginPercent)" (ngModelChange)="change($event)" />
+    <label for="pricing-margin">Acréscimo (%)</label>
+    <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [min]="0" [maxFractionDigits]="4"
+      [disabled]="saving()" [ngModel]="value(data.markupPercent)" (ngModelChange)="change($event)" />
     @if (priceAnchor(data); as anchor) {
       <label [for]="'pricing-sale-' + anchor.id">Preço de venda do produto</label>
       <p-inputnumber [inputId]="'pricing-sale-' + anchor.id" mode="currency" currency="BRL" locale="pt-BR"

@@ -109,7 +109,7 @@ export class CatalogPricingDialog implements OnInit {
   private pricingInput(): PricingInput | null {
     const draft = this.draft();
     if (!draft || draft.value === null) return null;
-    return draft.variantId === undefined ? { marginPercent: draft.value }
+    return draft.variantId === undefined ? { markupPercent: draft.value }
       : { variantId: draft.variantId, salePrice: draft.value };
   }
 

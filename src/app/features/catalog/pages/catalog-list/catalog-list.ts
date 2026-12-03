@@ -11,11 +11,11 @@ import { InputTextModule } from 'primeng/inputtext';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Subject, catchError, finalize, of, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, exhaustMap, finalize, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
-import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { BatchHistory, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
@@ -77,6 +77,24 @@ export class CatalogList implements OnInit {
   readonly error = signal(false);
   readonly selected = signal<CatalogProduct | null>(null);
   readonly publishing = signal<number | null>(null);
+  readonly batchSelection = signal<ReadonlySet<number>>(new Set());
+  readonly batchBusy = signal(false);
+  readonly batchJob = signal<BatchProgress | null>(null);
+  readonly batchVisible = signal(false);
+  readonly batchMarkup = signal<number | null>(null);
+  readonly batchPublicationPreview = signal<{ ids: number[]; data: BatchPreview; markup?: number } | null>(null);
+  readonly batchHistory = signal<BatchHistory[]>([]);
+  readonly publicationDetail = signal('');
+  readonly markupError = computed(() => {
+    const markup = this.batchMarkup();
+    if (markup === null) return 'Informe um acréscimo.';
+    if (!Number.isFinite(markup) || markup < 0) return 'Informe um acréscimo não negativo.';
+    return Number(markup.toFixed(4)) !== markup ? 'Use até quatro casas decimais.' : '';
+  });
+  readonly batchStatus = {
+    ACTIVE: 'Em processamento', PAUSED: 'Pausado', CANCELED: 'Cancelado', DONE: 'Concluído',
+  };
+  private readonly trackedBatch = new Subject<number | undefined | null>();
   private readonly publicationLabels = {
     NOT_PUBLISHED: 'Não publicado',
     PUBLISHED: 'Publicado',
@@ -97,6 +115,17 @@ export class CatalogList implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.trackedBatch.pipe(
+      switchMap(id => id !== null ? timer(0, 2000).pipe(exhaustMap(() =>
+        this.service.batchProgress(id ?? this.batchJob()?.id).pipe(catchError(() => of(undefined)))))
+        : of(undefined)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(progress => {
+      if (progress === undefined) return;
+      const previous = this.batchJob();
+      this.batchJob.set(progress);
+      if (previous && progress && previous.published !== progress.published) this.retry();
+    });
     this.requests.pipe(
       switchMap(({ page, size, query, source, priced, supplierId, categoryId }) => {
         const options: CatalogQueryOptions = {
@@ -185,6 +214,104 @@ export class CatalogList implements OnInit {
     this.pricingProduct.set(null);
     this.messages.add({ severity: 'success', summary: 'Precificação salva' });
     this.load(this.priced() ? 0 : this.currentPage);
+  }
+
+  toggleBatchSelection(ids: number[], selected: boolean): void {
+    this.batchSelection.update(current => {
+      const next = new Set(current);
+      ids.forEach(id => selected ? next.add(id) : next.delete(id));
+      return next;
+    });
+  }
+
+  pageSelected(): boolean {
+    const products = this.results()?.items ?? [];
+    return products.length > 0 && products.every(product => this.batchSelection().has(product.id));
+  }
+
+  togglePageSelection(checked: boolean): void {
+    this.toggleBatchSelection((this.results()?.items ?? []).map(product => product.id), checked);
+  }
+
+  clearBatchSelection(): void {
+    this.batchSelection.set(new Set());
+  }
+
+  selectFiltered(): void {
+    this.runBatch(this.service.batchSelection(this.appliedSearch, this.source(), this.priced(),
+      this.supplierId(), this.categoryId()), ids => this.batchSelection.set(new Set(ids)));
+  }
+
+  previewBatch(): void {
+    const ids = [...this.batchSelection()];
+    this.batchMarkup.set(null);
+    this.runBatch(this.service.batchPreview(ids), data => this.batchPublicationPreview.set({ ids, data }));
+  }
+
+  setBatchMarkup(markup: number | null): void {
+    this.batchMarkup.set(markup);
+    this.batchPublicationPreview.update(preview => preview ? { ids: preview.ids, data: preview.data } : null);
+  }
+
+  calculateBatchPrices(): void {
+    const preview = this.batchPublicationPreview();
+    const markup = this.batchMarkup();
+    if (!preview || markup === null || this.markupError()) return;
+    this.runBatch(this.service.batchPreview(preview.ids, markup),
+      data => this.batchPublicationPreview.set({ ids: preview.ids, data, markup }));
+  }
+
+  confirmBatch(): void {
+    const preview = this.batchPublicationPreview();
+    if (!preview?.data.eligible || (preview.data.unpriced > 0 && preview.markup === undefined)) return;
+    this.runBatch(this.service.startBatch(preview.ids, preview.markup), progress => {
+      this.batchPublicationPreview.set(null);
+      this.batchJob.set(progress);
+      this.messages.add({ severity: 'success', summary: 'Lote encaminhado para publicação' });
+      this.retry();
+      this.showBatch();
+    });
+  }
+
+  showBatch(): void {
+    this.batchVisible.set(true);
+    this.trackedBatch.next(this.batchJob()?.id);
+    this.service.batchHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: history => this.batchHistory.set(history),
+      error: () => this.messages.add({ severity: 'error', summary: 'Não foi possível carregar o histórico' }),
+    });
+  }
+
+  viewBatch(id: number): void {
+    this.batchJob.set(null);
+    this.trackedBatch.next(id);
+  }
+
+  closeBatch(): void {
+    this.batchVisible.set(false);
+    this.trackedBatch.next(null);
+    this.batchJob.set(null);
+  }
+
+  controlBatch(action: string): void {
+    const job = this.batchJob();
+    if (job) this.runBatch(this.service.controlBatch(job.id, action), progress => this.batchJob.set(progress));
+  }
+
+  private runBatch<T>(request: Observable<T>, next: (result: T) => void): void {
+    if (this.batchBusy()) return;
+    this.batchBusy.set(true);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.batchBusy.set(false);
+        next(result);
+      },
+      error: error => {
+        this.batchBusy.set(false);
+        this.messages.add({ severity: 'error', summary: 'A operação em lote falhou',
+          detail: error.error?.messages?.[0] ?? error.error?.detail ?? 'Tente novamente.' });
+      },
+    });
   }
 
   paginate(event: PaginatorState): void {
