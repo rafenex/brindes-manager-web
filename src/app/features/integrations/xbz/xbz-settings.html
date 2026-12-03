@@ -22,9 +22,11 @@
         <dt>Última sincronização</dt>
         <dd>
           @if (configuration.lastSync; as sync) {
-            {{ sync.completedAt | date:'short' }} · {{ sync.productCount }} produtos
-            @if (sync.unconfirmedVariantCount > 0) {
-              <br />{{ sync.unconfirmedVariantCount }} variações sem confirmação de disponibilidade
+            {{ sync.completedAt | date:'short' }} · {{ sync.catalogProductCount }} produtos no catálogo XBZ
+            <br />{{ sync.productCount }} recebidos · {{ sync.notReceivedProductCount }} não recebidos
+            <br />{{ sync.unconfirmedVariantCount }} variações sem confirmação
+            @if (sync.unconfirmedVariantCount > 0 || sync.notReceivedProductCount > 0) {
+              <br />Os registros anteriores foram preservados.
             }
           } @else {
             Sem sincronização registrada

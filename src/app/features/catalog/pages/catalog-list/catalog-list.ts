@@ -8,6 +8,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { MenuModule } from 'primeng/menu';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -15,7 +16,7 @@ import { Observable, Subject, catchError, exhaustMap, finalize, of, switchMap, t
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
-import { BatchHistory, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { BatchHistory, BatchOperation, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
@@ -35,7 +36,7 @@ interface CatalogRequest {
 @Component({
   selector: 'app-catalog-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule,
-    DialogModule, InputTextModule, PaginatorModule, SelectModule, TableModule, CatalogPricingDialog],
+    DialogModule, InputTextModule, MenuModule, PaginatorModule, SelectModule, TableModule, CatalogPricingDialog],
   templateUrl: './catalog-list.html',
   styleUrl: './catalog-list.scss',
 })
@@ -84,7 +85,7 @@ export class CatalogList implements OnInit {
   readonly batchJob = signal<BatchProgress | null>(null);
   readonly batchVisible = signal(false);
   readonly batchMarkup = signal<number | null>(null);
-  readonly batchPublicationPreview = signal<{ ids: number[]; data: BatchPreview; markup?: number } | null>(null);
+  readonly batchPublicationPreview = signal<{ ids: number[]; data: BatchPreview; operation?: BatchOperation; markup?: number } | null>(null);
   readonly batchHistory = signal<BatchHistory[]>([]);
   readonly publicationDetail = signal('');
   readonly markupError = computed(() => {
@@ -93,6 +94,12 @@ export class CatalogList implements OnInit {
     if (!Number.isFinite(markup) || markup < 0) return 'Informe um acréscimo não negativo.';
     return Number(markup.toFixed(4)) !== markup ? 'Use até quatro casas decimais.' : '';
   });
+  readonly operationLabel = { PUBLISH: 'Publicar', UPDATE: 'Atualizar', WITHDRAW: 'Retirar' };
+  readonly operationResult = { PUBLISH: 'publicados', UPDATE: 'atualizados', WITHDRAW: 'retirados' };
+  readonly batchMenu = (['PUBLISH', 'UPDATE', 'WITHDRAW'] as const).map(operation => ({
+    label: this.operationLabel[operation] + ' em lote',
+    command: () => this.previewBatch(operation === 'PUBLISH' ? undefined : operation),
+  }));
   readonly batchStatus = {
     ACTIVE: 'Em processamento', PAUSED: 'Pausado', CANCELED: 'Cancelado', DONE: 'Concluído',
   };
@@ -257,15 +264,16 @@ export class CatalogList implements OnInit {
       this.supplierId(), this.categoryId()), ids => this.batchSelection.set(new Set(ids)));
   }
 
-  previewBatch(): void {
+  previewBatch(operation?: BatchOperation): void {
     const ids = [...this.batchSelection()];
     this.batchMarkup.set(null);
-    this.runBatch(this.service.batchPreview(ids), data => this.batchPublicationPreview.set({ ids, data }));
+    const request = operation ? this.service.batchPreview(ids, undefined, operation) : this.service.batchPreview(ids);
+    this.runBatch(request, data => this.batchPublicationPreview.set({ ids, data, operation }));
   }
 
   setBatchMarkup(markup: number | null): void {
     this.batchMarkup.set(markup);
-    this.batchPublicationPreview.update(preview => preview ? { ids: preview.ids, data: preview.data } : null);
+    this.batchPublicationPreview.update(preview => preview ? { ...preview, markup: undefined } : null);
   }
 
   calculateBatchPrices(): void {
@@ -279,7 +287,10 @@ export class CatalogList implements OnInit {
   confirmBatch(): void {
     const preview = this.batchPublicationPreview();
     if (!preview?.data.eligible || (preview.data.unpriced > 0 && preview.markup === undefined)) return;
-    this.runBatch(this.service.startBatch(preview.ids, preview.markup), progress => {
+    const request = preview.operation
+      ? this.service.startBatch(preview.ids, undefined, preview.operation)
+      : this.service.startBatch(preview.ids, preview.markup);
+    this.runBatch(request, progress => {
       this.batchPublicationPreview.set(null);
       this.batchJob.set(progress);
       this.messages.add({ severity: 'success', summary: 'Lote encaminhado para publicação' });
@@ -434,6 +445,10 @@ export class CatalogList implements OnInit {
 
   salePrice(product: CatalogProduct): number | null {
     return product.variants.find(variant => variant.salePrice !== null)?.salePrice ?? null;
+  }
+
+  hasUnconfirmedStock(product: CatalogProduct): boolean {
+    return product.variants.some(variant => variant.confirmationStatus === 'UNCONFIRMED');
   }
 
   stock(product: CatalogProduct): number | null {

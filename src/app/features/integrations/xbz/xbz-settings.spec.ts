@@ -49,7 +49,7 @@ describe('XBZ integration', () => {
     http.expectNone('/api/suppliers/42/xbz/catalog/sync');
 
     click('Sincronizar catálogo');
-    const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 0 };
+    const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 0, catalogProductCount: 2, notReceivedProductCount: 0 };
     http.expectOne({ method: 'POST', url: '/api/suppliers/42/xbz/catalog/sync' }).flush({ lastSync });
     http.expectOne(url).flush({ ...settings, lastSync, lastOperation: { outcome: 'CONNECTED', at: lastSync.completedAt } });
     fixture.detectChanges();

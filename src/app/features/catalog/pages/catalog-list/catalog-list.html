@@ -7,7 +7,7 @@
     </div>
     @if (isAdmin()) {
       <div class="batch-actions">
-        <p-button label="Histórico de publicações" [text]="true" (onClick)="showBatch()" />
+        <p-button label="Histórico de lotes" [text]="true" (onClick)="showBatch()" />
         <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
       </div>
     }
@@ -16,10 +16,12 @@
   @if (results()?.lastSync; as sync) {
     <p class="sync-summary">
       Última sincronização em {{ sync.completedAt | date:'dd/MM/yyyy HH:mm':undefined:'pt-BR' }} ·
-      {{ sync.productCount | number:'1.0-0':'pt-BR' }} {{ sync.productCount === 1 ? 'produto' : 'produtos' }}
-      @if (sync.unconfirmedVariantCount > 0) {
-        · Variações sem confirmação de disponibilidade:
-        {{ sync.unconfirmedVariantCount | number:'1.0-0':'pt-BR' }}
+      {{ sync.catalogProductCount | number:'1.0-0':'pt-BR' }} produtos no catálogo XBZ ·
+      {{ sync.productCount | number:'1.0-0':'pt-BR' }} recebidos ·
+      {{ sync.notReceivedProductCount | number:'1.0-0':'pt-BR' }} não recebidos ·
+      {{ sync.unconfirmedVariantCount | number:'1.0-0':'pt-BR' }} variações sem confirmação.
+      @if (sync.unconfirmedVariantCount > 0 || sync.notReceivedProductCount > 0) {
+        Os registros anteriores foram preservados.
       }
     </p>
   }
@@ -95,7 +97,9 @@
             <p-button label="Selecionar todos os filtrados" [text]="true" [disabled]="batchBusy() || loading()"
               (onClick)="selectFiltered()" />
             <p-button label="Limpar seleção" [text]="true" [disabled]="batchBusy()" (onClick)="clearBatchSelection()" />
-            <p-button label="Publicar em lote" [disabled]="batchBusy()" (onClick)="previewBatch()" />
+            <p-button label="Ações em lote" icon="pi pi-angle-down" [disabled]="batchBusy()"
+              (onClick)="batchActions.toggle($event)" />
+            <p-menu #batchActions [popup]="true" [model]="batchMenu" appendTo="body" />
           }
         </div>
       }
@@ -206,9 +210,14 @@
                   {{ item.markupPercent === null ? '—' : (item.markupPercent | number:'1.0-4':'pt-BR') + '%' }}
                 </td>
                 <td class="right">
-                  {{ stock(item) !== null
-                    ? (stock(item) | number:'1.0-0':'pt-BR') + ' un.'
-                    : 'Desconhecido' }}
+                  @if (stock(item) !== null) {
+                    {{ stock(item) | number:'1.0-0':'pt-BR' }} un.
+                  } @else if (!hasUnconfirmedStock(item)) {
+                    Desconhecido
+                  }
+                  @if (hasUnconfirmedStock(item)) {
+                    <span class="status-note">Não confirmado</span>
+                  }
                 </td>
                 }
                 <td>{{ supplier(item) || '—' }}</td>
@@ -272,10 +281,34 @@
 </p-dialog>
 
 @if (batchPublicationPreview(); as preview) {
-  <p-dialog header="Publicar selecionados" [visible]="true" [modal]="true"
+  <p-dialog [header]="operationLabel[preview.operation ?? 'PUBLISH'] + ' selecionados'" [visible]="true" [modal]="true"
+    [style]="{ width: '42rem', maxWidth: '95vw' }"
     (visibleChange)="!$event && batchPublicationPreview.set(null)">
     <p>{{ preview.data.total }} selecionados · {{ preview.data.eligible }} elegíveis ·
-      {{ preview.data.alreadyPublished }} já publicados · {{ preview.data.invalid }} inelegíveis</p>
+      @if (!preview.operation) { {{ preview.data.alreadyPublished }} já publicados · }
+      {{ preview.data.invalid }} inelegíveis</p>
+    @if (preview.operation === 'UPDATE') {
+      <p>A loja será comparada com o catálogo. Somente recursos com alterações serão gravados. As imagens existentes na galeria serão mantidas.</p>
+    }
+    @if (preview.operation === 'WITHDRAW') {
+      <p>Os produtos serão desativados na loja e continuarão vinculados ao catálogo.</p>
+    }
+    @if (preview.data.unconfirmedStock?.length) {
+      <p role="status">Estoque não confirmado para os produtos abaixo. Esses saldos não serão enviados à loja.
+        As demais informações serão processadas normalmente.</p>
+      <ul class="batch-issues" aria-label="Produtos com estoque não confirmado">
+        @for (product of preview.data.unconfirmedStock; track product.productId) {
+          <li>{{ product.reference }}</li>
+        }
+      </ul>
+    }
+    @if (preview.data.products?.length) {
+      <ul class="batch-issues" aria-label="Produtos elegíveis">
+        @for (product of preview.data.products; track product.productId) {
+          <li>{{ product.reference }}</li>
+        }
+      </ul>
+    }
     @if (preview.data.issues.length) {
       <ul class="batch-issues">
         @for (issue of preview.data.issues; track issue.productId) {
@@ -313,20 +346,20 @@
 }
 
 @if (batchVisible()) {
-  <p-dialog header="Histórico de publicações" [visible]="true" [modal]="true"
+  <p-dialog header="Histórico de lotes" [visible]="true" [modal]="true"
     [style]="{ width: '42rem', maxWidth: '95vw' }" (visibleChange)="!$event && closeBatch()">
     @if (batchHistory().length) {
       <label for="batch-history">Lote</label>
       <select id="batch-history" [ngModel]="batchJob()?.id" (ngModelChange)="viewBatch($event)">
         @for (item of batchHistory(); track item.id) {
-          <option [ngValue]="item.id">#{{ item.id }} · {{ item.createdAt | date:'short' }}</option>
+          <option [ngValue]="item.id">#{{ item.id }} · {{ operationLabel[item.operation ?? 'PUBLISH'] }} · {{ item.createdAt | date:'short' }}</option>
         }
       </select>
     }
     @if (batchJob(); as job) {
       <p role="status">{{ batchStatus[job.state] }} · {{ job.total }} selecionados</p>
-      <progress [attr.aria-label]="'Progresso da publicação'" [max]="job.total" [value]="job.total - job.pending"></progress>
-      <p>{{ job.pending }} pendentes · {{ job.published }} publicados · {{ job.skipped }} ignorados ·
+      <progress [attr.aria-label]="'Progresso do lote'" [max]="job.total" [value]="job.total - job.pending"></progress>
+      <p>{{ job.pending }} pendentes · {{ job.published }} {{ operationResult[job.operation ?? 'PUBLISH'] }} · {{ job.skipped }} ignorados ·
         {{ job.failed }} com falha · {{ job.canceled }} cancelados</p>
       <div class="batch-actions">
         @if (job.state === 'ACTIVE') {
@@ -402,13 +435,15 @@
               <div>
                 <dt>Estoque</dt>
                 <dd>
-                  @if (variant.stockQuantity === null) {
+                  @if (variant.confirmationStatus === 'UNCONFIRMED') {
+                    <span class="status-note">Não confirmado</span>
+                    @if (variant.lastKnownStock != null) {
+                      Último saldo conhecido: {{ variant.lastKnownStock | number:'1.0-0':'pt-BR' }} unidades
+                    }
+                  } @else if (variant.stockQuantity === null) {
                     Estoque desconhecido
                   } @else {
                     {{ variant.stockQuantity | number:'1.0-0':'pt-BR' }} unidades
-                  }
-                  @if (variant.confirmationStatus === 'UNCONFIRMED') {
-                    <span class="status-note">Variação não confirmada</span>
                   }
                   @if (variant.confirmationStatus === 'CONFIRMED_ABSENT') {
                     <span class="status-note">Indisponível na origem</span>

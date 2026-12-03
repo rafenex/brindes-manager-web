@@ -37,7 +37,8 @@ describe('CatalogList', () => {
   ];
 
   const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1sAAAAASUVORK5CYII=';
-  const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 1 };
+  const lastSync = { completedAt: '2026-12-02T01:00:00Z', productCount: 2, unconfirmedVariantCount: 1,
+    catalogProductCount: 3, notReceivedProductCount: 1 };
   const manual: CatalogProduct = {
     id: 1, source: 'MANUAL', reference: 'MAN-1', name: 'Caneca manual', description: 'Feita à mão',
     active: true, categoryId: 12, categoryName: 'Manuais', markupPercent: null,
@@ -55,7 +56,7 @@ describe('CatalogList', () => {
       id: 22, reference: 'CANECA-AZ/BCO', name: 'Caneca integrada', description: 'Cerâmica',
       primaryColor: 'Azul', secondaryColor: 'Branco', sourceCategory: 'Canecas',
       imageUrl: null, height: 8, width: null, depth: null, active: true, sourcePrice: 10, salePrice: null,
-      stockQuantity: 5, available: true, confirmationStatus: 'UNCONFIRMED', supplierName: 'XBZ',
+      stockQuantity: null, lastKnownStock: 5, available: null, confirmationStatus: 'UNCONFIRMED', supplierName: 'XBZ',
     }],
   };
   let page: CatalogPage;
@@ -139,6 +140,19 @@ describe('CatalogList', () => {
     list.confirmBatch();
     expect(startBatch).toHaveBeenCalledOnceWith([1, 2, 99], undefined);
     expect(list.batchJob()?.id).toBe(9);
+    list.closeBatch();
+  });
+
+  it('previews and confirms updates without pricing or changing the selection', () => {
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.toggleBatchSelection([1], true);
+    list.previewBatch('UPDATE');
+    expect(batchPreview).toHaveBeenCalledOnceWith([1], undefined, 'UPDATE');
+    expect(startBatch).not.toHaveBeenCalled();
+    list.confirmBatch();
+    expect(startBatch).toHaveBeenCalledOnceWith([1], undefined, 'UPDATE');
+    expect([...list.batchSelection()]).toEqual([1]);
     list.closeBatch();
   });
 
@@ -232,8 +246,10 @@ describe('CatalogList', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
     expect(query).toHaveBeenCalledWith(0, 20, '', '', '');
-    expect(text).toContain('2 produtos');
-    expect(text).toContain('Variações sem confirmação de disponibilidade: 1');
+    expect(text).toContain('3 produtos no catálogo XBZ');
+    expect(text).toContain('2 recebidos');
+    expect(text).toContain('1 não recebidos');
+    expect(text).toContain('1 variações sem confirmação');
     expect(text).toContain('Manual');
     expect(text).toContain('Integrado');
     expect(text).toContain('R$ 25,50');
@@ -352,7 +368,7 @@ describe('CatalogList', () => {
     expect(text).toContain('R$ 10,00');
     expect(text).toContain('Sem preço');
     expect(text).toContain('5 unidades');
-    expect(text).toContain('Variação não confirmada');
+    expect(text).toContain('Não confirmado');
     expect(text).toContain('XBZ');
     expect(text).toContain('Acréscimo (%): 15%');
   });

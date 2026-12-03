@@ -26,6 +26,8 @@ export interface CatalogSyncSummary {
   completedAt: string;
   productCount: number;
   unconfirmedVariantCount: number;
+  catalogProductCount: number;
+  notReceivedProductCount: number;
 }
 
 export interface CatalogVariant {
@@ -46,6 +48,7 @@ export interface CatalogVariant {
   sourcePrice: number | null;
   salePrice: number | null;
   stockQuantity: number | null;
+  lastKnownStock?: number | null;
   available: boolean | null;
   confirmationStatus: 'PRESENT' | 'UNCONFIRMED' | 'CONFIRMED_ABSENT';
   supplierName: string | null;
@@ -95,7 +98,11 @@ export interface CatalogSyncResult {
   quota: XbzQuota;
 }
 
+export type BatchOperation = 'PUBLISH' | 'UPDATE' | 'WITHDRAW';
+
 export interface BatchPreview {
+  unconfirmedStock?: { productId: number; reference: string }[];
+  products?: { productId: number; reference: string }[];
   total: number;
   eligible: number;
   alreadyPublished: number;
@@ -106,9 +113,10 @@ export interface BatchPreview {
 }
 
 export interface BatchIssue { productId: number; reference: string; reason: string }
-export interface BatchHistory { id: number; state: BatchProgress['state']; createdAt: string }
+export interface BatchHistory { id: number; state: BatchProgress['state']; createdAt: string; operation?: BatchOperation }
 
 export interface BatchProgress {
+  operation?: BatchOperation;
   id: number;
   state: 'ACTIVE' | 'PAUSED' | 'CANCELED' | 'DONE';
   total: number;
@@ -163,12 +171,12 @@ export class CatalogService {
     return this.http.get<BatchHistory[]>(this.batch + '/jobs');
   }
 
-  batchPreview(ids: number[], markupPercent?: number) {
-    return this.http.post<BatchPreview>(this.batch + '/preview', { ids, markupPercent });
+  batchPreview(ids: number[], markupPercent?: number, operation?: BatchOperation) {
+    return this.http.post<BatchPreview>(this.batch + (operation ? '/preview/' + operation : '/preview'), { ids, markupPercent });
   }
 
-  startBatch(ids: number[], markupPercent?: number) {
-    return this.http.post<BatchProgress>(this.batch + '/jobs', { ids, markupPercent });
+  startBatch(ids: number[], markupPercent?: number, operation?: BatchOperation) {
+    return this.http.post<BatchProgress>(this.batch + (operation ? '/jobs/start/' + operation : '/jobs'), { ids, markupPercent });
   }
 
   batchProgress(id?: number) {
