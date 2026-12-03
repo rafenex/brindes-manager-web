@@ -45,7 +45,7 @@
         [disabled]="busy() || !configuration.configured" (onClick)="openImport()" />
     </div>
   } @else if (busy()) {
-    <p role="status">Carregando configuração…</p>
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando configuração…</p>
   } @else {
     <p-button label="Tentar novamente" (onClick)="load()" />
   }
@@ -61,7 +61,7 @@
     <p>Remover as credenciais desta empresa?</p>
     <div class="actions dialog-actions">
       <p-button type="button" label="Voltar" severity="secondary" [disabled]="busy()" (onClick)="removing = false" />
-      <p-button type="button" label="Confirmar remoção" severity="danger" [loading]="busy()" (onClick)="remove()" />
+      <p-button type="button" label="Confirmar remoção" severity="danger" [loading]="action() === 'remove'" [disabled]="busy()" (onClick)="remove()" />
     </div>
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()">
@@ -84,7 +84,7 @@
             [disabled]="busy()" (onClick)="removing = true" />
         }
         <p-button type="button" label="Cancelar" severity="secondary" [disabled]="busy()" (onClick)="editing = false" />
-        <p-button type="submit" label="Salvar" [loading]="busy()" [disabled]="form.invalid ||
+        <p-button type="submit" label="Salvar" [loading]="action() === 'save'" [disabled]="busy() || form.invalid ||
           (!(status()?.configured) && !form.controls.token.value.trim())" />
       </div>
     </form>
@@ -103,13 +103,14 @@
   } @else {
     <div class="field">
       <label for="import-supplier">Fornecedor</label>
-      <p-select inputId="import-supplier" [options]="suppliers()" optionLabel="name" optionValue="id"
+      <p-select inputId="import-supplier" [options]="suppliers()" [loading]="suppliersLoading()" optionLabel="name" optionValue="id"
         [(ngModel)]="supplierId" appendTo="body" />
     </div>
   }
   <div class="actions dialog-actions">
     <p-button type="button" label="Cancelar" severity="secondary" [disabled]="busy()" (onClick)="importing = false" />
-    <p-button type="button" label="Importar" [loading]="busy()"
+    @if (action() === 'import') { <p role="status">Importando produtos da Loja Integrada…</p> }
+    <p-button type="button" label="Importar" [loading]="action() === 'import'"
       [disabled]="supplierId === null || suppliers().length === 0" (onClick)="confirmImport()" />
   </div>
 </p-dialog>

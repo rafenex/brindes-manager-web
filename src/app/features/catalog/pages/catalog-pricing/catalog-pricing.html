@@ -30,6 +30,7 @@
   } @else {
     <p-button label="Tentar novamente" (onClick)="load()" />
   }
+  @if (previewLoading()) { <p role="status">Calculando prévia…</p> }
   <div class="actions">
     <p-button label="Cancelar" severity="secondary" [disabled]="saving()" (onClick)="closed.emit()" />
     <p-button label="Salvar" [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />

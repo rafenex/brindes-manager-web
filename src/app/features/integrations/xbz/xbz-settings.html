@@ -41,11 +41,11 @@
       <p-button type="button" [label]="configuration.settings?.hasToken ? 'Editar credenciais' : 'Configurar'"
         [disabled]="busy()" (onClick)="open()" />
       <p-button type="button" label="Sincronizar catálogo" severity="secondary"
-        [disabled]="busy() || !configuration.settings?.hasToken" (onClick)="sync()" />
+        [loading]="action() === 'sync'" [disabled]="busy() || !configuration.settings?.hasToken" (onClick)="sync()" />
       <a routerLink="/xbz-catalog">Consultar catálogo</a>
     </div>
   } @else if (busy()) {
-    <p role="status">Carregando configuração…</p>
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando configuração…</p>
   } @else {
     <p-button label="Tentar novamente" (onClick)="load()" />
   }
@@ -61,7 +61,7 @@
     <p>Remover as credenciais desta empresa?</p>
     <div class="actions dialog-actions">
       <p-button type="button" label="Voltar" severity="secondary" [disabled]="busy()" (onClick)="removing = false" />
-      <p-button type="button" label="Confirmar remoção" severity="danger" [loading]="busy()" (onClick)="remove()" />
+      <p-button type="button" label="Confirmar remoção" severity="danger" [loading]="action() === 'remove'" [disabled]="busy()" (onClick)="remove()" />
     </div>
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()">
@@ -80,7 +80,7 @@
             [disabled]="busy()" (onClick)="removing = true" />
         }
         <p-button type="button" label="Cancelar" severity="secondary" [disabled]="busy()" (onClick)="editing = false" />
-        <p-button type="submit" label="Salvar" [loading]="busy()" [disabled]="form.invalid ||
+        <p-button type="submit" label="Salvar" [loading]="action() === 'save'" [disabled]="busy() || form.invalid ||
           (!(status()?.settings?.hasToken) && !form.controls.token.value.trim())" />
       </div>
     </form>

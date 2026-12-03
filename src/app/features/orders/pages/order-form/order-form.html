@@ -17,6 +17,7 @@
           #customerSelect
           inputId="customerId"
           formControlName="customerId"
+          [loading]="customersLoading"
           [options]="customerOptions"
           optionLabel="label"
           optionValue="value"
@@ -42,7 +43,7 @@
         </p-select>
         @if (customerDraft) {
           <p-button type="button" [text]="true" label="Editar novo cliente"
-            [disabled]="loading" (onClick)="openCustomerDialog(true)" />
+            [disabled]="loading || saving" (onClick)="openCustomerDialog(true)" />
         }
         @if (customersError) {
           <small role="alert">Não foi possível carregar os clientes.</small>
@@ -71,6 +72,9 @@
     </div>
 
     <h2 class="items-header">Itens</h2>
+    @if (loading) {
+      <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando pedido…</p>
+    }
     <form class="item-card" [formGroup]="itemForm" (ngSubmit)="confirmItem()">
       <div class="item-grid">
         <div class="field">
@@ -81,7 +85,7 @@
             <span class="field-label">Produto *</span>
             @if (selectedProductLabel; as label) { <span>{{ label }}</span> }
             <p-button type="button" [label]="selectedProductLabel ? 'Trocar produto' : 'Buscar produto'"
-              icon="pi pi-search" [outlined]="true" [disabled]="loading" (onClick)="openCatalog()" />
+              icon="pi pi-search" [outlined]="true" [disabled]="loading || saving" (onClick)="openCatalog()" />
             @if (itemForm.controls.productId.touched && itemForm.controls.productId.invalid) {
               <small class="field-error">Selecione um produto.</small>
             }
@@ -129,14 +133,14 @@
           [label]="editingItem ? 'Cancelar edição' : 'Limpar campos'"
           severity="secondary"
           [outlined]="true"
-          [disabled]="loading"
+          [disabled]="loading || saving"
           (onClick)="resetItemEditor()"
         />
         <p-button
           type="submit"
           [label]="editingItem ? 'Confirmar edição' : 'Adicionar produto'"
           [icon]="editingItem ? 'pi pi-check' : 'pi pi-plus'"
-          [disabled]="loading"
+          [disabled]="loading || saving"
         />
       </div>
     </form>
@@ -164,13 +168,13 @@
               <td>
                 <div class="row-actions">
                   <p-button type="button" label="Editar" icon="pi pi-pencil" [text]="true"
-                    [disabled]="loading" (onClick)="editItem(item)" />
+                    [disabled]="loading || saving" (onClick)="editItem(item)" />
                   @if (canReplaceProduct(item)) {
                     <p-button type="button" label="Substituir produto" [text]="true"
-                      [disabled]="loading" (onClick)="openCatalog(item)" />
+                      [disabled]="loading || saving" (onClick)="openCatalog(item)" />
                   }
                   <p-button type="button" label="Excluir" icon="pi pi-trash" severity="danger"
-                    [text]="true" [disabled]="loading" (onClick)="removeItem(item.key)" />
+                    [text]="true" [disabled]="loading || saving" (onClick)="removeItem(item.key)" />
                 </div>
               </td>
             </tr>
@@ -202,8 +206,8 @@
         type="button"
         label="Salvar pedido"
         icon="pi pi-check"
-        [loading]="loading"
-        [disabled]="form.invalid || !items.length || loading"
+        [loading]="saving"
+        [disabled]="saving || loading || loadFailed || form.invalid || !items.length"
         (onClick)="save()"
       />
     </div>

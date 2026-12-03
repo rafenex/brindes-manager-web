@@ -1,4 +1,5 @@
-﻿import { Component, OnDestroy } from '@angular/core';
+﻿import { Component, OnDestroy, Optional } from '@angular/core';
+import { MessageService } from 'primeng/api';
 import { EventEmitter, Input, Output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -55,6 +56,7 @@ export class CustomerForm implements OnDestroy {
     private readonly customerService: CustomerService,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
+    @Optional() private readonly messages?: MessageService,
   ) {
     this.form = this.fb.nonNullable.group({
       companyName: ['', Validators.required], name: [''],
@@ -175,10 +177,12 @@ export class CustomerForm implements OnDestroy {
     const save = this.customerId
       ? this.customerService.update(this.customerId, request)
       : this.customerService.create(request);
-    this.subscriptions.add(save.subscribe({
-      next: () => { this.router.navigate(['/customers']); },
+    this.subscriptions.add(save.pipe(finalize(() => this.saving = false)).subscribe({
+      next: () => {
+        this.messages?.add({ severity: 'success', summary: 'Cliente salvo' });
+        this.router.navigate(['/customers']);
+      },
       error: () => {
-        this.saving = false;
         this.formNotice = 'Não foi possível salvar o cliente. Seus dados foram mantidos; tente novamente.';
       },
     }));

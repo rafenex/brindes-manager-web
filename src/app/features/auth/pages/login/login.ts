@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { Component } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -22,6 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 })
 export class Login {
   form;
+  submitting = false;
   loginError = '';
 
   constructor(
@@ -36,7 +38,7 @@ export class Login {
   }
 
   entrar(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.submitting) {
       return;
     }
 
@@ -44,7 +46,8 @@ export class Login {
 
     const request = this.form.getRawValue();
 
-    this.authService.login(request).subscribe({
+    this.submitting = true;
+    this.authService.login(request).pipe(finalize(() => this.submitting = false)).subscribe({
       next: (response) => {
         this.authService.saveToken(response.token);
         this.router.navigate(['/dashboard']);

@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { EMPTY, Subject, catchError, switchMap, timer } from 'rxjs';
+import { EMPTY, Subject, catchError, finalize, switchMap, timer } from 'rxjs';
 import { CatalogPricing, CatalogProduct, CatalogService, PricingInput } from '../../services/catalog.service';
 
 interface Draft {
@@ -35,6 +35,7 @@ export class CatalogPricingDialog implements OnInit {
   readonly current = signal<CatalogPricing | null>(null);
   readonly preview = signal<CatalogPricing | null>(null);
   readonly draft = signal<Draft | null>(null);
+  readonly previewLoading = signal(false);
   readonly saving = signal(false);
   readonly loading = signal(true);
   readonly message = signal('');
@@ -44,7 +45,9 @@ export class CatalogPricingDialog implements OnInit {
       switchMap(input => {
         const current = this.current();
         if (input === null || !current) return EMPTY;
+        this.previewLoading.set(true);
         return timer(200).pipe(
+          finalize(() => this.previewLoading.set(false)),
           switchMap(() => this.catalog.previewPricing(this.product().id, current.version, input)),
           catchError((error: HttpErrorResponse) => {
             this.handleError(error);
@@ -80,10 +83,9 @@ export class CatalogPricingDialog implements OnInit {
     if (!current || !input || !this.preview() || this.saving()) return;
     this.saving.set(true);
     this.catalog.savePricing(this.product().id, current.version, input)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false))).subscribe({
         next: () => this.saved.emit(),
         error: (error: HttpErrorResponse) => {
-          this.saving.set(false);
           this.handleError(error);
         },
       });

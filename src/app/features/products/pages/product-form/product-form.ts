@@ -1,4 +1,6 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, EventEmitter, Input, OnInit, Output, Optional, inject } from '@angular/core';
+import { MessageService } from 'primeng/api';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -56,6 +58,8 @@ export class ProductForm implements OnInit {
   }[] = [];
 
   loading = false;
+  saving = false;
+  suppliersLoading = false;
   productLoaded = false;
   integrated = false;
   imageUrls: string[] = [];
@@ -92,6 +96,7 @@ export class ProductForm implements OnInit {
     private readonly router: Router,
     private readonly route: ActivatedRoute,
     filterService: FilterService,
+    @Optional() private readonly messages?: MessageService,
   ) {
     const contains = filterService.filters['contains'];
     filterService.register('contains', (value: string | null, filter: string | null, locale?: string) =>
@@ -122,7 +127,8 @@ export class ProductForm implements OnInit {
       this.productId = id ? Number(id) : null;
     }
     this.loadCategories();
-    this.supplierService.findAll().subscribe({
+    this.suppliersLoading = true;
+    this.supplierService.findAll().pipe(finalize(() => this.suppliersLoading = false)).subscribe({
       next: suppliers => this.suppliers = suppliers,
       error: () => this.supplierLoadFailed = true,
     });
@@ -243,7 +249,7 @@ export class ProductForm implements OnInit {
   }
 
   save(): void {
-    if (this.form.invalid || this.loading || (this.productId && !this.productLoaded)) {
+    if (this.saving || this.loading || this.form.invalid || (this.productId && !this.productLoaded)) {
       return;
     }
 
@@ -279,15 +285,15 @@ export class ProductForm implements OnInit {
         ({ id, reference, color, size, stock, imageUrls: this.cleanUrls(imageUrls), commercialName })),
     };
 
-    this.loading = true;
+    this.saving = true;
     this.saveError = '';
     const saveProduct = this.productService.saveEditor(request, this.productId);
-    saveProduct.subscribe({
+    saveProduct.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
+        this.messages?.add({ severity: 'success', summary: 'Produto salvo' });
         this.router.navigate(['/products']);
       },
       error: (error: HttpErrorResponse) => {
-        this.loading = false;
         const messages = error.error?.messages;
         this.saveError = Array.isArray(messages) && messages.length
           ? messages.join(' ')

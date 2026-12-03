@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -22,7 +22,8 @@ export class XbzSettingsPanel implements OnInit {
   private readonly service = inject(XbzSettingsService);
   private readonly catalog = inject(CatalogService);
   protected readonly status = signal<XbzStatus | null>(null);
-  protected readonly busy = signal(false);
+  protected readonly action = signal<'load' | 'save' | 'remove' | 'sync' | null>(null);
+  protected readonly busy = computed(() => this.action() !== null);
   protected editing = false;
   protected removing = false;
   protected readonly feedback = signal('');
@@ -53,7 +54,7 @@ export class XbzSettingsPanel implements OnInit {
   }
 
   protected remove(): void {
-    this.run(this.service.remove(), () => {
+    this.run('remove', this.service.remove(), () => {
       this.editing = false;
       this.resetForm();
       this.status.update(status => status ? { ...status, settings: null, lastOperation: null } : status);
@@ -66,14 +67,14 @@ export class XbzSettingsPanel implements OnInit {
   }
 
   protected load(): void {
-    this.run(this.service.read(), status => this.status.set(status));
+    this.run('load', this.service.read(), status => this.status.set(status));
   }
 
   protected save(): void {
     const status = this.status();
     const { authenticationCnpj, token } = this.form.getRawValue();
     if (!status || this.form.invalid || (!status.settings?.hasToken && !token.trim())) return;
-    this.run(this.service.save(authenticationCnpj, token), updated => {
+    this.run('save', this.service.save(authenticationCnpj, token), updated => {
       this.status.set(updated);
       this.editing = false;
       this.resetForm();
@@ -85,12 +86,12 @@ export class XbzSettingsPanel implements OnInit {
     const status = this.status();
     if (!status?.supplierId || !status.settings?.hasToken || this.busy()) return;
 
-    this.busy.set(true);
+    this.action.set('sync');
     this.error.set('');
     this.feedback.set('Sincronizando catálogo XBZ…');
     this.catalog.sync(String(status.supplierId)).pipe(finalize(() => {
-      this.busy.set(false);
-      this.run(this.service.read(), updated => this.status.set(updated));
+      this.action.set(null);
+      this.run('load', this.service.read(), updated => this.status.set(updated));
     })).subscribe({
       next: () => this.feedback.set('Catálogo XBZ sincronizado.'),
       error: error => {
@@ -100,10 +101,10 @@ export class XbzSettingsPanel implements OnInit {
     });
   }
 
-  private run<T>(operation: Observable<T>, success: (value: T) => void): void {
+  private run<T>(action: 'load' | 'save' | 'remove', operation: Observable<T>, success: (value: T) => void): void {
     if (this.busy()) return;
-    this.busy.set(true);
-    operation.pipe(finalize(() => this.busy.set(false))).subscribe({
+    this.action.set(action);
+    operation.pipe(finalize(() => this.action.set(null))).subscribe({
       next: success,
       error: error => this.showError(error),
     });

@@ -32,7 +32,7 @@
                   [routerLink]="['/suppliers', supplier.id, 'edit']" />
                 <p-button [label]="supplier.active ? 'Desativar' : 'Reativar'" size="small"
                   [severity]="supplier.active ? 'warn' : 'success'"
-                  [loading]="changing().has(supplier.id)" [disabled]="supplier.active && supplier.hasProducts" (onClick)="changeStatus(supplier)" />
+                  [loading]="changing().has(supplier.id)" [disabled]="changing().has(supplier.id) || (supplier.active && supplier.hasProducts)" (onClick)="changeStatus(supplier)" />
                 }
               </div>
             </td>

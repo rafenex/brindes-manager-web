@@ -81,7 +81,16 @@ export class CatalogList implements OnInit {
   readonly selected = signal<CatalogProduct | null>(null);
   readonly publishing = signal<number | null>(null);
   readonly batchSelection = signal<ReadonlySet<number>>(new Set());
-  readonly batchBusy = signal(false);
+  readonly batchAction = signal<string | null>(null);
+  readonly batchBusy = computed(() => this.batchAction() !== null);
+  readonly historyLoading = signal(false);
+  readonly historyError = signal(false);
+  readonly progressLoading = signal(false);
+  readonly progressError = signal(false);
+  readonly categoriesLoading = signal(false);
+  readonly suppliersLoading = signal(false);
+  readonly deactivating = signal<number | null>(null);
+  readonly withdrawing = signal(false);
   readonly batchJob = signal<BatchProgress | null>(null);
   readonly batchVisible = signal(false);
   readonly batchMarkup = signal<number | null>(null);
@@ -126,11 +135,17 @@ export class CatalogList implements OnInit {
   ngOnInit(): void {
     this.trackedBatch.pipe(
       switchMap(id => id !== null ? timer(0, 2000).pipe(exhaustMap(() =>
-        this.service.batchProgress(id ?? this.batchJob()?.id).pipe(catchError(() => of(undefined)))))
+        this.service.batchProgress(id ?? this.batchJob()?.id).pipe(catchError(() => {
+          this.progressLoading.set(false);
+          this.progressError.set(true);
+          return of(undefined);
+        }))))
         : of(undefined)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(progress => {
       if (progress === undefined) return;
+      this.progressLoading.set(false);
+      this.progressError.set(false);
       const previous = this.batchJob();
       this.batchJob.set(progress);
       if (previous && progress && previous.published !== progress.published) this.retry();
@@ -164,16 +179,20 @@ export class CatalogList implements OnInit {
   }
 
   loadCategories(): void {
+    if (this.categoriesLoading()) return;
+    this.categoriesLoading.set(true);
     this.categoriesError.set(false);
-    this.categories.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.categories.findAll().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.categoriesLoading.set(false))).subscribe({
       next: categories => this.categoriesList.set(categories),
       error: () => this.categoriesError.set(true),
     });
   }
 
   loadSuppliers(): void {
+    if (this.suppliersLoading()) return;
+    this.suppliersLoading.set(true);
     this.supplierError.set(false);
-    this.suppliers.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.suppliers.findAll().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.suppliersLoading.set(false))).subscribe({
       next: suppliers => this.supplierOptions.set([
         { label: 'Todos', value: null },
         ...suppliers.map(supplier => ({ label: supplier.name, value: supplier.id })),
@@ -260,7 +279,7 @@ export class CatalogList implements OnInit {
   }
 
   selectFiltered(): void {
-    this.runBatch(this.service.batchSelection(this.appliedSearch, this.source(), this.priced(),
+    this.runBatch('selection', this.service.batchSelection(this.appliedSearch, this.source(), this.priced(),
       this.supplierId(), this.categoryId()), ids => this.batchSelection.set(new Set(ids)));
   }
 
@@ -268,7 +287,7 @@ export class CatalogList implements OnInit {
     const ids = [...this.batchSelection()];
     this.batchMarkup.set(null);
     const request = operation ? this.service.batchPreview(ids, undefined, operation) : this.service.batchPreview(ids);
-    this.runBatch(request, data => this.batchPublicationPreview.set({ ids, data, operation }));
+    this.runBatch('preview', request, data => this.batchPublicationPreview.set({ ids, data, operation }));
   }
 
   setBatchMarkup(markup: number | null): void {
@@ -280,7 +299,7 @@ export class CatalogList implements OnInit {
     const preview = this.batchPublicationPreview();
     const markup = this.batchMarkup();
     if (!preview || markup === null || this.markupError()) return;
-    this.runBatch(this.service.batchPreview(preview.ids, markup),
+    this.runBatch('prices', this.service.batchPreview(preview.ids, markup),
       data => this.batchPublicationPreview.set({ ids: preview.ids, data, markup }));
   }
 
@@ -290,10 +309,10 @@ export class CatalogList implements OnInit {
     const request = preview.operation
       ? this.service.startBatch(preview.ids, undefined, preview.operation)
       : this.service.startBatch(preview.ids, preview.markup);
-    this.runBatch(request, progress => {
+    this.runBatch('confirm', request, progress => {
       this.batchPublicationPreview.set(null);
       this.batchJob.set(progress);
-      this.messages.add({ severity: 'success', summary: 'Lote encaminhado para publicação' });
+      this.messages.add({ severity: 'success', summary: 'Lote iniciado', detail: 'Acompanhe o processamento no histórico de lotes.' });
       this.retry();
       this.showBatch();
     });
@@ -301,14 +320,22 @@ export class CatalogList implements OnInit {
 
   showBatch(): void {
     this.batchVisible.set(true);
+    this.progressLoading.set(!this.batchJob());
+    this.progressError.set(false);
     this.trackedBatch.next(this.batchJob()?.id);
-    this.service.batchHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    if (this.historyLoading()) return;
+    this.historyLoading.set(true);
+    this.historyError.set(false);
+    this.service.batchHistory().pipe(takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.historyLoading.set(false))).subscribe({
       next: history => this.batchHistory.set(history),
-      error: () => this.messages.add({ severity: 'error', summary: 'Não foi possível carregar o histórico' }),
+      error: () => this.historyError.set(true),
     });
   }
 
   viewBatch(id: number): void {
+    this.progressLoading.set(true);
+    this.progressError.set(false);
     this.batchJob.set(null);
     this.trackedBatch.next(id);
   }
@@ -321,19 +348,15 @@ export class CatalogList implements OnInit {
 
   controlBatch(action: string): void {
     const job = this.batchJob();
-    if (job) this.runBatch(this.service.controlBatch(job.id, action), progress => this.batchJob.set(progress));
+    if (job) this.runBatch(action, this.service.controlBatch(job.id, action), progress => this.batchJob.set(progress));
   }
 
-  private runBatch<T>(request: Observable<T>, next: (result: T) => void): void {
+  private runBatch<T>(action: string, request: Observable<T>, next: (result: T) => void): void {
     if (this.batchBusy()) return;
-    this.batchBusy.set(true);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => {
-        this.batchBusy.set(false);
-        next(result);
-      },
+    this.batchAction.set(action);
+    request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.batchAction.set(null))).subscribe({
+      next,
       error: error => {
-        this.batchBusy.set(false);
         this.messages.add({ severity: 'error', summary: 'A operação em lote falhou',
           detail: error.error?.messages?.[0] ?? error.error?.detail ?? 'Tente novamente.' });
       },
@@ -375,6 +398,7 @@ export class CatalogList implements OnInit {
       rejectLabel: 'Cancelar',
       accept: () => {
         if (this.publishing() !== null) return;
+        this.withdrawing.set(withdraw);
         this.publishing.set(product.id);
         this.service.publishInStore(product.id, withdraw)
           .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.publishing.set(null)))
@@ -412,7 +436,7 @@ export class CatalogList implements OnInit {
   }
 
   deactivate(product: CatalogProduct): void {
-    if (!this.canManage(product)) {
+    if (!this.canManage(product) || this.deactivating() !== null) {
       return;
     }
     this.confirmation.confirm({
@@ -421,21 +445,26 @@ export class CatalogList implements OnInit {
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Desativar',
       rejectLabel: 'Cancelar',
-      accept: () => this.products.delete(product.variants[0].id).subscribe({
-        next: () => {
-          this.messages.add({ severity: 'success', summary: 'Produto desativado', detail: product.reference });
-          this.load(this.currentPage);
-        },
-        error: (error: { error?: { messages?: string[] } }) => {
-          const messages = error.error?.messages;
-          this.messages.add({
-            severity: 'error',
-            summary: 'Não foi possível desativar',
-            detail: Array.isArray(messages) && messages.length
-              ? messages.join(' ') : 'Tente novamente em instantes.',
+      accept: () => {
+        if (this.deactivating() !== null) return;
+        this.deactivating.set(product.id);
+        this.products.delete(product.variants[0].id)
+          .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.deactivating.set(null))).subscribe({
+            next: () => {
+              this.messages.add({ severity: 'success', summary: 'Produto desativado', detail: product.reference });
+              this.load(this.currentPage);
+            },
+            error: (error: { error?: { messages?: string[] } }) => {
+              const messages = error.error?.messages;
+              this.messages.add({
+                severity: 'error',
+                summary: 'Não foi possível desativar',
+                detail: Array.isArray(messages) && messages.length
+                  ? messages.join(' ') : 'Tente novamente em instantes.',
+              });
+            },
           });
-        },
-      }),
+      },
     });
   }
 

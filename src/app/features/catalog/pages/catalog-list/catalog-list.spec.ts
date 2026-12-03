@@ -122,6 +122,40 @@ describe('CatalogList', () => {
     expect(query).toHaveBeenCalledWith(1, 20, '', '', '', { sort: 'stock', direction: 'desc' });
   });
 
+  it('keeps the table during a pending query and distinguishes failures from empty results', () => {
+    fixture.detectChanges();
+    const pending = new Subject<CatalogPage>();
+    query.and.returnValue(pending);
+    const list = fixture.componentInstance;
+    list.sortBy('stock');
+    fixture.detectChanges();
+    expect(list.loading()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('p-table')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Nenhum produto encontrado');
+    pending.error(new Error('Falha simulada'));
+    fixture.detectChanges();
+    expect(list.loading()).toBeFalse();
+    expect(fixture.nativeElement.textContent).toContain('Não foi possível consultar o catálogo');
+    query.and.returnValue(of({ ...page, items: [], totalItems: 0 }));
+    list.retry();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nenhum produto encontrado');
+  });
+
+  it('prevents duplicate deactivation and releases the row after an error', () => {
+    fixture.detectChanges();
+    const pending = new Subject<void>();
+    remove.and.returnValue(pending);
+    const list = fixture.componentInstance;
+    list.deactivate(manual);
+    list.deactivate(manual);
+    expect(remove).toHaveBeenCalledOnceWith(manual.variants[0].id);
+    expect(list.deactivating()).toBe(manual.id);
+    pending.error(new Error('Falha simulada'));
+    expect(list.deactivating()).toBeNull();
+    expect(messages).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error' }));
+  });
+
   it('keeps page selections and starts a batch from a confirmed filtered snapshot', () => {
     fixture.detectChanges();
     const list = fixture.componentInstance;

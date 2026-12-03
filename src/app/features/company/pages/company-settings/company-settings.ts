@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -13,7 +14,11 @@ import { Company, CompanyService } from '../../services/company.service';
 })
 export class CompanySettings implements OnInit, OnDestroy {
   loading = false;
+  saving = false;
+  loadFailed = false;
   logoLoading = false;
+  logoReading = false;
+  logoRemoving = false;
   selectedLogo: File | null = null;
   logoPreviewUrl: string | null = null;
   company: Company | null = null;
@@ -43,7 +48,7 @@ export class CompanySettings implements OnInit, OnDestroy {
 
   loadCompany(): void {
     this.loading = true;
-    this.companyService.findCurrent().subscribe({
+    this.companyService.findCurrent().pipe(finalize(() => this.loading = false)).subscribe({
       next: company => {
         this.company = company;
         this.form.patchValue({
@@ -53,27 +58,24 @@ export class CompanySettings implements OnInit, OnDestroy {
           phone: company.phone ?? '',
         });
         if (company.hasLogo) this.loadLogo();
-        this.loading = false;
       },
-      error: () => this.loading = false,
+      error: () => this.loadFailed = true,
     });
   }
 
   save(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.loading || this.saving || this.loadFailed) return;
 
     this.loading = true;
     this.companyService.update(this.form.getRawValue()).subscribe({
       next: company => {
         this.company = company;
-        this.loading = false;
         this.messageService.add({
           severity: 'success',
-          summary: 'Sucesso',
-          detail: 'Dados da empresa atualizados.',
+          summary: 'Dados da empresa atualizados',
         });
       },
-      error: () => this.loading = false,
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível salvar os dados da empresa' }),
     });
   }
 
@@ -89,42 +91,45 @@ export class CompanySettings implements OnInit, OnDestroy {
   }
 
   saveLogo(): void {
-    if (!this.selectedLogo) return;
+    if (!this.selectedLogo || this.logoLoading || this.logoRemoving || this.logoReading) return;
 
     this.logoLoading = true;
-    this.companyService.updateLogo(this.selectedLogo).subscribe({
+    this.companyService.updateLogo(this.selectedLogo).pipe(finalize(() => this.logoLoading = false)).subscribe({
       next: () => {
         this.selectedLogo = null;
-        this.logoLoading = false;
         this.loadLogo();
         this.messageService.add({
           severity: 'success',
-          summary: 'Sucesso',
-          detail: 'Logo atualizada.',
+          summary: 'Logo atualizada',
         });
       },
-      error: () => this.logoLoading = false,
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível salvar a logo' }),
     });
   }
 
   deleteLogo(): void {
-    this.companyService.deleteLogo().subscribe({
+    if (this.logoLoading || this.logoRemoving || this.logoReading) return;
+    this.logoRemoving = true;
+    this.companyService.deleteLogo().pipe(finalize(() => this.logoRemoving = false)).subscribe({
       next: () => {
         this.selectedLogo = null;
         this.clearLogoPreview();
         this.messageService.add({
           severity: 'success',
-          summary: 'Sucesso',
-          detail: 'Logo removida.',
+          summary: 'Logo removida',
         });
       }
     });
   }
 
   private loadLogo(): void {
-    this.companyService.getLogo().subscribe(blob => {
-      this.clearLogoPreview();
-      this.logoPreviewUrl = URL.createObjectURL(blob);
+    this.logoReading = true;
+    this.companyService.getLogo().pipe(finalize(() => this.logoReading = false)).subscribe({
+      next: blob => {
+        this.clearLogoPreview();
+        this.logoPreviewUrl = URL.createObjectURL(blob);
+      },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível carregar a logo' }),
     });
   }
 

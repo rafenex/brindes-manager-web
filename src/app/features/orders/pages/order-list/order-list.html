@@ -9,6 +9,9 @@
   </div>
 
   <div class="table-card">
+    @if (loadFailed) {
+      <p role="alert">Não foi possível carregar pedidos.</p>
+    }
     <p-table
       [value]="orders"
       [loading]="loading"
@@ -36,7 +39,7 @@
               optionLabel="label"
               optionValue="value"
               [ngModel]="order.status"
-              [disabled]="updatingStatus.has(order.id)"
+              [loading]="updatingStatus.has(order.id)" [disabled]="updatingStatus.has(order.id)"
               (onChange)="statusModel.control.setValue(order.status, { emitViewToModelChange: false }); updateStatus(order.id, $event.value)"
               appendTo="body"
             />
@@ -58,6 +61,7 @@
               icon="pi pi-file-pdf"
               severity="secondary"
               [text]="true"
+              [loading]="downloading.has(order.id)" [disabled]="downloading.has(order.id)"
               (onClick)="downloadPdf(order.id)"
             />
 
@@ -65,6 +69,7 @@
               icon="pi pi-trash"
               severity="danger"
               [text]="true"
+              [loading]="deletingId === order.id" [disabled]="deletingId !== null"
               (onClick)="deleteOrder(order.id)"
             />
           </td>
@@ -72,10 +77,12 @@
       </ng-template>
 
       <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="5" class="empty desktop-only">Nenhum pedido cadastrado.</td>
-          <td colspan="4" class="empty mobile-only">Nenhum pedido cadastrado.</td>
-        </tr>
+        @if (!loading && !loadFailed) {
+          <tr>
+            <td colspan="5" class="empty desktop-only">Nenhum pedido cadastrado.</td>
+            <td colspan="4" class="empty mobile-only">Nenhum pedido cadastrado.</td>
+          </tr>
+        }
       </ng-template>
     </p-table>
   </div>

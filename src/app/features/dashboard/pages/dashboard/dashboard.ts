@@ -21,6 +21,7 @@ export class Dashboard implements OnInit {
   totalOrders = 0;
 
   loading = true;
+  loadFailed = false;
 
   constructor(
     private customerService: CustomerService,
@@ -51,8 +52,8 @@ export class Dashboard implements OnInit {
 
         this.loading = false;
       },
-      error: error => {
-        console.error('Erro ao carregar dashboard:', error);
+      error: () => {
+        this.loadFailed = true;
         this.loading = false;
       }
     });

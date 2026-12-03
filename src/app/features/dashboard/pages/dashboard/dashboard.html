@@ -9,13 +9,17 @@
     </div>
   </header>
 
-  <section class="cards">
+  @if (loading) {
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando indicadores…</p>
+  }
+  @if (loadFailed) { <p role="alert">Não foi possível carregar os indicadores.</p> }
+  <section class="cards" [attr.aria-busy]="loading">
     <div class="card">
       <span class="pi pi-users"></span>
 
       <div>
         <small>Clientes</small>
-        {{ loading ? '...' : totalCustomers }}
+        {{ loading || loadFailed ? '—' : totalCustomers }}
       </div>
     </div>
 
@@ -24,7 +28,7 @@
 
       <div>
         <small>Produtos</small>
-        {{ loading ? '...' : totalProducts }}
+        {{ loading || loadFailed ? '—' : totalProducts }}
       </div>
     </div>
 
@@ -33,7 +37,7 @@
 
       <div>
         <small>Pedidos</small>
-        <strong> {{ loading ? '...' : totalOrders }} </strong>
+        <strong> {{ loading || loadFailed ? '—' : totalOrders }} </strong>
       </div>
     </div>
   </section>

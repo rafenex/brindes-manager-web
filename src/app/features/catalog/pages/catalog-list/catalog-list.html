@@ -7,7 +7,7 @@
     </div>
     @if (isAdmin()) {
       <div class="batch-actions">
-        <p-button label="Histórico de lotes" [text]="true" (onClick)="showBatch()" />
+        <p-button label="Histórico de lotes" [loading]="historyLoading()" [text]="true" (onClick)="showBatch()" />
         <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
       </div>
     }
@@ -46,13 +46,13 @@
       </div>
       <div class="source-field">
         <label for="catalog-category">Categoria</label>
-        <p-select inputId="catalog-category" name="category" [options]="categoryOptions()" optionLabel="label"
+        <p-select inputId="catalog-category" name="category" [loading]="categoriesLoading()" [options]="categoryOptions()" optionLabel="label"
           optionValue="value" placeholder="Todas" [filter]="true" [showClear]="categoryId() !== null"
           [ngModel]="categoryId()" (ngModelChange)="changeCategory($event)" appendTo="body" />
       </div>
       <div class="source-field">
         <label for="catalog-supplier">Fornecedor</label>
-        <p-select inputId="catalog-supplier" name="supplier" [options]="supplierOptions()"
+        <p-select inputId="catalog-supplier" name="supplier" [loading]="suppliersLoading()" [options]="supplierOptions()"
           optionLabel="label" optionValue="value" placeholder="Todos" [filter]="true"
           [showClear]="supplierId() !== null" [ngModel]="supplierId()"
           (ngModelChange)="changeSupplier($event)" appendTo="body" />
@@ -81,7 +81,7 @@
         <p-button label="Tentar novamente" [text]="true" (onClick)="loadSuppliers()" />
       </p>
     }
-    @if (loading()) {
+    @if (loading() && !results()?.items?.length) {
       <p class="status" role="status">Carregando catálogo…</p>
     }
     @if (error()) {
@@ -94,23 +94,23 @@
         <div class="batch-actions" aria-label="Operações em lote">
           <span role="status">{{ batchSelection().size }} selecionados</span>
           @if (batchSelection().size) {
-            <p-button label="Selecionar todos os filtrados" [text]="true" [disabled]="batchBusy() || loading()"
+            <p-button label="Selecionar todos os filtrados" [loading]="batchAction() === 'selection'" [text]="true" [disabled]="batchBusy() || loading()"
               (onClick)="selectFiltered()" />
             <p-button label="Limpar seleção" [text]="true" [disabled]="batchBusy()" (onClick)="clearBatchSelection()" />
-            <p-button label="Ações em lote" icon="pi pi-angle-down" [disabled]="batchBusy()"
+            <p-button label="Ações em lote" [loading]="batchAction() === 'preview'" icon="pi pi-angle-down" [disabled]="batchBusy()"
               (onClick)="batchActions.toggle($event)" />
             <p-menu #batchActions [popup]="true" [model]="batchMenu" appendTo="body" />
           }
         </div>
       }
-      @if (!orderSelection() && !result.lastSync) {
+      @if (!loading() && !error() && !orderSelection() && !result.lastSync) {
         <p class="empty">Nenhum catálogo integrado importado.</p>
       }
-      @if (!result.items.length) {
+      @if (!result.items.length && !loading() && !error()) {
         <p class="empty">Nenhum produto encontrado.</p>
-      } @else {
+      } @else if (result.items.length) {
         <div class="table-scroll" role="region" aria-label="Produtos do catálogo" tabindex="0">
-          <p-table [value]="result.items" [tableStyle]="{ 'min-width': orderSelection() ? '38rem' : '56rem' }">
+          <p-table [value]="result.items" [loading]="loading()" [tableStyle]="{ 'min-width': orderSelection() ? '38rem' : '56rem' }">
             <ng-template #header>
               <tr>
                 @if (isAdmin() && !orderSelection()) {
@@ -238,17 +238,18 @@
                     <p-button label="Precificar" [text]="true" (onClick)="pricingProduct.set(item)" />
                   }
                   @if (isAdmin()) {
-                    <p-button label="Publicar na Loja Integrada" [text]="true"
+                    <p-button [label]="publishing() === item.id && !withdrawing() ? 'Publicando na Loja Integrada…' : 'Publicar na Loja Integrada'" [loading]="publishing() === item.id && !withdrawing()" [text]="true"
                       [disabled]="publishing() !== null || !item.active || !!item.publicationBlockReason"
                       (onClick)="publishInStore(item)" />
                     @if (item.canWithdraw) {
-                      <p-button label="Retirar da loja" severity="secondary" [text]="true"
+                      <p-button [label]="publishing() === item.id && withdrawing() ? 'Retirando da loja…' : 'Retirar da loja'" [loading]="publishing() === item.id && withdrawing()" severity="secondary" [text]="true"
                         [disabled]="publishing() !== null" (onClick)="publishInStore(item, true)" />
                     }
                   }
                   @if (canManage(item)) {
                     <p-button icon="pi pi-ban" severity="danger" [text]="true"
                       [ariaLabel]="'Desativar ' + (item.name || item.reference)"
+                      [loading]="deactivating() === item.id" [disabled]="deactivating() !== null"
                       (onClick)="deactivate(item)" />
                   }
                   }
@@ -322,7 +323,7 @@
       <input pInputText id="batch-markup" type="number" min="0" step="0.0001" [disabled]="batchBusy()"
         [ngModel]="batchMarkup()" (ngModelChange)="setBatchMarkup($event)" aria-describedby="batch-markup-help" />
       <p id="batch-markup-help">{{ markupError() }}</p>
-      <p-button label="Calcular prévia" [outlined]="true" [disabled]="!!markupError() || batchBusy()"
+      <p-button label="Calcular prévia" [loading]="batchAction() === 'prices'" [outlined]="true" [disabled]="!!markupError() || batchBusy()"
         (onClick)="calculateBatchPrices()" />
       @if (preview.markup !== undefined && preview.data.prices.length) {
         <ul class="batch-issues" aria-label="Prévia de preços">
@@ -332,7 +333,7 @@
         </ul>
       }
     }
-    <p-button label="Confirmar lote"
+    <p-button label="Confirmar lote" [loading]="batchAction() === 'confirm'"
       [disabled]="!preview.data.eligible || batchBusy() || (preview.data.unpriced > 0 && preview.markup === undefined)"
       (onClick)="confirmBatch()" />
   </p-dialog>
@@ -348,6 +349,9 @@
 @if (batchVisible()) {
   <p-dialog header="Histórico de lotes" [visible]="true" [modal]="true"
     [style]="{ width: '42rem', maxWidth: '95vw' }" (visibleChange)="!$event && closeBatch()">
+    @if (historyLoading()) { <p role="status">Carregando histórico…</p> }
+    @if (historyError()) { <p role="alert">Não foi possível carregar o histórico de lotes.</p> }
+    @if (progressError()) { <p role="alert">Não foi possível consultar o progresso do lote.</p> }
     @if (batchHistory().length) {
       <label for="batch-history">Lote</label>
       <select id="batch-history" [ngModel]="batchJob()?.id" (ngModelChange)="viewBatch($event)">
@@ -356,6 +360,7 @@
         }
       </select>
     }
+    @if (progressLoading() && !historyLoading()) { <p role="status">Carregando progresso…</p> }
     @if (batchJob(); as job) {
       <p role="status">{{ batchStatus[job.state] }} · {{ job.total }} selecionados</p>
       <progress [attr.aria-label]="'Progresso do lote'" [max]="job.total" [value]="job.total - job.pending"></progress>
@@ -363,16 +368,16 @@
         {{ job.failed }} com falha · {{ job.canceled }} cancelados</p>
       <div class="batch-actions">
         @if (job.state === 'ACTIVE') {
-          <p-button label="Pausar" [outlined]="true" [disabled]="batchBusy()" (onClick)="controlBatch('pause')" />
+          <p-button label="Pausar" [outlined]="true" [disabled]="batchBusy()" [loading]="batchAction() === 'pause'" (onClick)="controlBatch('pause')" />
         }
         @if (job.state === 'PAUSED') {
-          <p-button label="Retomar" [disabled]="batchBusy()" (onClick)="controlBatch('resume')" />
+          <p-button label="Retomar" [disabled]="batchBusy()" [loading]="batchAction() === 'resume'" (onClick)="controlBatch('resume')" />
         }
         @if (job.state === 'ACTIVE' || job.state === 'PAUSED') {
           <p-button label="Cancelar restantes" severity="danger" [outlined]="true" [disabled]="batchBusy()"
-            (onClick)="controlBatch('cancel')" />
+            [loading]="batchAction() === 'cancel'" (onClick)="controlBatch('cancel')" />
         } @else if (job.failed && !job.pending) {
-          <p-button label="Tentar novamente as falhas" [disabled]="batchBusy()" (onClick)="controlBatch('retry')" />
+          <p-button label="Tentar novamente as falhas" [disabled]="batchBusy()" [loading]="batchAction() === 'retry'" (onClick)="controlBatch('retry')" />
         }
       </div>
       @if (job.issues.length) {
@@ -382,7 +387,7 @@
           }
         </ul>
       }
-    } @else {
+    } @else if (!historyLoading() && !progressLoading() && !historyError() && !progressError()) {
       <p>Nenhum lote disponível.</p>
     }
   </p-dialog>

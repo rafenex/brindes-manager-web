@@ -39,7 +39,7 @@
         type="submit"
         label="Entrar"
         icon="pi pi-sign-in"
-        [disabled]="form.invalid"
+        [loading]="submitting" [disabled]="form.invalid || submitting"
         styleClass="login-button"
       />
     </form>

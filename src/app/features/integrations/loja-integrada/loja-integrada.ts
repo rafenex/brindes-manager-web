@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -27,8 +27,10 @@ export class LojaIntegrada implements OnInit {
 
   protected readonly status = signal<LojaIntegradaStatus | null>(null);
   protected readonly suppliers = signal<Supplier[]>([]);
+  protected readonly suppliersLoading = signal(false);
   protected readonly suppliersError = signal(false);
-  protected readonly busy = signal(false);
+  protected readonly action = signal<'load' | 'save' | 'remove' | 'import' | null>(null);
+  protected readonly busy = computed(() => this.action() !== null);
   protected editing = false;
   protected importing = false;
   protected supplierId: number | null = null;
@@ -44,14 +46,14 @@ export class LojaIntegrada implements OnInit {
   }
 
   protected load() {
-    this.run(this.service.read(), status => this.status.set(status));
+    this.run('load', this.service.read(), status => this.status.set(status));
   }
 
   protected save() {
     const { token, expiresOn } = this.form.getRawValue();
     if (this.form.invalid || (!token && !this.status()?.configured)) return;
 
-    this.run(this.service.save(token || null, expiresOn || null), status => {
+    this.run('save', this.service.save(token || null, expiresOn || null), status => {
       this.status.set(status);
       this.editing = false;
       this.resetForm();
@@ -82,7 +84,7 @@ export class LojaIntegrada implements OnInit {
 
   protected confirmImport(): void {
     if (this.supplierId === null || this.busy()) return;
-    this.run(this.service.importProducts(this.supplierId), result => {
+    this.run('import', this.service.importProducts(this.supplierId), result => {
       this.importing = false;
       this.feedback.set(this.importMessage(result));
       this.refreshStatus();
@@ -103,7 +105,7 @@ export class LojaIntegrada implements OnInit {
   }
 
   protected remove(): void {
-    this.run(this.service.remove(), () => {
+    this.run('remove', this.service.remove(), () => {
       this.status.set({ configured: false, expiresOn: null, validity: 'NOT_CONFIGURED', lastTest: null, lastTestAt: null });
       this.editing = false;
       this.resetForm();
@@ -113,7 +115,8 @@ export class LojaIntegrada implements OnInit {
 
   private loadSuppliers(): void {
     this.suppliersError.set(false);
-    this.suppliersService.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.suppliersLoading.set(true);
+    this.suppliersService.findAll().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.suppliersLoading.set(false))).subscribe({
       next: suppliers => this.suppliers.set(
         suppliers.filter(supplier => supplier.active && supplier.integrationType === 'MANUAL')),
       error: () => this.suppliersError.set(true),
@@ -127,12 +130,12 @@ export class LojaIntegrada implements OnInit {
     });
   }
 
-  private run<T>(operation: Observable<T>, success: (value: T) => void) {
+  private run<T>(action: 'load' | 'save' | 'remove' | 'import', operation: Observable<T>, success: (value: T) => void) {
     if (this.busy()) return;
-    this.busy.set(true);
+    this.action.set(action);
     this.error.set('');
     this.feedback.set('');
-    operation.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
+    operation.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.action.set(null))).subscribe({
       next: success,
       error: (error: HttpErrorResponse) => this.error.set(
         error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.'),

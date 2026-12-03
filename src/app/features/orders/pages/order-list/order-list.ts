@@ -33,6 +33,9 @@ registerLocaleData(localePt, 'pt-BR');
 export class OrderList implements OnInit {
   orders: Order[] = [];
   loading = true;
+  readonly downloading = new Set<number>();
+  deletingId: number | null = null;
+  loadFailed = false;
   readonly updatingStatus = new Set<number>();
   private statusesChangedDuringLoad?: Map<number, OrderStatus>;
   statusOptions: {
@@ -79,6 +82,7 @@ export class OrderList implements OnInit {
     const statusChanges = new Map<number, OrderStatus>();
     this.statusesChangedDuringLoad = statusChanges;
     this.loading = true;
+    this.loadFailed = false;
 
     this.orderService.findAll().subscribe({
       next: (orders) => {
@@ -93,7 +97,7 @@ export class OrderList implements OnInit {
       error: (error) => {
         if (this.statusesChangedDuringLoad !== statusChanges) return;
         this.statusesChangedDuringLoad = undefined;
-        console.error('Erro ao buscar pedidos:', error);
+        this.loadFailed = true;
         this.loading = false;
       },
     });
@@ -108,6 +112,7 @@ export class OrderList implements OnInit {
   }
 
   deleteOrder(id: number): void {
+    if (this.deletingId !== null) return;
     this.confirmationService.confirm({
       header: 'Excluir pedido',
       message: 'Tem certeza que deseja excluir este pedido?',
@@ -117,12 +122,13 @@ export class OrderList implements OnInit {
       rejectLabel: 'Cancelar',
 
       accept: () => {
-        this.orderService.delete(id).subscribe({
+        if (this.deletingId !== null) return;
+        this.deletingId = id;
+        this.orderService.delete(id).pipe(finalize(() => this.deletingId = null)).subscribe({
           next: () => {
             this.messageService.add({
               severity: 'success',
-              summary: 'Sucesso',
-              detail: 'Pedido excluído.',
+              summary: 'Pedido excluído',
             });
 
             this.loadOrders();
@@ -132,7 +138,7 @@ export class OrderList implements OnInit {
 
             this.messageService.add({
               severity: 'error',
-              summary: 'Erro',
+              summary: 'Falha ao excluir pedido',
               detail: 'Não foi possível excluir o pedido.',
             });
           },
@@ -209,7 +215,9 @@ export class OrderList implements OnInit {
   }
 
   downloadPdf(id: number): void {
-    this.orderService.downloadPdf(id).subscribe({
+    if (this.downloading.has(id)) return;
+    this.downloading.add(id);
+    this.orderService.downloadPdf(id).pipe(finalize(() => this.downloading.delete(id))).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
 
@@ -221,9 +229,7 @@ export class OrderList implements OnInit {
 
         window.URL.revokeObjectURL(url);
       },
-      error: (error) => {
-        console.error('Erro ao baixar PDF:', error);
-      },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível baixar o PDF' }),
     });
   }
 }

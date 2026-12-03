@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { Component, OnInit } from '@angular/core';
 
 import { ButtonModule } from 'primeng/button';
@@ -15,6 +16,8 @@ import { Customer, CustomerService } from '../../services/customer.service';
 export class CustomerList implements OnInit {
   customers: Customer[] = [];
   loading = true;
+  deletingId: number | null = null;
+  loadFailed = false;
 
   constructor(
     private readonly customerService: CustomerService,
@@ -33,6 +36,7 @@ export class CustomerList implements OnInit {
 
   loadCustomers(): void {
     this.loading = true;
+    this.loadFailed = false;
 
     this.customerService.findAll().subscribe({
       next: (customers) => {
@@ -40,7 +44,7 @@ export class CustomerList implements OnInit {
         this.loading = false;
       },
       error: (error) => {
-        console.error('Erro ao buscar clientes:', error);
+        this.loadFailed = true;
         this.loading = false;
       },
     });
@@ -51,6 +55,7 @@ export class CustomerList implements OnInit {
   }
 
   deleteCustomer(id: number): void {
+    if (this.deletingId !== null) return;
     this.confirmationService.confirm({
       header: 'Excluir cliente',
       message: 'Tem certeza que deseja excluir este cliente?',
@@ -59,12 +64,13 @@ export class CustomerList implements OnInit {
       rejectLabel: 'Cancelar',
 
       accept: () => {
-        this.customerService.delete(id).subscribe({
+        if (this.deletingId !== null) return;
+        this.deletingId = id;
+        this.customerService.delete(id).pipe(finalize(() => this.deletingId = null)).subscribe({
           next: () => {
             this.messageService.add({
               severity: 'success',
-              summary: 'Sucesso',
-              detail: 'Cliente excluído.',
+              summary: 'Cliente excluído',
             });
 
             this.loadCustomers();
@@ -74,7 +80,7 @@ export class CustomerList implements OnInit {
 
             this.messageService.add({
               severity: 'error',
-              summary: 'Erro',
+              summary: 'Falha ao excluir cliente',
               detail: 'Não foi possível excluir o cliente.',
             });
           },

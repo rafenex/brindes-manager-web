@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -14,6 +15,8 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 export class CategoryList implements OnInit {
   categories: Category[] = [];
   loading = true;
+  deletingId: number | null = null;
+  loadFailed = false;
 
   constructor(
     private readonly categoryService: CategoryService,
@@ -28,6 +31,7 @@ export class CategoryList implements OnInit {
 
   loadCategories(): void {
     this.loading = true;
+    this.loadFailed = false;
 
     this.categoryService.findAll().subscribe({
       next: (categories) => {
@@ -35,7 +39,7 @@ export class CategoryList implements OnInit {
         this.loading = false;
       },
       error: (error) => {
-        console.error('Erro ao buscar categorias:', error);
+        this.loadFailed = true;
         this.loading = false;
       },
     });
@@ -50,6 +54,7 @@ export class CategoryList implements OnInit {
   }
 
   deleteCategory(id: number): void {
+    if (this.deletingId !== null) return;
     this.confirmationService.confirm({
       header: 'Inativar categoria',
       message: 'Tem certeza que deseja inativar esta categoria?',
@@ -58,12 +63,13 @@ export class CategoryList implements OnInit {
       rejectLabel: 'Cancelar',
 
       accept: () => {
-        this.categoryService.delete(id).subscribe({
+        if (this.deletingId !== null) return;
+        this.deletingId = id;
+        this.categoryService.delete(id).pipe(finalize(() => this.deletingId = null)).subscribe({
           next: () => {
             this.messageService.add({
               severity: 'success',
-              summary: 'Sucesso',
-              detail: 'Categoria inativada.',
+              summary: 'Categoria inativada',
             });
 
             this.loadCategories();
@@ -71,7 +77,7 @@ export class CategoryList implements OnInit {
           error: (error) => {
             this.messageService.add({
               severity: 'error',
-              summary: 'Erro',
+              summary: 'Falha ao inativar categoria',
               detail: error.status === 409
                 ? error.error?.messages?.[0] ?? 'A categoria possui produtos vinculados.'
                 : 'Não foi possível inativar a categoria.',

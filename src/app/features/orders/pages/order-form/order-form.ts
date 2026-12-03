@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, OnInit, Optional } from '@angular/core';
+import { MessageService } from 'primeng/api';
 import {
   FormBuilder,
   FormGroup,
@@ -74,6 +76,9 @@ export class OrderForm implements OnInit {
   customersReady = false;
   customersError = false;
   loading = false;
+  saving = false;
+  loadFailed = false;
+  customersLoading = false;
   catalogVisible = false;
   catalogReplacement: OrderItemRow | null = null;
   selectedProduct: { id: number; label: string } | null = null;
@@ -100,6 +105,7 @@ export class OrderForm implements OnInit {
     private readonly customerService: CustomerService,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
+    @Optional() private readonly messages?: MessageService,
   ) {
     this.form = this.fb.group({
       customerId: [null as number | string | null, Validators.required],
@@ -168,7 +174,7 @@ export class OrderForm implements OnInit {
   }
 
   confirmItem(): void {
-    if (this.loading) {
+    if (this.saving || this.loading) {
       return;
     }
     this.itemForm.markAllAsTouched();
@@ -198,7 +204,7 @@ export class OrderForm implements OnInit {
   }
 
   editItem(item: OrderItemRow): void {
-    if (this.loading || !this.canLeaveEditor()) {
+    if (this.saving || this.loading || !this.canLeaveEditor()) {
       return;
     }
     this.editingItem = item;
@@ -208,7 +214,7 @@ export class OrderForm implements OnInit {
   }
 
   removeItem(key: number): void {
-    if (this.loading) {
+    if (this.saving || this.loading) {
       return;
     }
     this.items = this.items.filter((item) => item.key !== key);
@@ -232,7 +238,7 @@ export class OrderForm implements OnInit {
   }
 
   openCatalog(replacement: OrderItemRow | null = null): void {
-    if (this.loading || (replacement && !this.canLeaveEditor())) return;
+    if (this.saving || this.loading || (replacement && !this.canLeaveEditor())) return;
     this.catalogReplacement = replacement;
     this.catalogVisible = true;
   }
@@ -266,7 +272,7 @@ export class OrderForm implements OnInit {
   }
 
   openProductDraft(name = ''): void {
-    if (this.loading || this.editingItem) {
+    if (this.saving || this.loading || this.editingItem) {
       return;
     }
     this.catalogVisible = false;
@@ -296,7 +302,8 @@ export class OrderForm implements OnInit {
   loadCustomers(): void {
     this.customersReady = false;
     this.customersError = false;
-    this.customerService.findAllDropdown().subscribe({
+    this.customersLoading = true;
+    this.customerService.findAllDropdown().pipe(finalize(() => this.customersLoading = false)).subscribe({
       next: (customers) => {
         this.customers = customers;
         this.onCustomerChange(this.form.controls['customerId'].value);
@@ -375,15 +382,16 @@ export class OrderForm implements OnInit {
 
         this.loading = false;
       },
-      error: (error) => {
-        console.error('Erro ao buscar pedido:', error);
+      error: () => {
+        this.loadFailed = true;
+        this.saveError = 'Não foi possível carregar o pedido.';
         this.loading = false;
       },
     });
   }
 
   save(): void {
-    if (this.loading || this.catalogVisible || this.draftVisible || this.customerDialogVisible || !this.canLeaveEditor() ||
+    if (this.saving || this.loadFailed || this.loading || this.catalogVisible || this.draftVisible || this.customerDialogVisible || !this.canLeaveEditor() ||
       this.form.invalid || this.items.length === 0) {
       return;
     }
@@ -408,14 +416,15 @@ export class OrderForm implements OnInit {
       items,
       ...this.catalogForSave(),
     };
-    this.loading = true;
+    this.saving = true;
     this.saveError = '';
     this.productLookupFailed = false;
     const save = this.orderId && typeof customerId === 'number'
       ? this.orderService.update(this.orderId, { ...request, customerId })
       : this.orderService.create({ ...request, ...customer });
-    save.subscribe({
+    save.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
+        this.messages?.add({ severity: 'success', summary: 'Pedido salvo' });
         this.router.navigate(['/orders']);
       },
       error: (error: HttpErrorResponse) => {
@@ -423,7 +432,6 @@ export class OrderForm implements OnInit {
         this.saveError = Array.isArray(messages) && messages.length ? messages.join(' ')
           : 'Não foi possível salvar o pedido.';
         this.productLookupFailed = error.status === 404;
-        this.loading = false;
       },
     });
   }
