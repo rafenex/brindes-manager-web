@@ -27,46 +27,84 @@
 
 @if (quote(); as current) {
   <p-dialog [header]="current.subject" [visible]="true" [modal]="true" [closable]="!action()" [closeOnEscape]="!action()"
-    [draggable]="false" [resizable]="false" [style]="{ width: '69rem', maxWidth: 'calc(100vw - 2rem)', overflowWrap: 'anywhere' }" (visibleChange)="!$event && close()">
-    <p class="metadata">{{ labels[current.status] }} · {{ current.receivedAt | date:'dd/MM/yyyy HH:mm' }} · {{ current.sender }}</p>
-    @if (current.matchedCustomerId) { <p>Cliente correspondente encontrado no cadastro.</p> }
-    @if (current.pendingReason) { <p role="status">{{ current.pendingReason }}</p> }
-    @if (operationError()) { <p role="alert">{{ operationError() }}</p> }
-    @if (draft; as data) {
-      <fieldset [disabled]="!!action() || current.status === 'CONVERTED'">
-        <div class="fields">
-          <label class="field">Nome <input pInputText [(ngModel)]="data.name" /></label>
-          <label class="field">CPF/CNPJ <input pInputText [(ngModel)]="data.document" /></label>
-          <label class="field">E-mail <input pInputText type="email" [(ngModel)]="data.email" /></label>
-          <label class="field">Telefone <input pInputText [(ngModel)]="data.phone" /></label>
-          <label class="field">CEP <input pInputText [(ngModel)]="data.postalCode" /></label>
-          <label class="field">Total informado <p-inputnumber mode="currency" currency="BRL" locale="pt-BR" [(ngModel)]="data.total" /></label>
-        </div>
-        <label class="field">Mensagem <textarea pTextarea rows="3" [(ngModel)]="data.message"></textarea></label>
-        <div class="table-scroll items" role="region" aria-label="Itens do orçamento" tabindex="0">
-          <p-table [value]="data.items">
-            <ng-template #header><tr><th>Produto</th><th>SKU</th><th>Variação</th><th>Qtd.</th><th>Unitário</th>
-              <th>Total</th><th>Vínculo</th><th>Ações</th></tr></ng-template>
-            <ng-template #body let-item let-index="rowIndex">
-              <tr>
-                <td><input pInputText aria-label="Produto" [(ngModel)]="item.name" /></td>
-                <td><input pInputText aria-label="SKU" [(ngModel)]="item.sku" /></td>
-                <td><input pInputText aria-label="Variação" [(ngModel)]="item.variation" /></td>
-                <td><input pInputText aria-label="Quantidade" type="number" min="1" [(ngModel)]="item.quantity" /></td>
-                <td><p-inputnumber ariaLabel="Preço unitário" mode="currency" currency="BRL" locale="pt-BR" [inputStyle]="{ width: '8rem' }" [(ngModel)]="item.unitPrice" /></td>
-                <td><p-inputnumber ariaLabel="Total do item" mode="currency" currency="BRL" locale="pt-BR" [inputStyle]="{ width: '8rem' }" [(ngModel)]="item.total" /></td>
-                <td>{{ item.variantId ? 'Variação #' + item.variantId : 'Sem vínculo' }}</td>
-                <td><p-button label="Vincular" text [disabled]="!!action() || current.status === 'CONVERTED'" (onClick)="pick(item)" />
-                  <p-button label="Remover" text severity="danger" [disabled]="!!action() || current.status === 'CONVERTED'"
-                    (onClick)="data.items.splice(index, 1)" /></td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
-        <p-button label="Adicionar item" text [disabled]="!!action() || current.status === 'CONVERTED'" (onClick)="add()" />
-      </fieldset>
-    }
-    <details class="original"><summary>Mensagem original</summary><pre>{{ current.original }}</pre></details>
+    [draggable]="false" [resizable]="false"
+    [style]="{ width: 'min(92rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
+    [contentStyle]="{ overflowY: 'auto' }" (visibleChange)="!$event && close()">
+    <div class="dialog-body">
+      <p class="metadata">{{ labels[current.status] }} · {{ current.receivedAt | date:'dd/MM/yyyy HH:mm' }} · {{ current.sender }}</p>
+      @if (current.matchedCustomerId) { <p class="notice notice-info">Cliente correspondente encontrado no cadastro.</p> }
+      @if (current.pendingReason) { <p class="notice notice-status" role="status">{{ current.pendingReason }}</p> }
+      @if (operationError()) { <p class="notice notice-error" role="alert">{{ operationError() }}</p> }
+      @if (draft; as data) {
+        <fieldset [disabled]="!!action() || current.status === 'CONVERTED'">
+          <div class="customer-section">
+            <h2 class="section-title">Identificação do cliente</h2>
+            <div class="fields">
+              <label class="field"><span>Nome</span><input pInputText [(ngModel)]="data.name" /></label>
+              <label class="field"><span>CPF/CNPJ</span><input pInputText [(ngModel)]="data.document" /></label>
+              <label class="field"><span>E-mail</span><input pInputText type="email" [(ngModel)]="data.email" /></label>
+              <label class="field"><span>Telefone</span><input pInputText [(ngModel)]="data.phone" /></label>
+              <label class="field"><span>CEP</span><input pInputText [(ngModel)]="data.postalCode" /></label>
+              <label class="field"><span>Total informado</span><p-inputnumber mode="currency" currency="BRL" locale="pt-BR"
+                [style]="{ width: '100%' }" [inputStyle]="{ width: '100%' }" [(ngModel)]="data.total" /></label>
+            </div>
+            <label class="field message-field"><span>Mensagem</span><textarea pTextarea rows="3" [(ngModel)]="data.message"></textarea></label>
+          </div>
+
+          <div class="items-section">
+            <div class="items-header">
+              <h2 class="section-title">Itens do orçamento</h2>
+              <p-button type="button" label="Adicionar item" icon="pi pi-plus" text size="small"
+                [disabled]="!!action() || current.status === 'CONVERTED'" (onClick)="add()" />
+            </div>
+            <div class="table-scroll items" role="region" aria-label="Itens do orçamento" tabindex="0">
+              <p-table [value]="data.items" [tableStyle]="{ minWidth: '80rem' }">
+                <ng-template #header>
+                  <tr>
+                    <th class="col-product">Produto</th>
+                    <th class="col-sku">SKU</th>
+                    <th class="col-variation">Variação</th>
+                    <th class="col-qty">Qtd.</th>
+                    <th class="col-price">Unitário</th>
+                    <th class="col-total">Total</th>
+                    <th class="col-link">Vínculo</th>
+                    <th class="col-actions">Ações</th>
+                  </tr>
+                </ng-template>
+                <ng-template #body let-item let-index="rowIndex">
+                  <tr>
+                    <td class="col-product"><input pInputText aria-label="Produto" [(ngModel)]="item.name" /></td>
+                    <td class="col-sku"><input pInputText aria-label="SKU" [(ngModel)]="item.sku" /></td>
+                    <td class="col-variation"><input pInputText aria-label="Variação" [(ngModel)]="item.variation" /></td>
+                    <td class="col-qty"><input pInputText aria-label="Quantidade" type="number" min="1" [(ngModel)]="item.quantity" /></td>
+                    <td class="col-price"><p-inputnumber ariaLabel="Preço unitário" mode="currency" currency="BRL" locale="pt-BR"
+                      [style]="{ width: '100%' }" [inputStyle]="{ width: '100%' }" [(ngModel)]="item.unitPrice" /></td>
+                    <td class="col-total"><p-inputnumber ariaLabel="Total do item" mode="currency" currency="BRL" locale="pt-BR"
+                      [style]="{ width: '100%' }" [inputStyle]="{ width: '100%' }" [(ngModel)]="item.total" /></td>
+                    <td class="col-link">
+                      <span class="link-badge" [class.linked]="!!item.variantId">
+                        {{ item.variantId ? 'Variação #' + item.variantId : 'Sem vínculo' }}
+                      </span>
+                    </td>
+                    <td class="col-actions">
+                      <div class="row-actions">
+                        <p-button type="button" icon="pi pi-link" [text]="true" [rounded]="true"
+                          ariaLabel="Vincular variação" pTooltip="Vincular" tooltipEvent="both" tooltipPosition="top"
+                          [disabled]="!!action() || current.status === 'CONVERTED'" (onClick)="pick(item)" />
+                        <p-button type="button" icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true"
+                          ariaLabel="Remover item" pTooltip="Remover" tooltipEvent="both" tooltipPosition="top"
+                          [disabled]="!!action() || current.status === 'CONVERTED'" (onClick)="data.items.splice(index, 1)" />
+                      </div>
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+          </div>
+        </fieldset>
+      }
+      <details class="original"><summary>Mensagem original</summary><pre>{{ current.original }}</pre></details>
+    </div>
     <ng-template #footer>
       @if (current.status !== 'CONVERTED') {
         <div class="actions dialog-actions">
