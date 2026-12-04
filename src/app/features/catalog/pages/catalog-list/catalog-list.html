@@ -155,7 +155,7 @@
                   </td>
                 }
                 <td class="col-image">
-                  <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item) }" />
+                  <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item), product: item }" />
                 </td>
                 <td class="col-source">
                   <span class="source" [class.manual]="item.source === 'MANUAL'">
@@ -526,13 +526,36 @@
     (closed)="closePricing()" (saved)="pricingSaved()" />
 }
 
-<ng-template #picture let-url>
-  <div class="thumbnail">
-    @if (url && !failedImages().has(url)) {
+<ng-template #picture let-url let-product="product">
+  @if (url && !failedImages().has(url)) {
+    <button type="button" class="thumbnail thumbnail-button"
+      [attr.aria-label]="'Ampliar imagem de ' + (product?.name || 'produto')"
+      (click)="product ? openImagePreview(product, url) : null">
       <img [src]="url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
         (error)="imageFailed(url)" />
-    } @else {
+    </button>
+  } @else {
+    <div class="thumbnail">
       <span class="pi pi-image" aria-hidden="true"></span>
-    }
-  </div>
+    </div>
+  }
 </ng-template>
+
+<p-dialog [visible]="imagePreviewVisible()" (visibleChange)="!$event && closeImagePreview()"
+  [header]="imagePreviewProductName()" [modal]="true" [dismissableMask]="true" [closeOnEscape]="true"
+  [draggable]="false" [resizable]="false" styleClass="image-preview-dialog">
+  @if (currentPreviewUrl(); as previewUrl) {
+    <div class="image-preview-body">
+      <img [src]="previewUrl" [alt]="imagePreviewProductName()" referrerpolicy="no-referrer" />
+    </div>
+    @if (imagePreviewUrls().length > 1) {
+      <div class="image-preview-nav">
+        <button pButton type="button" icon="pi pi-chevron-left" severity="secondary" [outlined]="true"
+          aria-label="Imagem anterior" (click)="previousPreviewImage()"></button>
+        <span class="image-preview-counter">{{ imagePreviewIndex() + 1 }} / {{ imagePreviewUrls().length }}</span>
+        <button pButton type="button" icon="pi pi-chevron-right" severity="secondary" [outlined]="true"
+          aria-label="Próxima imagem" (click)="nextPreviewImage()"></button>
+      </div>
+    }
+  }
+</p-dialog>
