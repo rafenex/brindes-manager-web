@@ -1,3 +1,4 @@
+import { Quotes } from './features/quotes/quotes';
 import { CatalogList } from './features/catalog/pages/catalog-list/catalog-list';
 import { Routes } from '@angular/router';
 
@@ -131,6 +132,10 @@ export const routes: Routes = [
       {
         path: 'products',
         component: CatalogList,
+      },
+      {
+        path: 'orders/imports',
+        component: Quotes,
       },
       {
         path: 'orders/new',

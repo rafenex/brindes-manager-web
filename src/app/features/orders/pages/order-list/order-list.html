@@ -9,11 +9,16 @@
   </div>
 
   <div class="table-card">
+    <div class="table-toolbar">
+      <label for="order-origin">Origem</label>
+      <p-select inputId="order-origin" [options]="origins" optionLabel="label" optionValue="value"
+        [(ngModel)]="originFilter" appendTo="body" />
+    </div>
     @if (loadFailed) {
       <p role="alert">Não foi possível carregar pedidos.</p>
     }
     <p-table
-      [value]="orders"
+      [value]="filteredOrders"
       [loading]="loading"
       [paginator]="true"
       [rows]="10"
@@ -22,9 +27,10 @@
         <tr>
           <th>Cliente</th>
           <th class="desktop-only">Status</th>
-          <th>Total</th>
-          <th>Data</th>
-          <th>Ações</th>
+          <th>Origem</th>
+          <th class="amount">Total</th>
+          <th class="order-date">Data</th>
+          <th class="action-heading">Ações</th>
         </tr>
       </ng-template>
 
@@ -45,20 +51,22 @@
             />
           </td>
 
-          <td>{{ order.totalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+          <td class="order-origin">{{ order.origin === 'LOJA_INTEGRADA' ? 'Loja Integrada' : 'Manual' }}</td>
+          <td class="amount">{{ order.totalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
 
-          <td>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td class="order-date">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
 
-          <td class="actions">
+          <td class="action-cell">
+            <div class="actions">
             <p-button
-              icon="pi pi-pencil"
+              icon="pi pi-pencil" ariaLabel="Editar pedido"
               severity="secondary"
               [text]="true"
               (onClick)="editOrder(order.id)"
             />
 
             <p-button
-              icon="pi pi-file-pdf"
+              icon="pi pi-file-pdf" ariaLabel="Exportar PDF"
               severity="secondary"
               [text]="true"
               [loading]="downloading.has(order.id)" [disabled]="downloading.has(order.id)"
@@ -66,12 +74,13 @@
             />
 
             <p-button
-              icon="pi pi-trash"
+              icon="pi pi-trash" ariaLabel="Excluir pedido"
               severity="danger"
               [text]="true"
               [loading]="deletingId === order.id" [disabled]="deletingId !== null"
               (onClick)="deleteOrder(order.id)"
             />
+            </div>
           </td>
         </tr>
       </ng-template>
@@ -79,8 +88,8 @@
       <ng-template pTemplate="emptymessage">
         @if (!loading && !loadFailed) {
           <tr>
-            <td colspan="5" class="empty desktop-only">Nenhum pedido cadastrado.</td>
-            <td colspan="4" class="empty mobile-only">Nenhum pedido cadastrado.</td>
+            <td colspan="6" class="empty desktop-only">Nenhum pedido cadastrado.</td>
+            <td colspan="5" class="empty mobile-only">Nenhum pedido cadastrado.</td>
           </tr>
         }
       </ng-template>

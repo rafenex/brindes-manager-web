@@ -15,6 +15,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ProductForm } from '../../../products/pages/product-form/product-form';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
+import { TooltipModule } from 'primeng/tooltip';
 import { TextareaModule } from 'primeng/textarea';
 
 import {
@@ -34,8 +35,9 @@ import {
   OrderProductDraft,
   OrderRequest,
   OrderService,
+  saveOrderPdf,
 } from '../../services/order.service';
-import { CurrencyPipe, registerLocaleData } from '@angular/common';
+import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 
 registerLocaleData(localePt, 'pt-BR');
@@ -59,13 +61,44 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
     InputNumberModule,
     SelectModule,
     TextareaModule,
+    TooltipModule,
     CurrencyPipe,
+    DatePipe,
   ],
   templateUrl: './order-form.html',
   styleUrl: './order-form.scss',
 })
 export class OrderForm implements OnInit {
   orderId: number | null = null;
+  origin: 'MANUAL' | 'LOJA_INTEGRADA' = 'MANUAL';
+  createdAt: string | null = null;
+  original = '';
+  customerMessage: string | null = null;
+  originalVisible = false;
+  originalLoading = false;
+  originalError = false;
+  pdfLoading = false;
+
+  exportPdf(): void {
+    const id = this.orderId;
+    if (id === null || this.pdfLoading || this.loading || this.loadFailed || this.saving) return;
+    this.pdfLoading = true;
+    this.orderService.downloadPdf(id).pipe(finalize(() => this.pdfLoading = false)).subscribe({
+      next: blob => saveOrderPdf(blob, id),
+      error: () => this.messages?.add({ severity: 'error', summary: 'Não foi possível baixar o PDF' }),
+    });
+  }
+
+  openOriginal(): void {
+    if (!this.orderId || this.originalLoading) return;
+    this.originalVisible = true;
+    this.originalLoading = true;
+    this.originalError = false;
+    this.orderService.original(this.orderId).pipe(finalize(() => this.originalLoading = false)).subscribe({
+      next: ({ original }) => this.original = original,
+      error: () => this.originalError = true,
+    });
+  }
   selectedCustomerAddress: string | null = null;
   customers: CustomerDropdown[] = [];
   readonly newCustomerOption = 'new-customer';
@@ -79,6 +112,7 @@ export class OrderForm implements OnInit {
   saving = false;
   loadFailed = false;
   customersLoading = false;
+  itemEditorVisible = false;
   catalogVisible = false;
   catalogReplacement: OrderItemRow | null = null;
   selectedProduct: { id: number; label: string } | null = null;
@@ -165,7 +199,14 @@ export class OrderForm implements OnInit {
     return true;
   }
 
+  openItemEditor(): void {
+    if (this.loading || this.saving) return;
+    this.resetItemEditor();
+    this.itemEditorVisible = true;
+  }
+
   resetItemEditor(): void {
+    this.itemEditorVisible = false;
     this.editingItem = null;
     this.selectedProduct = null;
     this.itemForm.reset(this.emptyItem);
@@ -208,6 +249,7 @@ export class OrderForm implements OnInit {
       return;
     }
     this.editingItem = item;
+    this.itemEditorVisible = true;
     const { productId, quantity, unitPrice, customDescription } = item;
     this.itemForm.reset({ productId, quantity, unitPrice, customDescription });
     this.editorMessage = '';
@@ -364,6 +406,9 @@ export class OrderForm implements OnInit {
 
     this.orderService.findById(this.orderId).subscribe({
       next: (order) => {
+        this.origin = order.origin ?? 'MANUAL';
+        this.customerMessage = order.customerMessage?.trim() || null;
+        this.createdAt = order.createdAt;
         this.form.patchValue({
           customerId: order.customerId,
           notes: order.notes ?? '',

@@ -8,7 +8,7 @@ import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 
-import { Order, OrderService, OrderStatus } from '../../services/order.service';
+import { Order, OrderService, OrderStatus, saveOrderPdf } from '../../services/order.service';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -37,6 +37,19 @@ export class OrderList implements OnInit {
   deletingId: number | null = null;
   loadFailed = false;
   readonly updatingStatus = new Set<number>();
+  originFilter = '';
+  readonly origins = [
+    { label: 'Todas', value: '' },
+    { label: 'Manual', value: 'MANUAL' },
+    { label: 'Loja Integrada', value: 'LOJA_INTEGRADA' },
+  ];
+
+  get filteredOrders(): Order[] {
+    return this.originFilter
+      ? this.orders.filter(order => (order.origin ?? 'MANUAL') === this.originFilter)
+      : this.orders;
+  }
+
   private statusesChangedDuringLoad?: Map<number, OrderStatus>;
   statusOptions: {
     label: string;
@@ -218,17 +231,7 @@ export class OrderList implements OnInit {
     if (this.downloading.has(id)) return;
     this.downloading.add(id);
     this.orderService.downloadPdf(id).pipe(finalize(() => this.downloading.delete(id))).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `pedido-${id}.pdf`;
-
-        link.click();
-
-        window.URL.revokeObjectURL(url);
-      },
+      next: blob => saveOrderPdf(blob, id),
       error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível baixar o PDF' }),
     });
   }

@@ -13,6 +13,12 @@
     <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando indicadores…</p>
   }
   @if (loadFailed) { <p role="alert">Não foi possível carregar os indicadores.</p> }
+  @if (!loading && !loadFailed && storeBudgets) {
+    <p role="status">
+      <a routerLink="/orders">{{ storeBudgets }} {{ storeBudgets === 1
+        ? 'orçamento recebido da Loja Integrada' : 'orçamentos recebidos da Loja Integrada' }}</a>
+    </p>
+  }
   <section class="cards" [attr.aria-busy]="loading">
     <div class="card">
       <span class="pi pi-users"></span>

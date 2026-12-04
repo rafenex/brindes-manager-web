@@ -53,8 +53,10 @@ export interface Order {
   customerCompanyName?: string | null;
   userId: number;
   status: OrderStatus;
+  origin?: 'MANUAL' | 'LOJA_INTEGRADA';
   totalAmount: number | null;
   notes: string | null;
+  customerMessage?: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -73,6 +75,10 @@ export class OrderService {
 
   findAll(): Observable<Order[]> {
     return this.http.get<Order[]>(this.apiUrl);
+  }
+
+  original(id: number): Observable<{ original: string }> {
+    return this.http.get<{ original: string }>(this.apiUrl + '/imports/original/' + id);
   }
 
   findById(id: number): Observable<Order> {
@@ -116,4 +122,13 @@ export class OrderService {
       }
     );
   }
+}
+
+export function saveOrderPdf(blob: Blob, id: number): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `pedido-${id}.pdf`;
+  link.click();
+  URL.revokeObjectURL(url);
 }

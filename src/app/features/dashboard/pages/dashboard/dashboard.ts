@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { CustomerService } from '../../../customers/services/customer.service';
@@ -8,7 +9,7 @@ import { OrderService } from '../../../orders/services/order.service';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss'
 })
@@ -19,6 +20,7 @@ export class Dashboard implements OnInit {
   totalCustomers = 0;
   totalProducts = 0;
   totalOrders = 0;
+  storeBudgets = 0;
 
   loading = true;
   loadFailed = false;
@@ -49,6 +51,8 @@ export class Dashboard implements OnInit {
         this.totalCustomers = response.customers.length;
         this.totalProducts = response.products.length;
         this.totalOrders = response.orders.length;
+        this.storeBudgets = response.orders.filter(order =>
+          order.origin === 'LOJA_INTEGRADA' && order.status === 'BUDGET').length;
 
         this.loading = false;
       },
