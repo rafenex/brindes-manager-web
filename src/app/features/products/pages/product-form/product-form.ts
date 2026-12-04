@@ -69,6 +69,8 @@ export class ProductForm implements OnInit {
   variants: EditorVariant[] = [];
   variationsOpen = false;
   editingVariantIndex: number | null = null;
+  variantDraft: EditorVariant | null = null;
+  isNewVariant = false;
   loadingCategories = false;
   categoriesReady = false;
   categoryFilter = '';
@@ -329,20 +331,52 @@ export class ProductForm implements OnInit {
   closeVariations(): void {
     this.variationsOpen = false;
     this.editingVariantIndex = null;
+    this.variantDraft = null;
+    this.isNewVariant = false;
   }
 
   addVariant(): void {
-    if (this.simpleVariant?.integrated && !this.variants.length) {
-      this.variants.push(this.simpleVariant);
-      this.simpleVariant = null;
+    this.isNewVariant = true;
+    this.editingVariantIndex = null;
+    this.variantDraft = { reference: '', color: '', size: '', stock: null, imageUrls: [] };
+  }
+
+  editVariant(index: number): void {
+    const source = this.variants[index];
+    if (!source) return;
+    this.isNewVariant = false;
+    this.editingVariantIndex = index;
+    this.variantDraft = { ...source, imageUrls: [...(source.imageUrls ?? [])] };
+  }
+
+  cancelVariantEdit(): void {
+    this.editingVariantIndex = null;
+    this.variantDraft = null;
+    this.isNewVariant = false;
+  }
+
+  saveVariantDraft(): void {
+    if (!this.variantDraft) return;
+    const saved: EditorVariant = {
+      ...this.variantDraft,
+      imageUrls: [...(this.variantDraft.imageUrls ?? [])],
+    };
+    if (this.isNewVariant) {
+      if (this.simpleVariant?.integrated && !this.variants.length) {
+        this.variants = [{ ...this.simpleVariant }, saved];
+        this.simpleVariant = null;
+      } else {
+        this.variants = [...this.variants, saved];
+      }
+    } else if (this.editingVariantIndex !== null) {
+      this.variants = this.variants.map((item, idx) => (idx === this.editingVariantIndex ? saved : item));
     }
-    this.variants.push({ reference: '', color: '', size: '', stock: null, imageUrls: [] });
-    this.editingVariantIndex = this.variants.length - 1;
+    this.cancelVariantEdit();
   }
 
   removeVariant(index: number): void {
-    this.variants.splice(index, 1);
-    this.editingVariantIndex = null;
+    this.variants = this.variants.filter((_, idx) => idx !== index);
+    this.cancelVariantEdit();
     if (this.integrated) {
       const prices = this.variants.flatMap(variant => variant.sourcePrice == null ? [] : [variant.sourcePrice]);
       this.form.controls.sourcePrice.setValue(prices.length ? Math.max(...prices) : null);

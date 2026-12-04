@@ -78,8 +78,25 @@
 }
 
 .product-variations { display: grid; gap: 1rem; margin-block: 1rem; }
-.variant-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
-.variant-actions { display: flex; justify-content: flex-end; gap: .75rem; margin-top: 1rem; }
+.variant-editor { display: grid; gap: 1rem; }
+.variant-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .875rem 1rem;
+  padding: 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: .5rem;
+  background: var(--app-surface-secondary);
+}
+.variant-fields .field { margin-bottom: 0; }
+.variant-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; width: 100%; }
+.variant-spacer { flex: 1 1 auto; }
+.variant-table-scroll { overflow-x: auto; max-width: 100%; }
+.center { text-align: center; }
+.row-actions { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; white-space: nowrap; }
+@media (max-width: 600px) {
+  .variant-fields { grid-template-columns: 1fr; padding: .75rem; }
+}
 .variant-thumbnail {
   position: relative;
   display: inline-grid;

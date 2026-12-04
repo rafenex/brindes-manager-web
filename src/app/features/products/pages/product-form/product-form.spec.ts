@@ -78,8 +78,9 @@ describe('ProductForm category selection', () => {
     form.imageUrls = ['https://example.test/a.png'];
     form.variants[0].size = 'M';
     form.addVariant();
-    form.variants[1].reference = 'LOCAL';
-    form.variants[1].stock = 7;
+    form.variantDraft!.reference = 'LOCAL';
+    form.variantDraft!.stock = 7;
+    form.saveVariantDraft();
     form.save();
 
     expect(products.saveEditor).toHaveBeenCalledOnceWith(jasmine.objectContaining({
@@ -204,8 +205,48 @@ describe('ProductForm template', () => {
     expect(dialog.querySelector('tbody')?.textContent).toContain('AZUL');
     dialog.querySelector<HTMLButtonElement>('button[aria-label="Editar variação 1"]')!.click();
     fixture.detectChanges();
-    expect(dialog.querySelector<HTMLInputElement>('#variant-stock-0')?.disabled).toBeTrue();
+    expect(dialog.querySelector<HTMLInputElement>('#variant-stock-draft')?.disabled).toBeTrue();
     expect(dialog.querySelector('#variant-reference-1')).toBeNull();
+  });
+
+  it('adds, cancels, edits, removes, and persists manual variations without image, size, or stock', async () => {
+    const fixture = TestBed.createComponent(ProductForm);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.variationsOpen = true;
+    component.addVariant();
+    expect(component.isNewVariant).toBeTrue();
+    component.variantDraft!.reference = 'DESCARTADA';
+    component.cancelVariantEdit();
+    expect(component.variants.length).toBe(0);
+
+    component.addVariant();
+    component.variantDraft!.reference = 'CAN-VERM';
+    component.variantDraft!.color = 'Vermelho';
+    component.saveVariantDraft();
+    expect(component.variants.length).toBe(1);
+    expect(component.variants[0]).toEqual(jasmine.objectContaining({
+      reference: 'CAN-VERM',
+      color: 'Vermelho',
+      size: '',
+      stock: null,
+      imageUrls: [],
+    }));
+
+    component.editVariant(0);
+    expect(component.isNewVariant).toBeFalse();
+    component.variantDraft!.color = 'Vermelho Rubi';
+    component.saveVariantDraft();
+    expect(component.variants[0].color).toBe('Vermelho Rubi');
+
+    component.closeVariations();
+    expect(component.variants).toEqual([
+      jasmine.objectContaining({ reference: 'CAN-VERM', color: 'Vermelho Rubi', size: '', stock: null, imageUrls: [] }),
+    ]);
+
+    component.removeVariant(0);
+    expect(component.variants.length).toBe(0);
   });
 
   it('loads by route ID and shows description in the full product form', () => {
