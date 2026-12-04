@@ -13,19 +13,13 @@
     <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando indicadores…</p>
   }
   @if (loadFailed) { <p role="alert">Não foi possível carregar os indicadores.</p> }
-  @if (!loading && !loadFailed && storeBudgets) {
-    <p role="status">
-      <a routerLink="/orders">{{ storeBudgets }} {{ storeBudgets === 1
-        ? 'orçamento recebido da Loja Integrada' : 'orçamentos recebidos da Loja Integrada' }}</a>
-    </p>
-  }
   <section class="cards" [attr.aria-busy]="loading">
     <div class="card">
       <span class="pi pi-users"></span>
 
       <div>
         <small>Clientes</small>
-        {{ loading || loadFailed ? '—' : totalCustomers }}
+        <strong>{{ loading || loadFailed ? '—' : totalCustomers }}</strong>
       </div>
     </div>
 
@@ -34,17 +28,33 @@
 
       <div>
         <small>Produtos</small>
-        {{ loading || loadFailed ? '—' : totalProducts }}
+        <strong>{{ loading || loadFailed ? '—' : totalProducts }}</strong>
       </div>
     </div>
 
-    <div class="card">
-      <span class="pi pi-shopping-cart"></span>
+    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'budgets' }">
+      <span class="pi pi-file" aria-hidden="true"></span>
+      <div>
+        <small>Orçamentos</small>
+        <strong>{{ loading || loadFailed ? '—' : totalBudgets }}</strong>
+      </div>
+    </a>
+
+    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'unread' }">
+      <span class="pi pi-envelope" aria-hidden="true"></span>
+      <div>
+        <small>Orçamentos não lidos</small>
+        <strong>{{ loading || loadFailed ? '—' : unreadBudgets }}</strong>
+      </div>
+    </a>
+
+    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'orders' }">
+      <span class="pi pi-shopping-cart" aria-hidden="true"></span>
 
       <div>
         <small>Pedidos</small>
         <strong> {{ loading || loadFailed ? '—' : totalOrders }} </strong>
       </div>
-    </div>
+    </a>
   </section>
 </div>

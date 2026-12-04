@@ -76,3 +76,12 @@
     display: table-cell;
   }
 }
+
+.unread-order > td {
+  background: var(--app-active-bg);
+}
+
+.unread-tag {
+  display: block;
+  margin-top: 0.25rem;
+}

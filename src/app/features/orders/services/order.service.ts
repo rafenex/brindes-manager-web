@@ -54,6 +54,7 @@ export interface Order {
   userId: number;
   status: OrderStatus;
   origin?: 'MANUAL' | 'LOJA_INTEGRADA';
+  unread?: boolean;
   totalAmount: number | null;
   notes: string | null;
   customerMessage?: string | null;
@@ -75,6 +76,10 @@ export class OrderService {
 
   findAll(): Observable<Order[]> {
     return this.http.get<Order[]>(this.apiUrl);
+  }
+
+  setUnread(id: number, unread: boolean): Observable<void> {
+    return this.http.patch<void>(this.apiUrl + '/' + id + '/unread', { unread });
   }
 
   original(id: number): Observable<{ original: string }> {

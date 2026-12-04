@@ -10,6 +10,9 @@
 
   <div class="table-card">
     <div class="table-toolbar">
+      <label for="order-view">Exibir</label>
+      <p-select inputId="order-view" [options]="views" optionLabel="label" optionValue="value"
+        [(ngModel)]="view" appendTo="body" />
       <label for="order-origin">Origem</label>
       <p-select inputId="order-origin" [options]="origins" optionLabel="label" optionValue="value"
         [(ngModel)]="originFilter" appendTo="body" />
@@ -35,8 +38,11 @@
       </ng-template>
 
       <ng-template pTemplate="body" let-order>
-        <tr>
-          <td>{{ order.customerCompanyName?.trim() || '—' }}</td>
+        <tr [class.unread-order]="order.unread">
+          <td>
+            {{ order.customerCompanyName?.trim() || '—' }}
+            @if (order.unread) { <p-tag class="unread-tag" severity="info" value="Não lido" /> }
+          </td>
 
           <td class="desktop-only">
             <p-select
@@ -58,6 +64,13 @@
 
           <td class="action-cell">
             <div class="actions">
+              @if (order.origin === 'LOJA_INTEGRADA') {
+                <p-button [icon]="order.unread ? 'pi pi-envelope' : 'pi pi-inbox'"
+                  [ariaLabel]="order.unread ? 'Marcar como lido' : 'Marcar como não lido'"
+                  [pTooltip]="order.unread ? 'Marcar como lido' : 'Marcar como não lido'" tooltipEvent="both"
+                  severity="secondary" [text]="true" [loading]="updatingRead.has(order.id)"
+                  [disabled]="updatingRead.has(order.id)" (onClick)="toggleUnread(order)" />
+              }
             <p-button
               icon="pi pi-pencil" ariaLabel="Editar pedido"
               severity="secondary"
@@ -88,8 +101,8 @@
       <ng-template pTemplate="emptymessage">
         @if (!loading && !loadFailed) {
           <tr>
-            <td colspan="6" class="empty desktop-only">Nenhum pedido cadastrado.</td>
-            <td colspan="5" class="empty mobile-only">Nenhum pedido cadastrado.</td>
+            <td colspan="6" class="empty desktop-only">Nenhum registro encontrado.</td>
+            <td colspan="5" class="empty mobile-only">Nenhum registro encontrado.</td>
           </tr>
         }
       </ng-template>
