@@ -122,6 +122,11 @@ export class CatalogList implements OnInit {
     FAILED: 'Falha na publicação',
   };
   readonly failedImages = signal<ReadonlySet<string>>(new Set());
+  readonly imagePreviewProductName = signal<string>('');
+  readonly imagePreviewUrls = signal<string[]>([]);
+  readonly imagePreviewIndex = signal(0);
+  readonly imagePreviewVisible = computed(() => this.imagePreviewUrls().length > 0);
+  readonly currentPreviewUrl = computed(() => this.imagePreviewUrls()[this.imagePreviewIndex()] ?? null);
   readonly sourceOptions = [
     { label: 'Todos', value: '' },
     { label: 'Manual', value: 'MANUAL' },
@@ -394,6 +399,51 @@ export class CatalogList implements OnInit {
 
   imageFailed(url: string): void {
     this.failedImages.update(failed => new Set([...failed, url]));
+  }
+
+  productImages(product: CatalogProduct): string[] {
+    const failed = this.failedImages();
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    const add = (url?: string | null) => {
+      if (url && !failed.has(url) && !seen.has(url)) {
+        seen.add(url);
+        urls.push(url);
+      }
+    };
+    product.imageUrls?.forEach(add);
+    product.variants.forEach(variant => {
+      variant.imageUrls?.forEach(add);
+      add(variant.imageUrl);
+    });
+    return urls;
+  }
+
+  openImagePreview(product: CatalogProduct, initialUrl?: string | null): void {
+    const urls = this.productImages(product);
+    if (!urls.length) return;
+    this.imagePreviewProductName.set(product.name ?? '');
+    this.imagePreviewUrls.set(urls);
+    const index = initialUrl ? urls.indexOf(initialUrl) : 0;
+    this.imagePreviewIndex.set(index >= 0 ? index : 0);
+  }
+
+  closeImagePreview(): void {
+    this.imagePreviewUrls.set([]);
+    this.imagePreviewIndex.set(0);
+    this.imagePreviewProductName.set('');
+  }
+
+  previousPreviewImage(): void {
+    const total = this.imagePreviewUrls().length;
+    if (total <= 1) return;
+    this.imagePreviewIndex.update(index => (index - 1 + total) % total);
+  }
+
+  nextPreviewImage(): void {
+    const total = this.imagePreviewUrls().length;
+    if (total <= 1) return;
+    this.imagePreviewIndex.update(index => (index + 1) % total);
   }
 
   publicationLabel(product: CatalogProduct): string {
