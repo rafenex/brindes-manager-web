@@ -565,7 +565,7 @@
     </div>
     @if (batchJob(); as job) {
       <div class="batch-modal-results" role="status">
-        <strong>Última operação ({{ operationLabel[job.operation] }}):</strong>
+        <strong>Última operação ({{ job.operation ? operationLabel[job.operation] : 'Lote' }}):</strong>
         {{ job.published }} sucesso(s), {{ job.failed }} falha(s) de {{ job.total }}.
       </div>
     }
