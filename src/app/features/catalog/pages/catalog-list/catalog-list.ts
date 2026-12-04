@@ -12,6 +12,7 @@ import { MenuModule } from 'primeng/menu';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TooltipModule } from 'primeng/tooltip';
 import { Observable, Subject, catchError, exhaustMap, finalize, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
@@ -36,7 +37,7 @@ interface CatalogRequest {
 @Component({
   selector: 'app-catalog-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule,
-    DialogModule, InputTextModule, MenuModule, PaginatorModule, SelectModule, TableModule, CatalogPricingDialog],
+    DialogModule, InputTextModule, MenuModule, PaginatorModule, SelectModule, TableModule, TooltipModule, CatalogPricingDialog],
   templateUrl: './catalog-list.html',
   styleUrl: './catalog-list.scss',
 })
@@ -73,6 +74,7 @@ export class CatalogList implements OnInit {
   readonly source = signal<CatalogSource>('');
   readonly priced = signal<CatalogPricingFilter>('');
   readonly pricingProduct = signal<CatalogProduct | null>(null);
+  readonly pricingToPublish = signal(false);
   readonly size = signal(20);
   readonly sort = signal<CatalogRequest['sort']>(null);
   readonly results = signal<CatalogPage | null>(null);
@@ -251,9 +253,20 @@ export class CatalogList implements OnInit {
     this.load(0);
   }
 
-  pricingSaved(): void {
+  closePricing(): void {
     this.pricingProduct.set(null);
+    this.pricingToPublish.set(false);
+  }
+
+  pricingSaved(): void {
+    const product = this.pricingProduct();
+    const shouldPublish = this.pricingToPublish();
+    this.closePricing();
     this.messages.add({ severity: 'success', summary: 'Precificação salva' });
+    if (shouldPublish && product) {
+      this.executePublishInStore(product, false);
+      return;
+    }
     this.load(this.priced() ? 0 : this.currentPage);
   }
 
@@ -387,34 +400,47 @@ export class CatalogList implements OnInit {
     return this.publicationLabels[product.publicationStatus ?? 'NOT_PUBLISHED'];
   }
 
+  canPriceAndPublish(product: CatalogProduct): boolean {
+    return product.active
+      && product.source === 'XBZ'
+      && !!product.publicationBlockReason?.startsWith('Informe o preço de venda');
+  }
+
   publishInStore(product: CatalogProduct, withdraw = false): void {
-    if (!this.isAdmin() || this.orderSelection() || this.publishing() !== null
-        || (!withdraw && (!product.active || product.publicationBlockReason))) return;
+    if (!this.isAdmin() || this.orderSelection() || this.publishing() !== null) return;
+    if (!withdraw && this.canPriceAndPublish(product)) {
+      this.pricingToPublish.set(true);
+      this.pricingProduct.set(product);
+      return;
+    }
+    if (!withdraw && (!product.active || product.publicationBlockReason)) return;
 
     this.confirmation.confirm({
       header: withdraw ? 'Retirar da Loja Integrada' : 'Publicar na Loja Integrada',
       message: withdraw ? 'Retirar ' + product.reference + ' da loja?' : 'Publicar ' + product.reference + ' na loja?',
       acceptLabel: withdraw ? 'Retirar' : 'Publicar',
       rejectLabel: 'Cancelar',
-      accept: () => {
-        if (this.publishing() !== null) return;
-        this.withdrawing.set(withdraw);
-        this.publishing.set(product.id);
-        this.service.publishInStore(product.id, withdraw)
-          .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.publishing.set(null)))
-          .subscribe({
-            next: () => {
-              this.messages.add({ severity: 'success', summary: withdraw ? 'Produto retirado' : 'Produto publicado' });
-              this.load(this.currentPage);
-            },
-            error: error => {
-              this.messages.add({ severity: 'error', summary: 'Loja Integrada',
-                detail: error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.' });
-              this.load(this.currentPage);
-            },
-          });
-      },
+      accept: () => this.executePublishInStore(product, withdraw),
     });
+  }
+
+  private executePublishInStore(product: CatalogProduct, withdraw: boolean): void {
+    if (this.publishing() !== null) return;
+    this.withdrawing.set(withdraw);
+    this.publishing.set(product.id);
+    this.service.publishInStore(product.id, withdraw)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.publishing.set(null)))
+      .subscribe({
+        next: () => {
+          this.messages.add({ severity: 'success', summary: withdraw ? 'Produto retirado' : 'Produto publicado' });
+          this.load(this.currentPage);
+        },
+        error: error => {
+          this.messages.add({ severity: 'error', summary: 'Loja Integrada',
+            detail: error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.' });
+          this.load(this.currentPage);
+        },
+      });
   }
 
   canManage(product: CatalogProduct): boolean {

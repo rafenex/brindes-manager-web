@@ -254,7 +254,9 @@
       </form>
     </p-dialog>
     <p-dialog header="Buscar produto" [(visible)]="catalogVisible" [modal]="true"
-      [draggable]="false" [resizable]="false" [style]="{ width: 'min(95vw, 66rem)' }">
+      [draggable]="false" [resizable]="false"
+      [style]="{ width: 'min(84rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
+      [contentStyle]="{ overflowY: 'auto' }">
       @if (catalogVisible) {
         @if (!catalogReplacement) {
           @for (entry of productDrafts; track entry[0]) {

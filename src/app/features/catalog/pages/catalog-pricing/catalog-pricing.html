@@ -1,38 +1,73 @@
-<p-dialog [header]="'Precificar ' + (product().name || product().reference)"
+<p-dialog [header]="(publishAfterSave() ? 'Precificar e publicar ' : 'Precificar ') + (product().name || product().reference)"
   [visible]="true" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
-  (visibleChange)="!$event && closed.emit()" [style]="{ width: '42rem', maxWidth: '95vw' }">
-  @if (message()) {
-    <p role="alert">{{ message() }}</p>
-  }
-  @if (loading()) {
-    <p role="status">Carregando precificação…</p>
-  } @else if (preview() || current(); as data) {
-    <label for="pricing-margin">Acréscimo (%)</label>
-    <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [min]="0" [maxFractionDigits]="4"
-      [disabled]="saving()" [ngModel]="value(data.markupPercent)" (ngModelChange)="change($event)" />
-    @if (priceAnchor(data); as anchor) {
-      <label [for]="'pricing-sale-' + anchor.id">Preço de venda do produto</label>
-      <p-inputnumber [inputId]="'pricing-sale-' + anchor.id" mode="currency" currency="BRL" locale="pt-BR"
-        [disabled]="saving()" [ngModel]="value(anchor.salePrice, anchor.id)" (ngModelChange)="change($event, anchor.id)" />
+  [draggable]="false" [resizable]="false"
+  [style]="{ width: 'min(48rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
+  [contentStyle]="{ overflowY: 'auto' }"
+  (visibleChange)="!$event && closed.emit()">
+  <div class="pricing-body">
+    @if (message()) {
+      <p class="notice notice-error" role="alert">{{ message() }}</p>
     }
-    <div class="variants">
-      @for (variant of data.variants; track variant.id) {
-        <div class="variant">
-          <div>
-            <strong>{{ variant.name || variant.reference }}</strong>
-            @if (variant.name && variant.name !== variant.reference) { <div>{{ variant.reference }}</div> }
-            <div>Origem {{ variant.sourcePrice === null ? 'indisponível' : (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</div>
+    @if (loading()) {
+      <p class="status" role="status">Carregando precificação…</p>
+    } @else if (preview() || current(); as data) {
+      <div class="pricing-controls">
+        <div class="fields">
+          <div class="field">
+            <label for="pricing-margin">Acréscimo (%)</label>
+            <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [min]="0" [maxFractionDigits]="4"
+              [style]="{ width: '100%' }" [inputStyle]="{ width: '100%' }"
+              [disabled]="saving()" [ngModel]="value(data.markupPercent)" (ngModelChange)="change($event)" />
           </div>
-
+          @if (priceAnchor(data); as anchor) {
+            <div class="field">
+              <label [for]="'pricing-sale-' + anchor.id">Preço de venda do produto</label>
+              <p-inputnumber [inputId]="'pricing-sale-' + anchor.id" mode="currency" currency="BRL" locale="pt-BR"
+                [style]="{ width: '100%' }" [inputStyle]="{ width: '100%' }"
+                [disabled]="saving()" [ngModel]="value(anchor.salePrice, anchor.id)" (ngModelChange)="change($event, anchor.id)" />
+            </div>
+          }
         </div>
-      }
-    </div>
-  } @else {
-    <p-button label="Tentar novamente" (onClick)="load()" />
-  }
-  @if (previewLoading()) { <p role="status">Calculando prévia…</p> }
-  <div class="actions">
-    <p-button label="Cancelar" severity="secondary" [disabled]="saving()" (onClick)="closed.emit()" />
-    <p-button label="Salvar" [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
+        @if (previewLoading()) {
+          <p class="status" role="status">Calculando prévia…</p>
+        }
+      </div>
+
+      <div class="variants-section">
+        <h3 class="section-title">Variações ({{ data.variants.length }})</h3>
+        <div class="variants">
+          @for (variant of data.variants; track variant.id) {
+            <div class="variant">
+              <div class="variant-info">
+                <strong class="variant-name">{{ variant.name || variant.reference }}</strong>
+                @if (variant.name && variant.name !== variant.reference) {
+                  <span class="variant-ref">{{ variant.reference }}</span>
+                }
+              </div>
+              <div class="variant-prices">
+                <span class="price-origin">
+                  Origem: {{ variant.sourcePrice === null ? 'indisponível' : (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}
+                </span>
+                @if (variant.salePrice !== null) {
+                  <span class="price-sale">
+                    Venda: {{ variant.salePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                  </span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      <p-button label="Tentar novamente" [text]="true" (onClick)="load()" />
+    }
   </div>
+  <ng-template #footer>
+    <div class="actions">
+      <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="closed.emit()" />
+      <p-button [label]="publishAfterSave() ? 'Salvar e publicar' : 'Salvar'"
+        [icon]="publishAfterSave() ? 'pi pi-cloud-upload' : 'pi pi-check'"
+        [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
+    </div>
+  </ng-template>
 </p-dialog>

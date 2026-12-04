@@ -19,9 +19,69 @@ interface Draft {
   imports: [CurrencyPipe, FormsModule, ButtonModule, DialogModule, InputNumberModule],
   templateUrl: './catalog-pricing.html',
   styles: [`
-    .variants { display: grid; gap: .75rem; margin-block: 1rem; }
-    .variant { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+    .pricing-body { display: grid; gap: 1rem; min-width: 0; }
+    .notice {
+      margin: 0;
+      padding: .625rem .875rem;
+      border-radius: .5rem;
+      border: 1px solid var(--p-red-400, #f87171);
+      background: var(--app-surface-secondary);
+      color: var(--p-red-500, #ef4444);
+      font-size: .9rem;
+    }
+    .status { margin: 0; color: var(--app-muted); font-size: .875rem; }
+    .pricing-controls {
+      display: grid;
+      gap: .75rem;
+      padding: 1rem;
+      border: 1px solid var(--app-border);
+      border-radius: .5rem;
+      background: var(--app-surface-secondary);
+    }
+    .fields {
+      display: grid;
+      gap: .875rem 1rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .field { display: grid; gap: .375rem; min-width: 0; }
+    .field label { font-size: .875rem; font-weight: 500; color: var(--app-muted); }
+    .variants-section { display: grid; gap: .5rem; min-width: 0; }
+    .section-title { margin: 0; font-size: .925rem; font-weight: 600; color: var(--app-text); }
+    .variants {
+      max-height: 20rem;
+      overflow-y: auto;
+      border: 1px solid var(--app-border);
+      border-radius: .5rem;
+      background: var(--app-surface);
+    }
+    .variant {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem 1rem;
+      padding: .625rem .875rem;
+      border-bottom: 1px solid var(--app-border);
+    }
+    .variant:last-child { border-bottom: 0; }
+    .variant-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; min-width: 0; }
+    .variant-name { font-size: .9rem; color: var(--app-text); }
+    .variant-ref { font-size: .8125rem; color: var(--app-muted); }
+    .variant-prices { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; white-space: nowrap; }
+    .price-origin { font-size: .85rem; color: var(--app-muted); }
+    .price-sale {
+      padding: .15rem .55rem;
+      border-radius: 999px;
+      font-size: .8125rem;
+      font-weight: 600;
+      background: var(--app-active-bg);
+      color: var(--app-active-text);
+    }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; width: 100%; }
+    @media (max-width: 600px) {
+      .fields { grid-template-columns: 1fr; }
+      .pricing-controls { padding: .75rem; }
+    }
   `],
 })
 export class CatalogPricingDialog implements OnInit {
@@ -30,6 +90,7 @@ export class CatalogPricingDialog implements OnInit {
   private readonly previews = new Subject<PricingInput | null>();
 
   readonly product = input.required<CatalogProduct>();
+  readonly publishAfterSave = input(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
   readonly current = signal<CatalogPricing | null>(null);
