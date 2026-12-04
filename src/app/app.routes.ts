@@ -1,3 +1,6 @@
+import { PublicHome } from './features/public/public-home';
+import { PrivacyPolicy } from './features/public/privacy-policy';
+import { TermsOfService } from './features/public/terms-of-service';
 import { Quotes } from './features/quotes/quotes';
 import { CatalogList } from './features/catalog/pages/catalog-list/catalog-list';
 import { Routes } from '@angular/router';
@@ -26,6 +29,19 @@ import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-
 import { Integrations } from './features/integrations/integrations';
 
 export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    component: PublicHome,
+  },
+  {
+    path: 'privacidade',
+    component: PrivacyPolicy,
+  },
+  {
+    path: 'termos',
+    component: TermsOfService,
+  },
   {
     path: 'login',
     component: Login,

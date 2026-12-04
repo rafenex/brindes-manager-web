@@ -84,6 +84,26 @@
   }
 }
 
+.legal-links {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--app-muted);
+
+  a {
+    color: var(--app-muted);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--app-active-text);
+    text-decoration: underline;
+  }
+}
+
 .login-error {
   margin: -0.5rem 0 1rem;
   font-size: 0.9rem;
