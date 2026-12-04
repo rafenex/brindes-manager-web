@@ -62,6 +62,7 @@ describe('CatalogList', () => {
   let page: CatalogPage;
 
   beforeEach(() => {
+    sessionStorage.removeItem('catalog-list-state');
     page = { page: 0, size: 20, totalItems: 21, lastSync, items: [manual, integrated] };
     query = jasmine.createSpy('query').and.returnValue(of(page));
     findCategories = jasmine.createSpy('findAll').and.returnValue(of(sampleCategories));
@@ -518,5 +519,39 @@ describe('CatalogList', () => {
 
     list.changeSupplier(null);
     expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', 'false');
+  });
+
+  it('clears temporary selection on filter change and preserves it across pages', () => {
+    const fixture = TestBed.createComponent(CatalogList);
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.toggleBatchSelection([manual.id], true);
+    expect(list.batchSelection().has(manual.id)).toBeTrue();
+
+    list.paginate({ first: 20, rows: 20 });
+    expect(list.batchSelection().has(manual.id)).toBeTrue();
+
+    list.changeSource('XBZ');
+    expect(list.batchSelection().size).toBe(0);
+  });
+
+  it('accumulates unique products in batch, allows individual removal and clearing', () => {
+    const fixture = TestBed.createComponent(CatalogList);
+    fixture.detectChanges();
+    const list = fixture.componentInstance;
+    list.toggleBatchSelection([manual.id], true);
+    list.addSelectedToBatch();
+    expect(list.batchItems().map(i => i.id)).toEqual([manual.id]);
+    expect(list.batchSelection().size).toBe(0);
+
+    list.toggleBatchSelection([manual.id, integrated.id], true);
+    list.addSelectedToBatch();
+    expect(list.batchItems().map(i => i.id)).toEqual([manual.id, integrated.id]);
+
+    list.removeFromBatch(manual.id);
+    expect(list.batchItems().map(i => i.id)).toEqual([integrated.id]);
+
+    list.clearBatch();
+    expect(list.batchItems().length).toBe(0);
   });
 });

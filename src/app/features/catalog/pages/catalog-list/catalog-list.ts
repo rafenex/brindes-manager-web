@@ -83,6 +83,8 @@ export class CatalogList implements OnInit {
   readonly selected = signal<CatalogProduct | null>(null);
   readonly publishing = signal<number | null>(null);
   readonly batchSelection = signal<ReadonlySet<number>>(new Set());
+  readonly batchItems = signal<CatalogProduct[]>([]);
+  readonly batchModalVisible = signal(false);
   readonly batchAction = signal<string | null>(null);
   readonly batchBusy = computed(() => this.batchAction() !== null);
   readonly historyLoading = signal(false);
@@ -172,7 +174,11 @@ export class CatalogList implements OnInit {
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(result => {
-      if (result) this.results.set(result);
+      if (result) {
+        this.results.set(result);
+        this.syncBatchItems(result.items);
+        this.saveState();
+      }
       this.error.set(result === null);
       this.loading.set(false);
     });
@@ -182,7 +188,8 @@ export class CatalogList implements OnInit {
       this.loadCategories();
       this.retry();
     });
-    this.load(0);
+    const restoredPage = this.restoreState();
+    this.load(restoredPage);
   }
 
   loadCategories(): void {
@@ -215,6 +222,7 @@ export class CatalogList implements OnInit {
 
   changeCategory(id: number | null): void {
     this.categoryId.set(id);
+    this.clearBatchSelection();
     this.load(0);
   }
 
@@ -233,6 +241,7 @@ export class CatalogList implements OnInit {
 
   applySearch(): void {
     this.appliedSearch = this.search().trim();
+    this.clearBatchSelection();
     this.load(0);
   }
 
@@ -250,11 +259,13 @@ export class CatalogList implements OnInit {
 
   changeSource(source: CatalogSource): void {
     this.source.set(source);
+    this.clearBatchSelection();
     this.load(0);
   }
 
   changePricingFilter(priced: CatalogPricingFilter): void {
     this.priced.set(priced);
+    this.clearBatchSelection();
     this.load(0);
   }
 
@@ -272,7 +283,7 @@ export class CatalogList implements OnInit {
       this.executePublishInStore(product, false);
       return;
     }
-    this.load(this.priced() ? 0 : this.currentPage);
+    this.load(this.currentPage);
   }
 
   toggleBatchSelection(ids: number[], selected: boolean): void {
@@ -294,6 +305,91 @@ export class CatalogList implements OnInit {
 
   clearBatchSelection(): void {
     this.batchSelection.set(new Set());
+  }
+
+  addSelectedToBatch(): void {
+    const selectedIds = this.batchSelection();
+    if (!selectedIds.size) return;
+    const currentItems = this.results()?.items ?? [];
+    const toAdd = currentItems.filter(item => selectedIds.has(item.id));
+    if (!toAdd.length) return;
+    this.batchItems.update(existing => {
+      const seen = new Set(existing.map(item => item.id));
+      const next = [...existing];
+      toAdd.forEach(item => {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          next.push(item);
+        }
+      });
+      return next;
+    });
+    this.clearBatchSelection();
+  }
+
+  openBatchModal(): void {
+    this.batchModalVisible.set(true);
+  }
+
+  closeBatchModal(): void {
+    this.batchModalVisible.set(false);
+  }
+
+  removeFromBatch(productId: number): void {
+    this.batchItems.update(items => items.filter(item => item.id !== productId));
+  }
+
+  clearBatch(): void {
+    this.batchItems.set([]);
+  }
+
+  previewBatchFromModal(operation?: BatchOperation): void {
+    const ids = this.batchItems().map(item => item.id);
+    if (!ids.length) return;
+    this.batchMarkup.set(null);
+    const request = operation ? this.service.batchPreview(ids, undefined, operation) : this.service.batchPreview(ids);
+    this.runBatch('preview', request, data => this.batchPublicationPreview.set({ ids, data, operation }));
+  }
+
+  private syncBatchItems(items: CatalogProduct[]): void {
+    const byId = new Map(items.map(item => [item.id, item]));
+    this.batchItems.update(current => current.map(item => byId.get(item.id) ?? item));
+  }
+
+  private saveState(): void {
+    try {
+      sessionStorage.setItem('catalog-list-state', JSON.stringify({
+        search: this.appliedSearch,
+        supplierId: this.supplierId(),
+        categoryId: this.categoryId(),
+        source: this.source(),
+        priced: this.priced(),
+        sort: this.sort(),
+        page: this.currentPage,
+        selection: [...this.batchSelection()],
+      }));
+    } catch { /* ignore storage errors */ }
+  }
+
+  private restoreState(): number {
+    try {
+      const raw = sessionStorage.getItem('catalog-list-state');
+      if (!raw) return 0;
+      const state = JSON.parse(raw);
+      if (typeof state.search === 'string') {
+        this.search.set(state.search);
+        this.appliedSearch = state.search;
+      }
+      if (state.supplierId !== undefined) this.supplierId.set(state.supplierId);
+      if (state.categoryId !== undefined) this.categoryId.set(state.categoryId);
+      if (state.source !== undefined) this.source.set(state.source);
+      if (state.priced !== undefined) this.priced.set(state.priced);
+      if (state.sort !== undefined) this.sort.set(state.sort);
+      if (Array.isArray(state.selection)) this.batchSelection.set(new Set(state.selection));
+      return typeof state.page === 'number' && state.page >= 0 ? state.page : 0;
+    } catch {
+      return 0;
+    }
   }
 
   selectFiltered(): void {

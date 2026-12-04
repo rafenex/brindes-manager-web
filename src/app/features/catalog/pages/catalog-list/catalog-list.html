@@ -96,11 +96,15 @@
           @if (batchSelection().size) {
             <p-button label="Selecionar todos os filtrados" [loading]="batchAction() === 'selection'" [text]="true" [disabled]="batchBusy() || loading()"
               (onClick)="selectFiltered()" />
+            <p-button label="Adicionar ao lote" icon="pi pi-plus" [outlined]="true" [disabled]="batchBusy()"
+              (onClick)="addSelectedToBatch()" />
             <p-button label="Limpar seleção" [text]="true" [disabled]="batchBusy()" (onClick)="clearBatchSelection()" />
             <p-button label="Ações em lote" [loading]="batchAction() === 'preview'" icon="pi pi-angle-down" [disabled]="batchBusy()"
               (onClick)="batchActions.toggle($event)" />
             <p-menu #batchActions [popup]="true" [model]="batchMenu" appendTo="body" />
           }
+          <p-button [label]="'Lote (' + batchItems().length + ')'" icon="pi pi-list" severity="secondary" [outlined]="true"
+            (onClick)="openBatchModal()" />
         </div>
       }
       @if (!loading() && !error() && !orderSelection() && !result.lastSync) {
@@ -540,6 +544,61 @@
     </div>
   }
 </ng-template>
+
+<p-dialog [visible]="batchModalVisible()" (visibleChange)="!$event && closeBatchModal()"
+  header="Gerenciamento do lote" [modal]="true" [dismissableMask]="true" [closeOnEscape]="true"
+  [draggable]="false" [resizable]="false" styleClass="batch-modal-dialog">
+  @if (!batchItems().length) {
+    <p class="empty">Nenhum produto adicionado ao lote.</p>
+  } @else {
+    <div class="batch-modal-actions">
+      <p-button label="Precificar e publicar" icon="pi pi-tag" [disabled]="batchBusy()"
+        (onClick)="previewBatchFromModal()" />
+      <p-button label="Publicar" icon="pi pi-upload" severity="secondary" [outlined]="true" [disabled]="batchBusy()"
+        (onClick)="previewBatchFromModal('PUBLISH')" />
+      <p-button label="Atualizar na loja" icon="pi pi-refresh" severity="secondary" [outlined]="true" [disabled]="batchBusy()"
+        (onClick)="previewBatchFromModal('UPDATE')" />
+      <p-button label="Retirar da loja" icon="pi pi-eye-slash" severity="secondary" [outlined]="true" [disabled]="batchBusy()"
+        (onClick)="previewBatchFromModal('WITHDRAW')" />
+      <p-button label="Limpar lote" icon="pi pi-trash" severity="danger" [text]="true" [disabled]="batchBusy()"
+        (onClick)="clearBatch()" />
+    </div>
+    @if (batchJob(); as job) {
+      <div class="batch-modal-results" role="status">
+        <strong>Última operação ({{ operationLabel[job.operation] }}):</strong>
+        {{ job.published }} sucesso(s), {{ job.failed }} falha(s) de {{ job.total }}.
+      </div>
+    }
+    <p-table [value]="batchItems()" styleClass="p-datatable-sm">
+      <ng-template #header>
+        <tr>
+          <th scope="col">Imagem</th>
+          <th scope="col">Referência</th>
+          <th scope="col">Nome</th>
+          <th scope="col">Fornecedor</th>
+          <th scope="col">Preço</th>
+          <th scope="col">Status</th>
+          <th scope="col"></th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-item>
+        <tr>
+          <td><ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item), product: item }" /></td>
+          <td>{{ item.reference }}</td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.supplierName || '-' }}</td>
+          <td>{{ item.salePrice !== null && item.salePrice !== undefined ? (item.salePrice | currency:'BRL':'symbol':'1.2-2') : '-' }}</td>
+          <td>{{ publicationLabel(item) }}</td>
+          <td>
+            <button pButton type="button" icon="pi pi-trash" severity="danger" [text]="true"
+              [attr.aria-label]="'Remover ' + item.name + ' do lote'"
+              (click)="removeFromBatch(item.id)"></button>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</p-dialog>
 
 <p-dialog [visible]="imagePreviewVisible()" (visibleChange)="!$event && closeImagePreview()"
   [header]="imagePreviewProductName()" [modal]="true" [dismissableMask]="true" [closeOnEscape]="true"
