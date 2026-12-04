@@ -230,7 +230,7 @@ describe('CatalogList', () => {
     expect(fixture.nativeElement.querySelectorAll('table img[loading="lazy"]').length).toBe(2);
 
     const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    buttons().find(button => button.textContent?.trim() === 'Ver variações')!.click();
+    buttons().find(button => button.getAttribute('aria-label') === 'Ver variações')!.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.variant-picture img[loading="lazy"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toMatch(/Estoque|Preço de origem|Margem|Precificar/);
@@ -250,7 +250,8 @@ describe('CatalogList', () => {
     savePricing.and.returnValue(of(saved));
 
     const open = () => {
-      fixture.debugElement.queryAll(By.css('button')).find(button => button.nativeElement.textContent.trim() === 'Precificar')!
+      fixture.debugElement.queryAll(By.css('button'))
+        .find(button => button.nativeElement.getAttribute('aria-label')?.startsWith('Precificar'))!
         .nativeElement.click();
       fixture.detectChanges();
       return fixture.debugElement.query(By.directive(CatalogPricingDialog)).componentInstance as CatalogPricingDialog;
@@ -327,7 +328,7 @@ describe('CatalogList', () => {
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const click = (label: string) => {
-      [...host.querySelectorAll('button')].find(button => button.textContent?.trim() === label)!.click();
+      [...host.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === label)!.click();
       fixture.detectChanges();
     };
     expect(host.textContent).toContain('Não publicado');
@@ -341,13 +342,39 @@ describe('CatalogList', () => {
     expect(host.textContent).toContain('Retirado');
   });
 
+  it('opens pricing modal and publishes right after saving when an XBZ product is blocked only by missing price', fakeAsync(() => {
+    const unpriced = { ...integrated, salePrice: null, publicationBlockReason: 'Informe o preço de venda do produto.' };
+    const empty = { version: 'v1', markupPercent: null, variants: [{ ...integrated.variants[0], salePrice: null }] };
+    const saved = { version: 'v2', markupPercent: 30, variants: [{ ...integrated.variants[0], salePrice: 14.5 }] };
+    query.and.returnValue(of({ ...page, items: [unpriced] }));
+    pricing.and.returnValue(of(empty));
+    previewPricing.and.returnValue(of(saved));
+    savePricing.and.returnValue(of(saved));
+    publishInStore.and.returnValue(of({}));
+    fixture.detectChanges();
+
+    const publishButton = [...fixture.nativeElement.querySelectorAll('button')]
+      .find((candidate: HTMLButtonElement) => candidate.getAttribute('aria-label') === 'Publicar na Loja Integrada') as HTMLButtonElement;
+    expect(publishButton.disabled).toBeFalse();
+    publishButton.click();
+    fixture.detectChanges();
+
+    const dialog = fixture.debugElement.query(By.directive(CatalogPricingDialog)).componentInstance as CatalogPricingDialog;
+    expect(dialog.publishAfterSave()).toBeTrue();
+    dialog.change(30);
+    tick(200);
+    dialog.save();
+    expect(savePricing).toHaveBeenCalledWith(unpriced.id, 'v1', { markupPercent: 30 });
+    expect(publishInStore).toHaveBeenCalledWith(unpriced.id, false);
+  }));
+
   it('disables publication and displays the current validation reason', () => {
     const product = { ...manual, publicationBlockReason: 'Selecione uma categoria ativa para publicar o produto.' };
     query.and.returnValue(of({ ...page, items: [product] }));
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const button = [...host.querySelectorAll('button')]
-      .find(candidate => candidate.textContent?.trim() === 'Publicar na Loja Integrada');
+      .find(candidate => candidate.getAttribute('aria-label') === 'Publicar na Loja Integrada');
     expect(button?.disabled).toBeTrue();
     expect(host.textContent).not.toContain(product.publicationBlockReason);
     host.querySelector<HTMLButtonElement>('button[aria-label="Ver detalhes de publicação de MAN-1"]')!.click();
@@ -364,7 +391,7 @@ describe('CatalogList', () => {
     expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Editar Caneca manual"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Desativar Caneca manual"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('Publicar na Loja Integrada');
+    expect(fixture.nativeElement.querySelector('button[aria-label="Publicar na Loja Integrada"]')).toBeNull();
   });
 
   it('distinguishes the first load without an import from an empty result', () => {

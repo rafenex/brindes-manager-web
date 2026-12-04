@@ -118,7 +118,9 @@
 }
 
 @if (picking) {
-  <p-dialog header="Vincular variação" [(visible)]="picking" [modal]="true" [draggable]="false" [resizable]="false" [style]="{ width: '60rem', maxWidth: 'calc(100vw - 2rem)' }">
+  <p-dialog header="Vincular variação" [(visible)]="picking" [modal]="true" [draggable]="false" [resizable]="false"
+    [style]="{ width: 'min(84rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
+    [contentStyle]="{ overflowY: 'auto' }">
     <app-catalog-list [orderSelection]="true" [allowProductDraft]="false" (variantSelected)="select($event)" />
   </p-dialog>
 }
