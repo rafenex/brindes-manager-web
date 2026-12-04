@@ -1,5 +1,13 @@
 # BrindesManagerWeb
 
+## Catálogo XBZ
+
+A tela **Catálogo XBZ** consulta o catálogo já importado. Busque pelo nome, pela referência ou pelo código da variação e navegue pelas páginas. As miniaturas carregam sob demanda. A ação **Ver detalhes** abre um modal com imagem, código XBZ, descrição, cores, estoque e preço de origem em formato brasileiro.
+
+A sincronização manual fica na configuração do fornecedor XBZ e exige perfil de administrador. A consulta da tela usa os dados locais da API. Variações sem confirmação de disponibilidade exibem estoque desconhecido. O preço de origem vem do campo `sourcePrice` da API e é exibido como informação da XBZ.
+
+A validação manual do usuário confirmou a consulta de imagens, variações, estoques e preços após a importação de 3.682 produtos.
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.0.3.
 
 ## Development server

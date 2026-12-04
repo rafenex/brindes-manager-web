@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, Optional } from '@angular/core';
+import { MessageService } from 'primeng/api';
 import {
   FormBuilder,
   ReactiveFormsModule,
@@ -27,13 +29,17 @@ export class CategoryForm {
 
   form;
   loading = false;
+  saving = false;
+  loadFailed = false;
+  saveError = '';
   categoryId: number | null = null;
 
   constructor(
     private readonly fb: FormBuilder,
     private readonly categoryService: CategoryService,
     private readonly router: Router,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    @Optional() private readonly messages?: MessageService,
   ) {
     this.form = this.fb.nonNullable.group({
       name: ['', Validators.required],
@@ -64,44 +70,31 @@ export class CategoryForm {
 
         this.loading = false;
       },
-      error: error => {
-        console.error('Erro ao buscar categoria:', error);
+      error: () => {
+        this.loadFailed = true;
         this.loading = false;
       }
     });
   }
 
   save(): void {
-    if (this.form.invalid) {
+    if (this.saving || this.loadFailed || this.loading || this.form.invalid) {
       return;
     }
 
-    this.loading = true;
+    this.saving = true;
 
     const request = this.form.getRawValue();
 
-    if (this.categoryId) {
-      this.categoryService.update(this.categoryId, request).subscribe({
-        next: () => {
-          this.router.navigate(['/categories']);
-        },
-        error: error => {
-          console.error('Erro ao editar categoria:', error);
-          this.loading = false;
-        }
-      });
-
-      return;
-    }
-
-    this.categoryService.create(request).subscribe({
+    this.saveError = '';
+    const operation = this.categoryId ? this.categoryService.update(this.categoryId, request)
+      : this.categoryService.create(request);
+    operation.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
+        this.messages?.add({ severity: 'success', summary: 'Categoria salva' });
         this.router.navigate(['/categories']);
       },
-      error: error => {
-        console.error('Erro ao cadastrar categoria:', error);
-        this.loading = false;
-      }
+      error: error => this.saveError = error.error?.messages?.[0] ?? 'Não foi possível salvar a categoria.',
     });
   }
 

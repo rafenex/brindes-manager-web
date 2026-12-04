@@ -61,11 +61,12 @@
         />
       </div>
 
+      @if (registerError) { <p role="alert">{{ registerError }}</p> }
       <p-button
         type="submit"
         label="Criar conta"
         icon="pi pi-user-plus"
-        [disabled]="form.invalid"
+        [loading]="submitting" [disabled]="form.invalid || submitting"
         styleClass="register-button"
       />
 

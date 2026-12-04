@@ -1,0 +1,512 @@
+<section [class.page]="!orderSelection()" [attr.aria-labelledby]="orderSelection() ? null : 'catalog-title'">
+  @if (!orderSelection()) {
+  <header class="page-header">
+    <div>
+      <h1 id="catalog-title">Produtos</h1>
+      <p>Produtos manuais e integrados em um único catálogo.</p>
+    </div>
+    @if (isAdmin()) {
+      <div class="batch-actions">
+        <p-button label="Histórico de lotes" [loading]="historyLoading()" [text]="true" (onClick)="showBatch()" />
+        <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
+      </div>
+    }
+  </header>
+
+  @if (results()?.lastSync; as sync) {
+    <p class="sync-summary">
+      Última sincronização em {{ sync.completedAt | date:'dd/MM/yyyy HH:mm':undefined:'pt-BR' }} ·
+      {{ sync.catalogProductCount | number:'1.0-0':'pt-BR' }} produtos no catálogo XBZ ·
+      {{ sync.productCount | number:'1.0-0':'pt-BR' }} recebidos ·
+      {{ sync.notReceivedProductCount | number:'1.0-0':'pt-BR' }} não recebidos ·
+      {{ sync.unconfirmedVariantCount | number:'1.0-0':'pt-BR' }} variações sem confirmação.
+      @if (sync.unconfirmedVariantCount > 0 || sync.notReceivedProductCount > 0) {
+        Os registros anteriores foram preservados.
+      }
+    </p>
+  }
+
+  }
+
+  @if (orderSelection() && selected()) {
+    <p-button label="Voltar à pesquisa" icon="pi pi-arrow-left" [text]="true" (onClick)="selected.set(null)" />
+    <ng-container *ngTemplateOutlet="variantDetails" />
+  } @else {
+  <div class="table-card">
+    <form class="filters" (ngSubmit)="applySearch()">
+      <div class="search-field">
+        <label for="catalog-search">Nome ou referência</label>
+        <input id="catalog-search" pInputText name="query" [ngModel]="search()"
+          (ngModelChange)="search.set($event)" />
+      </div>
+      <div class="source-field">
+        <label for="catalog-source">Origem</label>
+        <p-select inputId="catalog-source" name="source" [options]="sourceOptions" optionLabel="label"
+          optionValue="value" [ngModel]="source()" (ngModelChange)="changeSource($event)" appendTo="body" />
+      </div>
+      <div class="source-field">
+        <label for="catalog-category">Categoria</label>
+        <p-select inputId="catalog-category" name="category" [loading]="categoriesLoading()" [options]="categoryOptions()" optionLabel="label"
+          optionValue="value" placeholder="Todas" [filter]="true" [showClear]="categoryId() !== null"
+          [ngModel]="categoryId()" (ngModelChange)="changeCategory($event)" appendTo="body" />
+      </div>
+      <div class="source-field">
+        <label for="catalog-supplier">Fornecedor</label>
+        <p-select inputId="catalog-supplier" name="supplier" [loading]="suppliersLoading()" [options]="supplierOptions()"
+          optionLabel="label" optionValue="value" placeholder="Todos" [filter]="true"
+          [showClear]="supplierId() !== null" [ngModel]="supplierId()"
+          (ngModelChange)="changeSupplier($event)" appendTo="body" />
+      </div>
+      @if (!orderSelection()) {
+      <div class="source-field">
+        <label for="catalog-priced">Precificação</label>
+        <p-select inputId="catalog-priced" name="priced" [options]="pricingOptions" optionLabel="label"
+          optionValue="value" [ngModel]="priced()" (ngModelChange)="changePricingFilter($event)" appendTo="body" />
+      </div>
+      }
+      <p-button type="submit" icon="pi pi-search" label="Buscar" />
+    </form>
+
+    @if (orderSelection() && allowProductDraft()) {
+      <p-button [label]="search().trim() ? 'Criar produto: ' + search().trim() : 'Novo produto'"
+        icon="pi pi-plus" [text]="true" (onClick)="productDraftRequested.emit(search().trim())" />
+    }
+    @if (categoriesError()) {
+      <p class="status" role="alert">Não foi possível carregar as categorias.
+        <p-button label="Tentar novamente" [text]="true" (onClick)="loadCategories()" />
+      </p>
+    }
+    @if (supplierError()) {
+      <p class="status" role="alert">Não foi possível carregar os fornecedores.
+        <p-button label="Tentar novamente" [text]="true" (onClick)="loadSuppliers()" />
+      </p>
+    }
+    @if (loading() && !results()?.items?.length) {
+      <p class="status" role="status">Carregando catálogo…</p>
+    }
+    @if (error()) {
+      <p class="status" role="alert">Não foi possível consultar o catálogo.
+        <p-button label="Tentar novamente" [text]="true" (onClick)="retry()" />
+      </p>
+    }
+    @if (results(); as result) {
+      @if (isAdmin() && !orderSelection()) {
+        <div class="batch-actions" aria-label="Operações em lote">
+          <span role="status">{{ batchSelection().size }} selecionados</span>
+          @if (batchSelection().size) {
+            <p-button label="Selecionar todos os filtrados" [loading]="batchAction() === 'selection'" [text]="true" [disabled]="batchBusy() || loading()"
+              (onClick)="selectFiltered()" />
+            <p-button label="Limpar seleção" [text]="true" [disabled]="batchBusy()" (onClick)="clearBatchSelection()" />
+            <p-button label="Ações em lote" [loading]="batchAction() === 'preview'" icon="pi pi-angle-down" [disabled]="batchBusy()"
+              (onClick)="batchActions.toggle($event)" />
+            <p-menu #batchActions [popup]="true" [model]="batchMenu" appendTo="body" />
+          }
+        </div>
+      }
+      @if (!loading() && !error() && !orderSelection() && !result.lastSync) {
+        <p class="empty">Nenhum catálogo integrado importado.</p>
+      }
+      @if (!result.items.length && !loading() && !error()) {
+        <p class="empty">Nenhum produto encontrado.</p>
+      } @else if (result.items.length) {
+        <div class="table-scroll" role="region" aria-label="Produtos do catálogo" tabindex="0">
+          <p-table [value]="result.items" [loading]="loading()" [tableStyle]="{ 'min-width': orderSelection() ? '38rem' : '56rem' }">
+            <ng-template #header>
+              <tr>
+                @if (isAdmin() && !orderSelection()) {
+                  <th scope="col">
+                    <input type="checkbox" aria-label="Selecionar página" [checked]="pageSelected()"
+                      (change)="togglePageSelection($any($event.target).checked)" />
+                  </th>
+                }
+                <th scope="col">Imagem</th>
+                <th scope="col">Origem</th>
+                <th scope="col">Referência</th>
+                <th scope="col" class="product-column" [attr.aria-sort]="sortState('product')">
+                  <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'product', label: 'Produto' }" />
+                </th>
+                <th scope="col">Categoria</th>
+                <th scope="col" class="center">Variações</th>
+                @if (!orderSelection()) {
+                  <th scope="col" class="right" [attr.aria-sort]="sortState('originPrice')">
+                    <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'originPrice', label: 'Preço de origem' }" />
+                  </th>
+                }
+                <th scope="col" class="right" [attr.aria-sort]="sortState('salePrice')">
+                  <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'salePrice', label: 'Preço de venda' }" />
+                </th>
+                @if (!orderSelection()) {
+                  <th scope="col" class="right">Acréscimo (%)</th>
+                  <th scope="col" class="right" [attr.aria-sort]="sortState('stock')">
+                    <ng-container *ngTemplateOutlet="sortHeader; context: { field: 'stock', label: 'Estoque' }" />
+                  </th>
+                }
+                <th scope="col">Fornecedor</th>
+                <th scope="col" class="center">Ações</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr [class.inactive]="!item.active">
+                @if (isAdmin() && !orderSelection()) {
+                  <td>
+                    <input type="checkbox" [attr.aria-label]="'Selecionar ' + item.reference"
+                      [checked]="batchSelection().has(item.id)"
+                      (change)="toggleBatchSelection([item.id], $any($event.target).checked)" />
+                  </td>
+                }
+                <td>
+                  <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item) }" />
+                </td>
+                <td>
+                  <span class="source" [class.manual]="item.source === 'MANUAL'">
+                    {{ sourceLabel(item.source) }}
+                  </span>
+                </td>
+                <td>{{ item.reference }}</td>
+                <td class="product-name">
+                  {{ item.name || item.reference }}
+                  @if (orderSelection() && item.variants.length === 1) {
+                    @if (item.variants[0]; as variant) {
+                      @if (variant.reference && variant.reference !== item.reference) {
+                        <span class="status-note">{{ variant.reference }}</span>
+                      }
+                      @if (variant.primaryColor || variant.secondaryColor) {
+                        <span class="status-note">
+                          {{ variant.primaryColor || variant.secondaryColor }}
+                          @if (variant.primaryColor && variant.secondaryColor) { / {{ variant.secondaryColor }} }
+                        </span>
+                      }
+                    }
+                  }
+                  @if (!item.active) { <span class="status-note">Inativo</span> }
+                  @if (!orderSelection()) {
+                    <span class="status-note">{{ publicationLabel(item) }}</span>
+                    @if (item.publicationBlockReason || item.publicationError) {
+                      <p-button icon="pi pi-info-circle" [text]="true" size="small"
+                        [ariaLabel]="'Ver detalhes de publicação de ' + item.reference"
+                        (onClick)="publicationDetail.set((item.publicationBlockReason || '') +
+                          (item.publicationError && item.publicationError !== item.publicationBlockReason ? ' ' + item.publicationError : ''))" />
+                    }
+                  }
+                </td>
+                <td>{{ categoryLabel(item) || '—' }}</td>
+                <td class="center">{{ item.variants.length | number:'1.0-0':'pt-BR' }}</td>
+                @if (!orderSelection()) {
+                <td class="right">
+                  {{ originPrice(item) !== null
+                    ? (originPrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR')
+                    : 'Não informado' }}
+                </td>
+                }
+                <td class="right">
+                  @if (salePrice(item) !== null) {
+                    {{ salePrice(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                  } @else {
+                    <span class="status-note">{{ orderSelection() ? 'Sem preço' : 'Precificação pendente' }}</span>
+                  }
+                </td>
+                @if (!orderSelection()) {
+                <td class="right">
+                  {{ item.markupPercent === null ? '—' : (item.markupPercent | number:'1.0-4':'pt-BR') + '%' }}
+                </td>
+                <td class="right">
+                  @if (stock(item) !== null) {
+                    {{ stock(item) | number:'1.0-0':'pt-BR' }} un.
+                  } @else if (!hasUnconfirmedStock(item)) {
+                    Desconhecido
+                  }
+                  @if (hasUnconfirmedStock(item)) {
+                    <span class="status-note">Não confirmado</span>
+                  }
+                </td>
+                }
+                <td>{{ supplier(item) || '—' }}</td>
+                <td class="center actions">
+                  @if (orderSelection()) {
+                    <p-button [label]="item.variants.length === 1 ? 'Selecionar' : 'Ver variações'"
+                      [text]="true" (onClick)="item.variants.length === 1
+                        ? chooseVariant(item, item.variants[0]) : selected.set(item)" />
+                  } @else {
+                  <p-button icon="pi pi-eye" severity="secondary" [text]="true"
+                    [ariaLabel]="'Ver detalhes de ' + (item.name || item.reference)"
+                    (onClick)="selected.set(item)" />
+                  @if (canEdit(item)) {
+                    <p-button icon="pi pi-pencil" severity="secondary" [text]="true"
+                      [ariaLabel]="'Editar ' + (item.name || item.reference)" (onClick)="edit(item)" />
+                  }
+                  @if (isAdmin() && item.source === 'XBZ') {
+                    <p-button label="Precificar" [text]="true" (onClick)="pricingProduct.set(item)" />
+                  }
+                  @if (isAdmin()) {
+                    <p-button [label]="publishing() === item.id && !withdrawing() ? 'Publicando na Loja Integrada…' : 'Publicar na Loja Integrada'" [loading]="publishing() === item.id && !withdrawing()" [text]="true"
+                      [disabled]="publishing() !== null || !item.active || !!item.publicationBlockReason"
+                      (onClick)="publishInStore(item)" />
+                    @if (item.canWithdraw) {
+                      <p-button [label]="publishing() === item.id && withdrawing() ? 'Retirando da loja…' : 'Retirar da loja'" [loading]="publishing() === item.id && withdrawing()" severity="secondary" [text]="true"
+                        [disabled]="publishing() !== null" (onClick)="publishInStore(item, true)" />
+                    }
+                  }
+                  @if (canManage(item)) {
+                    <p-button icon="pi pi-ban" severity="danger" [text]="true"
+                      [ariaLabel]="'Desativar ' + (item.name || item.reference)"
+                      [loading]="deactivating() === item.id" [disabled]="deactivating() !== null"
+                      (onClick)="deactivate(item)" />
+                  }
+                  }
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        <p-paginator [first]="result.page * result.size" [rows]="result.size" [totalRecords]="result.totalItems"
+          [rowsPerPageOptions]="[20, 50, 100]" (onPageChange)="paginate($event)" />
+      }
+    }
+  </div>
+  }
+</section>
+
+<ng-template #sortHeader let-field="field" let-label="label">
+  <button type="button" class="sort-header" (click)="sortBy(field)">
+    {{ label }}
+    <i class="pi" [class.pi-sort-alt]="!sortState(field)" [class.pi-sort-amount-up-alt]="sortState(field) === 'ascending'"
+      [class.pi-sort-amount-down]="sortState(field) === 'descending'" aria-hidden="true"></i>
+  </button>
+</ng-template>
+
+@if (!orderSelection()) {
+<p-dialog [header]="selected()?.name || selected()?.reference || 'Detalhes do produto'"
+  [visible]="selected() !== null" (visibleChange)="!$event && selected.set(null)" [modal]="true"
+  [draggable]="false" [resizable]="false" [style]="{ width: '46rem', maxWidth: 'calc(100vw - 2rem)' }">
+  <ng-container *ngTemplateOutlet="variantDetails" />
+</p-dialog>
+
+@if (batchPublicationPreview(); as preview) {
+  <p-dialog [header]="operationLabel[preview.operation ?? 'PUBLISH'] + ' selecionados'" [visible]="true" [modal]="true"
+    [style]="{ width: '42rem', maxWidth: '95vw' }"
+    (visibleChange)="!$event && batchPublicationPreview.set(null)">
+    <p>{{ preview.data.total }} selecionados · {{ preview.data.eligible }} elegíveis ·
+      @if (!preview.operation) { {{ preview.data.alreadyPublished }} já publicados · }
+      {{ preview.data.invalid }} inelegíveis</p>
+    @if (preview.operation === 'UPDATE') {
+      <p>A loja será comparada com o catálogo. Somente recursos com alterações serão gravados. As imagens existentes na galeria serão mantidas.</p>
+    }
+    @if (preview.operation === 'WITHDRAW') {
+      <p>Os produtos serão desativados na loja e continuarão vinculados ao catálogo.</p>
+    }
+    @if (preview.data.unconfirmedStock?.length) {
+      <p role="status">Estoque não confirmado para os produtos abaixo. Esses saldos não serão enviados à loja.
+        As demais informações serão processadas normalmente.</p>
+      <ul class="batch-issues" aria-label="Produtos com estoque não confirmado">
+        @for (product of preview.data.unconfirmedStock; track product.productId) {
+          <li>{{ product.reference }}</li>
+        }
+      </ul>
+    }
+    @if (preview.data.products?.length) {
+      <ul class="batch-issues" aria-label="Produtos elegíveis">
+        @for (product of preview.data.products; track product.productId) {
+          <li>{{ product.reference }}</li>
+        }
+      </ul>
+    }
+    @if (preview.data.issues.length) {
+      <ul class="batch-issues">
+        @for (issue of preview.data.issues; track issue.productId) {
+          <li><strong>{{ issue.reference }}</strong> · {{ issue.reason }}</li>
+        }
+      </ul>
+    }
+    @if (preview.data.unpriced || batchMarkup() !== null) {
+      <p>O acréscimo se aplica aos produtos elegíveis sem preço.</p>
+      <label for="batch-markup">Acréscimo (%)</label>
+      <input pInputText id="batch-markup" type="number" min="0" step="0.0001" [disabled]="batchBusy()"
+        [ngModel]="batchMarkup()" (ngModelChange)="setBatchMarkup($event)" aria-describedby="batch-markup-help" />
+      <p id="batch-markup-help">{{ markupError() }}</p>
+      <p-button label="Calcular prévia" [loading]="batchAction() === 'prices'" [outlined]="true" [disabled]="!!markupError() || batchBusy()"
+        (onClick)="calculateBatchPrices()" />
+      @if (preview.markup !== undefined && preview.data.prices.length) {
+        <ul class="batch-issues" aria-label="Prévia de preços">
+          @for (item of preview.data.prices; track item.productId) {
+            <li>{{ item.reference }} · {{ item.salePrice | currency:'BRL' }}</li>
+          }
+        </ul>
+      }
+    }
+    <p-button label="Confirmar lote" [loading]="batchAction() === 'confirm'"
+      [disabled]="!preview.data.eligible || batchBusy() || (preview.data.unpriced > 0 && preview.markup === undefined)"
+      (onClick)="confirmBatch()" />
+  </p-dialog>
+}
+
+@if (publicationDetail()) {
+  <p-dialog header="Detalhes da publicação" [visible]="true" [modal]="true"
+    (visibleChange)="!$event && publicationDetail.set('')">
+    <p>{{ publicationDetail() }}</p>
+  </p-dialog>
+}
+
+@if (batchVisible()) {
+  <p-dialog header="Histórico de lotes" [visible]="true" [modal]="true"
+    [style]="{ width: '42rem', maxWidth: '95vw' }" (visibleChange)="!$event && closeBatch()">
+    @if (historyLoading()) { <p role="status">Carregando histórico…</p> }
+    @if (historyError()) { <p role="alert">Não foi possível carregar o histórico de lotes.</p> }
+    @if (progressError()) { <p role="alert">Não foi possível consultar o progresso do lote.</p> }
+    @if (batchHistory().length) {
+      <label for="batch-history">Lote</label>
+      <select id="batch-history" [ngModel]="batchJob()?.id" (ngModelChange)="viewBatch($event)">
+        @for (item of batchHistory(); track item.id) {
+          <option [ngValue]="item.id">#{{ item.id }} · {{ operationLabel[item.operation ?? 'PUBLISH'] }} · {{ item.createdAt | date:'short' }}</option>
+        }
+      </select>
+    }
+    @if (progressLoading() && !historyLoading()) { <p role="status">Carregando progresso…</p> }
+    @if (batchJob(); as job) {
+      <p role="status">{{ batchStatus[job.state] }} · {{ job.total }} selecionados</p>
+      <progress [attr.aria-label]="'Progresso do lote'" [max]="job.total" [value]="job.total - job.pending"></progress>
+      <p>{{ job.pending }} pendentes · {{ job.published }} {{ operationResult[job.operation ?? 'PUBLISH'] }} · {{ job.skipped }} ignorados ·
+        {{ job.failed }} com falha · {{ job.canceled }} cancelados</p>
+      <div class="batch-actions">
+        @if (job.state === 'ACTIVE') {
+          <p-button label="Pausar" [outlined]="true" [disabled]="batchBusy()" [loading]="batchAction() === 'pause'" (onClick)="controlBatch('pause')" />
+        }
+        @if (job.state === 'PAUSED') {
+          <p-button label="Retomar" [disabled]="batchBusy()" [loading]="batchAction() === 'resume'" (onClick)="controlBatch('resume')" />
+        }
+        @if (job.state === 'ACTIVE' || job.state === 'PAUSED') {
+          <p-button label="Cancelar restantes" severity="danger" [outlined]="true" [disabled]="batchBusy()"
+            [loading]="batchAction() === 'cancel'" (onClick)="controlBatch('cancel')" />
+        } @else if (job.failed && !job.pending) {
+          <p-button label="Tentar novamente as falhas" [disabled]="batchBusy()" [loading]="batchAction() === 'retry'" (onClick)="controlBatch('retry')" />
+        }
+      </div>
+      @if (job.issues.length) {
+        <ul class="batch-issues">
+          @for (issue of job.issues; track issue.productId) {
+            <li><strong>{{ issue.reference }}</strong> · {{ issue.reason }}</li>
+          }
+        </ul>
+      }
+    } @else if (!historyLoading() && !progressLoading() && !historyError() && !progressError()) {
+      <p>Nenhum lote disponível.</p>
+    }
+  </p-dialog>
+}
+}
+
+<ng-template #variantDetails>
+  @if (selected(); as product) {
+    <p class="dialog-meta">
+      {{ sourceLabel(product.source) }} · Referência: {{ product.reference }}
+      @if (categoryLabel(product); as cat) { · {{ cat }} }
+      @if (!orderSelection() && product.markupPercent !== null) {
+        · Acréscimo (%): {{ product.markupPercent | number:'1.0-2':'pt-BR' }}%
+      }
+      · {{ product.variants.length | number:'1.0-0':'pt-BR' }}
+      {{ product.variants.length === 1 ? 'variação' : 'variações' }}
+    </p>
+    @if (product.description) { <p class="description">{{ product.description }}</p> }
+    @if (product.imageUrls?.length) {
+      <div class="product-images" aria-label="Imagens do produto">
+        @for (url of product.imageUrls; track url) {
+          <ng-container *ngTemplateOutlet="picture; context: { $implicit: url }" />
+        }
+      </div>
+    }
+    <ul class="variants">
+      @for (variant of product.variants; track variant.id) {
+        <li class="variant">
+          <div class="variant-picture">
+            @for (url of (variant.imageUrls?.length ? variant.imageUrls : [variant.imageUrl]); track url) {
+              <ng-container *ngTemplateOutlet="picture; context: { $implicit: url }" />
+            }
+          </div>
+          <div class="variant-content">
+            <h2>{{ variant.name || product.name || product.reference }}</h2>
+            @if (variant.reference; as reference) {
+              <p class="variant-code">Referência: {{ reference }}</p>
+            }
+            @if (variant.description) { <p class="description">{{ variant.description }}</p> }
+            <dl>
+              @if (variant.size) {
+                <div><dt>Tamanho</dt><dd>{{ variant.size }}</dd></div>
+              }
+              <div>
+                <dt>Cor</dt>
+                <dd>{{ variant.primaryColor || variant.secondaryColor || 'Não informada' }}
+                  @if (variant.primaryColor && variant.secondaryColor) { / {{ variant.secondaryColor }} }</dd>
+              </div>
+              @if (!orderSelection()) {
+              <div>
+                <dt>Estoque</dt>
+                <dd>
+                  @if (variant.confirmationStatus === 'UNCONFIRMED') {
+                    <span class="status-note">Não confirmado</span>
+                    @if (variant.lastKnownStock != null) {
+                      Último saldo conhecido: {{ variant.lastKnownStock | number:'1.0-0':'pt-BR' }} unidades
+                    }
+                  } @else if (variant.stockQuantity === null) {
+                    Estoque desconhecido
+                  } @else {
+                    {{ variant.stockQuantity | number:'1.0-0':'pt-BR' }} unidades
+                  }
+                  @if (variant.confirmationStatus === 'CONFIRMED_ABSENT') {
+                    <span class="status-note">Indisponível na origem</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Preço de origem</dt>
+                <dd>{{ (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') ?? 'Não informado' }}</dd>
+              </div>
+              }
+              <div>
+                <dt>Preço de venda</dt>
+                <dd>
+                  @if (variant.salePrice !== null) {
+                    {{ variant.salePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                  } @else {
+                    <span class="status-note">Sem preço</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Fornecedor</dt>
+                <dd>{{ variant.supplierName || 'Não informado' }}</dd>
+              </div>
+              @if (product.categoryName) {
+                <div><dt>Categoria</dt><dd>{{ product.categoryName }}</dd></div>
+              }
+              @if (variant.height !== null || variant.width !== null || variant.depth !== null) {
+                <div><dt>Dimensões</dt><dd>
+                  @if (variant.height !== null) { <span class="status-note">Altura: {{ variant.height | number:undefined:'pt-BR' }}</span> }
+                  @if (variant.width !== null) { <span class="status-note">Largura: {{ variant.width | number:undefined:'pt-BR' }}</span> }
+                  @if (variant.depth !== null) { <span class="status-note">Profundidade: {{ variant.depth | number:undefined:'pt-BR' }}</span> }
+                </dd></div>
+              }
+            </dl>
+            @if (orderSelection()) {
+              <p-button label="Selecionar variação" [ariaLabel]="'Selecionar ' + (variant.reference || variant.name || product.reference)"
+                (onClick)="chooseVariant(product, variant)" />
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</ng-template>
+
+@if (pricingProduct(); as product) {
+  <app-catalog-pricing [product]="product" (closed)="pricingProduct.set(null)" (saved)="pricingSaved()" />
+}
+
+<ng-template #picture let-url>
+  <div class="thumbnail">
+    @if (url && !failedImages().has(url)) {
+      <img [src]="url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+        (error)="imageFailed(url)" />
+    } @else {
+      <span class="pi pi-image" aria-hidden="true"></span>
+    }
+  </div>
+</ng-template>

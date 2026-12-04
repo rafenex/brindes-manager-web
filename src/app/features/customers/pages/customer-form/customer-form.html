@@ -15,6 +15,7 @@
     }
     <form [formGroup]="form" (ngSubmit)="save()">
       <p role="status" aria-live="polite">{{ formNotice }}</p>
+      @if (loading) { <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando cliente…</p> }
       <fieldset [disabled]="loading || saving">
       <div class="field">
         <label for="companyName">Empresa *</label>

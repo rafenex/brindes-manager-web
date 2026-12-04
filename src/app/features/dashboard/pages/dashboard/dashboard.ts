@@ -1,32 +1,43 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { CustomerService } from '../../../customers/services/customer.service';
-import { ProductService } from '../../../products/services/product.service';
+import { CatalogService } from '../../../catalog/services/catalog.service';
 import { OrderService } from '../../../orders/services/order.service';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss'
 })
 export class Dashboard implements OnInit {
 
+  private readonly http = inject(HttpClient);
+  warnings: string[] = [];
   totalCustomers = 0;
   totalProducts = 0;
   totalOrders = 0;
+  totalBudgets = 0;
+  unreadBudgets = 0;
 
   loading = true;
+  loadFailed = false;
 
   constructor(
     private customerService: CustomerService,
-    private productService: ProductService,
+    private catalog: CatalogService,
     private orderService: OrderService
   ) {}
 
   ngOnInit(): void {
     this.loadDashboard();
+    this.http.get<string[]>('/api/integrations/warnings').subscribe({
+      next: warnings => this.warnings = warnings,
+      error: () => this.warnings = [],
+    });
   }
 
   private loadDashboard(): void {
@@ -34,18 +45,20 @@ export class Dashboard implements OnInit {
 
     forkJoin({
       customers: this.customerService.findAll(),
-      products: this.productService.findAll(),
+      products: this.catalog.query(0, 1),
       orders: this.orderService.findAll()
     }).subscribe({
       next: response => {
         this.totalCustomers = response.customers.length;
-        this.totalProducts = response.products.length;
-        this.totalOrders = response.orders.length;
+        this.totalProducts = response.products.totalItems;
+        this.totalBudgets = response.orders.filter(order => order.status === 'BUDGET').length;
+        this.totalOrders = response.orders.length - this.totalBudgets;
+        this.unreadBudgets = response.orders.filter(order => order.origin === 'LOJA_INTEGRADA' && order.unread).length;
 
         this.loading = false;
       },
-      error: error => {
-        console.error('Erro ao carregar dashboard:', error);
+      error: () => {
+        this.loadFailed = true;
         this.loading = false;
       }
     });

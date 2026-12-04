@@ -33,6 +33,15 @@ describe('user-management permissions', () => {
     auth.saveToken(`header.${payload}.signature`);
   }
 
+  it('sends the same bearer token to both integration settings endpoints', () => {
+    for (const url of ['/api/integrations/xbz', '/api/integrations/loja-integrada']) {
+      http.get(url).subscribe();
+      const request = requests.expectOne({ method: 'GET', url });
+      expect(request.request.headers.get('Authorization')).toBe(`Bearer ${auth.getToken()}`);
+      request.flush({});
+    }
+  });
+
   it('removes management access if the collection denies an authenticated session', () => {
     http.get('/api/users').subscribe({ error: () => undefined });
     requests.expectOne('/api/users').flush(null, deny);

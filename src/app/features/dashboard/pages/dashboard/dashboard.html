@@ -1,3 +1,6 @@
+@for (warning of warnings; track warning) {
+  <p role="status">{{ warning }}</p>
+}
 <div class="dashboard">
   <header class="header">
     <div>
@@ -6,13 +9,17 @@
     </div>
   </header>
 
-  <section class="cards">
+  @if (loading) {
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando indicadores…</p>
+  }
+  @if (loadFailed) { <p role="alert">Não foi possível carregar os indicadores.</p> }
+  <section class="cards" [attr.aria-busy]="loading">
     <div class="card">
       <span class="pi pi-users"></span>
 
       <div>
         <small>Clientes</small>
-        {{ loading ? '...' : totalCustomers }}
+        <strong>{{ loading || loadFailed ? '—' : totalCustomers }}</strong>
       </div>
     </div>
 
@@ -21,17 +28,33 @@
 
       <div>
         <small>Produtos</small>
-        {{ loading ? '...' : totalProducts }}
+        <strong>{{ loading || loadFailed ? '—' : totalProducts }}</strong>
       </div>
     </div>
 
-    <div class="card">
-      <span class="pi pi-shopping-cart"></span>
+    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'budgets' }">
+      <span class="pi pi-file" aria-hidden="true"></span>
+      <div>
+        <small>Orçamentos</small>
+        <strong>{{ loading || loadFailed ? '—' : totalBudgets }}</strong>
+      </div>
+    </a>
+
+    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'unread' }">
+      <span class="pi pi-envelope" aria-hidden="true"></span>
+      <div>
+        <small>Orçamentos não lidos</small>
+        <strong>{{ loading || loadFailed ? '—' : unreadBudgets }}</strong>
+      </div>
+    </a>
+
+    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'orders' }">
+      <span class="pi pi-shopping-cart" aria-hidden="true"></span>
 
       <div>
         <small>Pedidos</small>
-        <strong> {{ loading ? '...' : totalOrders }} </strong>
+        <strong> {{ loading || loadFailed ? '—' : totalOrders }} </strong>
       </div>
-    </div>
+    </a>
   </section>
 </div>

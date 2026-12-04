@@ -7,10 +7,12 @@ export interface Product {
   reference: string;
   name: string;
   description: string | null;
-  basePrice: number;
+  basePrice: number | null;
   active: boolean;
-  categoryId: number;
-  categoryName: string;
+  categoryId: number | null;
+  categoryName: string | null;
+  source: 'MANUAL' | 'XBZ';
+  supplierId: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,6 +23,7 @@ export interface ProductRequest {
   description: string;
   basePrice: number;
   categoryId: number;
+  supplierId: number;
 }
 
 export interface ProductDropdown {
@@ -36,6 +39,42 @@ export type CreateProductRequest = Omit<ProductRequest, 'categoryId'> & (
   | { categoryId?: never; newCategoryName: string }
 );
 
+export interface EditorVariant {
+  id?: number;
+  commercialName?: string | null;
+  reference: string | null;
+  color: string | null;
+  size: string | null;
+  stock: number | null;
+  imageUrls: string[];
+  integrated?: boolean;
+  sourcePrice?: number | null;
+}
+
+export interface EditorRequest {
+  reference: string;
+  name: string;
+  description: string | null;
+  categoryId: number | null;
+  supplierId: number | null;
+  newCategoryName?: string;
+  salePrice: number | null;
+  sourcePrice?: number | null;
+  imageUrls: string[];
+  simpleVariantId?: number;
+  revision?: string;
+  simpleStock: number | null;
+  variants: EditorVariant[];
+}
+
+export interface EditorProduct extends Omit<EditorRequest, 'simpleStock'> {
+  id: number;
+  source: 'MANUAL' | 'XBZ';
+  simpleVariant: EditorVariant | null;
+  revision: string;
+  markupPercent?: number | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -43,6 +82,16 @@ export class ProductService {
   private readonly apiUrl = '/api/products';
 
   constructor(private readonly http: HttpClient) {}
+
+  editor(id: number): Observable<EditorProduct> {
+    return this.http.get<EditorProduct>(`${this.apiUrl}/editor/${id}`);
+  }
+
+  saveEditor(request: EditorRequest, id: number | null): Observable<EditorProduct> {
+    return id === null
+      ? this.http.post<EditorProduct>(`${this.apiUrl}/editor`, request)
+      : this.http.put<EditorProduct>(`${this.apiUrl}/editor/${id}`, request);
+  }
 
   findAll(categoryId?: number): Observable<Product[]> {
     if (categoryId) {
@@ -66,6 +115,10 @@ export class ProductService {
 
   update(id: number, request: ProductRequest): Observable<Product> {
     return this.http.put<Product>(`${this.apiUrl}/${id}`, request);
+  }
+
+  updateCategory(id: number, categoryId: number | null): Observable<void> {
+    return this.http.patch<void>(`${this.apiUrl}/${id}/category`, { categoryId });
   }
 
   delete(id: number): Observable<void> {

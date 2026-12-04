@@ -31,9 +31,30 @@
   overflow-x: auto;
 }
 
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  label { color: var(--app-muted); }
+  p-select { min-width: 10rem; }
+}
+
+.amount {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-date, .order-origin { white-space: nowrap; }
+.action-heading, .action-cell { text-align: center; }
+
 .actions {
   display: flex;
   gap: 0.25rem;
+  justify-content: center;
 }
 
 .empty {
@@ -54,4 +75,13 @@
   .mobile-only {
     display: table-cell;
   }
+}
+
+.unread-order > td {
+  background: var(--app-active-bg);
+}
+
+.unread-tag {
+  display: block;
+  margin-top: 0.25rem;
 }

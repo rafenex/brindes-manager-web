@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { Supplier } from '../../services/supplier.service';
 import { SupplierForm } from './supplier-form';
 
@@ -10,19 +11,20 @@ describe('SupplierForm', () => {
   const url = '/api/suppliers';
   const supplier: Supplier = {
     id: 1, name: 'Original', integrationType: 'MANUAL', cnpj: '0012', phone: null, email: null,
-    website: null, notes: 'Remover', active: true, createdAt: '2026-12-01T12:00:00', updatedAt: null,
+    website: null, notes: 'Remover', active: true, hasProducts: false, createdAt: '2026-12-01T12:00:00', updatedAt: null,
   };
   let fixture: ComponentFixture<SupplierForm>;
   let http: HttpTestingController;
   let messages: MessageService;
   let router: Router;
 
-  function setup(id?: string): SupplierForm {
+  function setup(id?: string, admin = false): SupplierForm {
     TestBed.configureTestingModule({
       imports: [SupplierForm],
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(), MessageService,
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } },
+        { provide: AuthService, useValue: { isAdmin: () => admin } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), data: {} } } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -35,6 +37,16 @@ describe('SupplierForm', () => {
 
   afterEach(() => http.verify());
 
+  it('opens an integrated supplier in read-only mode even through the edit route', () => {
+    const page = setup('1');
+    http.expectOne(url + '/1').flush({ ...supplier, integrationType: 'XBZ' });
+    fixture.detectChanges();
+    expect(page.form.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('button[type=submit]')).toBeNull();
+    page.save();
+    http.expectNone(url + '/1');
+  });
+
   it('requires a meaningful name and an integration type', () => {
     const page = setup();
     page.form.controls.name.setValue('   ');
@@ -42,10 +54,9 @@ describe('SupplierForm', () => {
     fixture.detectChanges();
     http.expectNone(url);
     expect(fixture.nativeElement.textContent).toContain('Informe o nome do fornecedor.');
-    expect(fixture.nativeElement.textContent).toContain('Informe o tipo de integração.');
   });
 
-  for (const type of ['MANUAL', 'XBZ'] as const) {
+  for (const type of ['MANUAL'] as const) {
     it(`creates ${type} with only the required fields`, () => {
       const page = setup();
       const navigate = spyOn(router, 'navigate').and.resolveTo(true);
@@ -65,7 +76,7 @@ describe('SupplierForm', () => {
   for (const status of [400, 409]) {
     it(`keeps input and shows API feedback after a ${status}`, () => {
       const page = setup();
-      page.form.patchValue({ name: 'Fornecedor', integrationType: 'XBZ', notes: 'Preservar' });
+      page.form.patchValue({ name: 'Fornecedor', integrationType: 'MANUAL', notes: 'Preservar' });
       page.save();
       http.expectOne(url).flush({ messages: ['Erro do cadastro.'] }, { status, statusText: 'Error' });
       fixture.detectChanges();
@@ -101,10 +112,10 @@ describe('SupplierForm', () => {
     http.expectNone(url + '/1');
   });
 
-  it('preserves edits when changing the type to XBZ conflicts', () => {
+  it('preserves edits when the API reports a conflict', () => {
     const page = setup('1');
     http.expectOne(url + '/1').flush(supplier);
-    page.form.patchValue({ name: 'Editado', integrationType: 'XBZ' });
+    page.form.patchValue({ name: 'Editado' });
     page.save();
     http.expectOne({ method: 'PUT', url: url + '/1' }).flush(
       { messages: ['Já existe um XBZ ativo.'] }, { status: 409, statusText: 'Conflict' },

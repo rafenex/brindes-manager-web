@@ -17,6 +17,9 @@
 
   <div class="table-card">
 
+    @if (loadFailed) {
+      <p role="alert">Não foi possível carregar usuários.</p>
+    }
     <p-table
       [value]="users"
       [loading]="loading"
@@ -63,11 +66,13 @@
       </ng-template>
 
       <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="5" class="empty">
-            Nenhum usuário cadastrado.
-          </td>
-        </tr>
+        @if (!loading && !loadFailed) {
+          <tr>
+            <td colspan="5" class="empty">
+              Nenhum usuário cadastrado.
+            </td>
+          </tr>
+        }
       </ng-template>
 
     </p-table>

@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { Component } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -22,6 +23,8 @@ import { AuthService } from '../../../../core/auth/auth.service';
 export class Register {
 
   form;
+  submitting = false;
+  registerError = '';
 
   constructor(
     private readonly fb: FormBuilder,
@@ -37,19 +40,21 @@ export class Register {
   }
 
   cadastrar(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.submitting) {
       return;
     }
 
     const request = this.form.getRawValue();
 
-    this.authService.register(request).subscribe({
+    this.submitting = true;
+    this.registerError = '';
+    this.authService.register(request).pipe(finalize(() => this.submitting = false)).subscribe({
       next: (response) => {
         this.authService.saveToken(response.token);
         this.router.navigate(['/dashboard']);
       },
       error: (error) => {
-        console.error('Erro no cadastro:', error);
+        this.registerError = error.error?.messages?.[0] ?? 'Não foi possível concluir o cadastro.';
       },
     });
   }

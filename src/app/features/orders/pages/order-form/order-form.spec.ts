@@ -1,11 +1,13 @@
-﻿import { FormBuilder } from '@angular/forms';
+﻿import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { OrderForm } from './order-form';
 import { Order, OrderService } from '../../services/order.service';
 import { CustomerDropdown, CustomerService } from '../../../customers/services/customer.service';
-import { ProductService } from '../../../products/services/product.service';
+import { CatalogProduct, CatalogVariant } from '../../../catalog/services/catalog.service';
 
 const customer = (fields: Partial<CustomerDropdown> = {}): CustomerDropdown => ({
   id: 7, companyName: 'Empresa', name: null, active: true, postalCode: null,
@@ -16,33 +18,56 @@ const order: Order = { id: 3, code: 'PED-3', customerId: 7, customerName: 'Empre
   items: [{ id: 1, productId: 2, productReference: 'REF', productName: 'Produto', quantity: 1,
     unitPrice: 10, totalPrice: 10, customDescription: null }] };
 
+const catalogProduct = { reference: 'GRUPO', name: 'Produto', active: true } as CatalogProduct;
+const catalogVariant = { id: 2, reference: 'REF-BCO/INO', name: 'Produto', primaryColor: 'BRANCO', secondaryColor: 'INOX',
+  salePrice: 10, active: true } as CatalogVariant;
+
 describe('OrderForm optional prices', () => {
+  it('renders the saved commercial reference, product name and Brazilian price in edit mode', () => {
+    const saved = {
+      ...order, totalAmount: 3920,
+      items: [{ ...order.items[0], productReference: '19049-BCO/INO',
+        productName: 'ABRIDOR DE GARRAFA AÇO', unitPrice: 3920, totalPrice: 3920 }],
+    };
+    TestBed.configureTestingModule({
+      imports: [OrderForm],
+      providers: [
+        provideNoopAnimations(),
+        { provide: OrderService, useValue: { findById: () => of(saved) } },
+        { provide: CustomerService, useValue: { findAllDropdown: () => of([customer()]) } },
+        { provide: Router, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(OrderForm);
+    fixture.detectChanges();
+    fixture.componentInstance.editItem(fixture.componentInstance.items[0]);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('19049-BCO/INO - ABRIDOR DE GARRAFA AÇO');
+    expect(text).toContain('R$ 3.920,00');
+    expect(text).not.toContain('X231215');
+    expect(text).not.toContain('BRANCO / INOX');
+  });
+
   it('adds a new product while editing an order and edits only the item details', () => {
     const service = jasmine.createSpyObj<OrderService>('OrderService', ['findById', 'update', 'create']);
     service.findById.and.returnValue(of(order));
     service.update.and.returnValue(of(order));
     const customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['findAllDropdown']);
     customers.findAllDropdown.and.returnValue(of([customer()]));
-    const products = jasmine.createSpyObj<ProductService>('ProductService', ['findAllDropdown']);
-    products.findAllDropdown.and.returnValue(of([
-      { id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true },
-      { id: 4, reference: 'CAT-4', name: 'Produto do catálogo', basePrice: 40, active: true },
-    ]));
-    const component = new OrderForm(new FormBuilder(), service, customers, products,
+    const component = new OrderForm(new FormBuilder(), service, customers,
       jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
     component.ngOnInit();
 
-    component.itemForm.controls.productId.setValue(4);
     component.openProductDraft();
     expect(component.draftForm).toEqual({ name: '' });
 
-    component.productFilter = ' Caneca ';
-    expect(component.canCreateProduct).toBeTrue();
-    component.openProductDraft(component.productFilter);
+    component.openProductDraft(' Caneca ');
     expect(component.draftForm).toEqual({ name: 'Caneca' });
     component.confirmProductDraft({
-      reference: 'CAN', name: 'Caneca', basePrice: 10, description: '', categoryId: 8,
+      reference: 'CAN', name: 'Caneca', basePrice: 10, supplierId: 1, description: '', categoryId: 8,
     });
     const key = component.itemForm.controls.productId.value;
     expect(key).toBe('product-draft-1');
@@ -60,7 +85,7 @@ describe('OrderForm optional prices', () => {
         { productId: 2, quantity: 1, unitPrice: 10, customDescription: '' },
         { productDraftKey: key as string, quantity: 2, unitPrice: null, customDescription: 'Logo' },
       ],
-      productDrafts: [{ key: key as string, reference: 'CAN', name: 'Caneca', basePrice: 10,
+      productDrafts: [{ key: key as string, reference: 'CAN', name: 'Caneca', basePrice: 10, supplierId: 1,
         description: '', categoryId: 8 }],
       categoryDrafts: [],
     });
@@ -73,7 +98,7 @@ describe('OrderForm optional prices', () => {
       of([customer()]),
     );
     const component = new OrderForm(new FormBuilder(), {} as OrderService, customers,
-      {} as ProductService, {} as Router,
+      {} as Router,
       { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
     component.form.patchValue({ customerId: 7, notes: 'Pedido em andamento' });
     component.customerFilter = 'Outro cliente';
@@ -93,9 +118,8 @@ describe('OrderForm optional prices', () => {
     const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
     service.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
     const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
-      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
-    component.products = [{ id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true }];
     component.customers = [customer()];
     component.customersReady = true;
     component.customerFilter = ' empresa ';
@@ -107,7 +131,7 @@ describe('OrderForm optional prices', () => {
       postalCode: '', street: 'Rua X', number: '12', complement: '', neighborhood: '', city: '', state: '' };
     component.confirmCustomer(draft);
     expect(component.selectedCustomerAddress).toBe('Rua X, 12');
-    component.itemForm.controls.productId.setValue(2);
+    component.selectCatalogVariant({ product: catalogProduct, variant: { ...catalogVariant, salePrice: null } });
     component.confirmItem();
     component.save();
     expect(service.create.calls.mostRecent().args[0].customerDraft).toEqual(draft);
@@ -123,19 +147,19 @@ describe('OrderForm optional prices', () => {
     const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
     service.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
     const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
-      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
     component.form.patchValue({ customerId: 7, notes: 'Anotação' });
-    component.confirmProductDraft({ name: 'Caneca', reference: 'A', basePrice: 10,
+    component.confirmProductDraft({ name: 'Caneca', reference: 'A', basePrice: 10, supplierId: 1,
       description: '', newCategoryName: 'Brindes' });
     const first = component.itemForm.controls.productId.value;
     component.confirmItem();
     component.itemForm.controls.productId.setValue(first);
     component.confirmItem();
-    component.confirmProductDraft({ name: 'Bolsa', reference: 'B', basePrice: 10,
+    component.confirmProductDraft({ name: 'Bolsa', reference: 'B', basePrice: 10, supplierId: 1,
       description: '', newCategoryName: 'BRINDES' });
     component.confirmItem();
-    component.confirmProductDraft({ name: 'Excluído', reference: 'C', basePrice: 10,
+    component.confirmProductDraft({ name: 'Excluído', reference: 'C', basePrice: 10, supplierId: 1,
       description: '', newCategoryName: 'Inutilizada' });
     component.confirmItem();
     component.removeItem(component.items[3].key);
@@ -155,11 +179,15 @@ describe('OrderForm optional prices', () => {
     const service = jasmine.createSpyObj<OrderService>('OrderService', ['create']);
     service.create.and.returnValue(of(order));
     const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
-      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute);
-    component.products = [{ id: 2, reference: 'REF', name: 'Produto', basePrice: 10, active: true }];
     component.form.patchValue({ customerId: 7 });
-    component.itemForm.patchValue({ productId: 2, unitPrice: 0 });
+    component.openCatalog();
+    component.selectCatalogVariant({ product: catalogProduct, variant: catalogVariant });
+    expect(component.catalogVisible).toBeFalse();
+    expect(component.selectedProductLabel).toBe('REF-BCO/INO - Produto');
+    expect(component.itemForm.controls.unitPrice.value).toBe(10);
+    component.itemForm.patchValue({ unitPrice: 0 });
     component.confirmItem();
     expect(component.items.length).toBe(0);
     component.save();
@@ -168,6 +196,7 @@ describe('OrderForm optional prices', () => {
     component.itemForm.patchValue({ unitPrice: null });
     component.confirmItem();
     expect(component.getOrderTotal()).toBeNull();
+    expect(component.items[0].productLabel).toBe('REF-BCO/INO - Produto');
     component.save();
     expect(service.create).toHaveBeenCalledOnceWith({
       customerId: 7,
@@ -183,7 +212,7 @@ describe('OrderForm optional prices', () => {
     service.findById.and.returnValue(of(pendingOrder));
     service.update.and.returnValue(of(pendingOrder));
     const component = new OrderForm(new FormBuilder(), service, {} as CustomerService,
-      {} as ProductService, jasmine.createSpyObj<Router>('Router', ['navigate']),
+      jasmine.createSpyObj<Router>('Router', ['navigate']),
       { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
     component.loadOrder();
     expect(component.items[1].unitPrice).toBeNull();
@@ -232,7 +261,7 @@ describe('OrderForm HU003 address', () => {
     component = new OrderForm(new FormBuilder(),
       { findById: () => orders } as unknown as OrderService,
       { findAllDropdown: () => customers } as unknown as CustomerService,
-      {} as ProductService, {} as Router,
+      {} as Router,
       { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute);
   });
 

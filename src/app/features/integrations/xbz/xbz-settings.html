@@ -1,0 +1,88 @@
+<p-card header="XBZ">
+  @if (status(); as configuration) {
+    <dl class="summary">
+      <div>
+        <dt>Status</dt>
+        <dd><p-tag [severity]="configuration.settings?.hasToken ? 'success' : 'secondary'"
+          [value]="configuration.settings?.hasToken ? 'Configurada' : 'Sem configuração'" /></dd>
+      </div>
+      <div>
+        <dt>Última operação</dt>
+        <dd>
+          @if (configuration.lastOperation; as operation) {
+            {{ outcomes[operation.outcome] ?? 'Falha na sincronização' }} · {{ operation.at | date:'short' }}
+          } @else if (configuration.settings?.updatedAt; as updatedAt) {
+            Credenciais atualizadas · {{ updatedAt | date:'short' }}
+          } @else {
+            Sem operação registrada
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Última sincronização</dt>
+        <dd>
+          @if (configuration.lastSync; as sync) {
+            {{ sync.completedAt | date:'short' }} · {{ sync.catalogProductCount }} produtos no catálogo XBZ
+            <br />{{ sync.productCount }} recebidos · {{ sync.notReceivedProductCount }} não recebidos
+            <br />{{ sync.unconfirmedVariantCount }} variações sem confirmação
+            @if (sync.unconfirmedVariantCount > 0 || sync.notReceivedProductCount > 0) {
+              <br />Os registros anteriores foram preservados.
+            }
+          } @else {
+            Sem sincronização registrada
+          }
+        </dd>
+      </div>
+      @if (configuration.settings?.quota; as quota) {
+        <div><dt>Cota local</dt><dd>{{ quota.remaining }} de {{ quota.limit }} requisições restantes</dd></div>
+      }
+    </dl>
+    <div class="actions">
+      <p-button type="button" [label]="configuration.settings?.hasToken ? 'Editar credenciais' : 'Configurar'"
+        [disabled]="busy()" (onClick)="open()" />
+      <p-button type="button" label="Sincronizar catálogo" severity="secondary"
+        [loading]="action() === 'sync'" [disabled]="busy() || !configuration.settings?.hasToken" (onClick)="sync()" />
+      <a routerLink="/xbz-catalog">Consultar catálogo</a>
+    </div>
+  } @else if (busy()) {
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando configuração…</p>
+  } @else {
+    <p-button label="Tentar novamente" (onClick)="load()" />
+  }
+  @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
+  @if (error() && !editing) { <p class="feedback" role="alert">{{ error() }}</p> }
+</p-card>
+
+<p-dialog header="Credenciais · XBZ" [(visible)]="editing" [modal]="true"
+  [closable]="!busy()" [closeOnEscape]="!busy()" [draggable]="false" [resizable]="false"
+  [style]="{ width: '30rem', maxWidth: 'calc(100vw - 2rem)' }" (onHide)="resetForm()">
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (removing) {
+    <p>Remover as credenciais desta empresa?</p>
+    <div class="actions dialog-actions">
+      <p-button type="button" label="Voltar" severity="secondary" [disabled]="busy()" (onClick)="removing = false" />
+      <p-button type="button" label="Confirmar remoção" severity="danger" [loading]="action() === 'remove'" [disabled]="busy()" (onClick)="remove()" />
+    </div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="field">
+        <label for="xbz-cnpj">CNPJ de autenticação</label>
+        <input pInputText id="xbz-cnpj" formControlName="authenticationCnpj" required />
+      </div>
+      <div class="field">
+        <label for="xbz-token">Token XBZ</label>
+        <input pInputText id="xbz-token" formControlName="token" type="password" autocomplete="new-password" />
+        @if (status()?.settings?.hasToken) { <small>Preencha para substituir o token salvo.</small> }
+      </div>
+      <div class="actions dialog-actions">
+        @if (status()?.settings?.hasToken) {
+          <p-button type="button" label="Remover credenciais" severity="danger" [text]="true"
+            [disabled]="busy()" (onClick)="removing = true" />
+        }
+        <p-button type="button" label="Cancelar" severity="secondary" [disabled]="busy()" (onClick)="editing = false" />
+        <p-button type="submit" label="Salvar" [loading]="action() === 'save'" [disabled]="busy() || form.invalid ||
+          (!(status()?.settings?.hasToken) && !form.controls.token.value.trim())" />
+      </div>
+    </form>
+  }
+</p-dialog>

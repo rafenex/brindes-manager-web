@@ -1,0 +1,38 @@
+<p-dialog [header]="'Precificar ' + (product().name || product().reference)"
+  [visible]="true" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
+  (visibleChange)="!$event && closed.emit()" [style]="{ width: '42rem', maxWidth: '95vw' }">
+  @if (message()) {
+    <p role="alert">{{ message() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Carregando precificação…</p>
+  } @else if (preview() || current(); as data) {
+    <label for="pricing-margin">Acréscimo (%)</label>
+    <p-inputnumber inputId="pricing-margin" suffix="%" locale="pt-BR" [min]="0" [maxFractionDigits]="4"
+      [disabled]="saving()" [ngModel]="value(data.markupPercent)" (ngModelChange)="change($event)" />
+    @if (priceAnchor(data); as anchor) {
+      <label [for]="'pricing-sale-' + anchor.id">Preço de venda do produto</label>
+      <p-inputnumber [inputId]="'pricing-sale-' + anchor.id" mode="currency" currency="BRL" locale="pt-BR"
+        [disabled]="saving()" [ngModel]="value(anchor.salePrice, anchor.id)" (ngModelChange)="change($event, anchor.id)" />
+    }
+    <div class="variants">
+      @for (variant of data.variants; track variant.id) {
+        <div class="variant">
+          <div>
+            <strong>{{ variant.name || variant.reference }}</strong>
+            @if (variant.name && variant.name !== variant.reference) { <div>{{ variant.reference }}</div> }
+            <div>Origem {{ variant.sourcePrice === null ? 'indisponível' : (variant.sourcePrice | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}</div>
+          </div>
+
+        </div>
+      }
+    </div>
+  } @else {
+    <p-button label="Tentar novamente" (onClick)="load()" />
+  }
+  @if (previewLoading()) { <p role="status">Calculando prévia…</p> }
+  <div class="actions">
+    <p-button label="Cancelar" severity="secondary" [disabled]="saving()" (onClick)="closed.emit()" />
+    <p-button label="Salvar" [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
+  </div>
+</p-dialog>

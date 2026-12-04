@@ -1,7 +1,7 @@
 <section class="page">
   <div class="form-card">
     <header>
-      <h1>{{ editing ? 'Editar fornecedor' : 'Novo fornecedor' }}</h1>
+      <h1>{{ readOnly() ? 'Visualizar fornecedor' : editing ? 'Editar fornecedor' : 'Novo fornecedor' }}</h1>
     </header>
 
     @if (loading()) {
@@ -19,14 +19,9 @@
               <small role="alert">Informe o nome do fornecedor.</small>
             }
           </div>
-          <div class="field">
-            <label for="supplier-type">Tipo de integração (obrigatório)</label>
-            <p-select inputId="supplier-type" formControlName="integrationType" [options]="types"
-              placeholder="Selecione o tipo" [required]="true" />
-            @if (form.controls.integrationType.touched && form.controls.integrationType.invalid) {
-              <small role="alert">Informe o tipo de integração.</small>
-            }
-          </div>
+          @if (editing) {
+            <p>Tipo de fornecedor {{ form.controls.integrationType.value === 'XBZ' ? 'XBZ' : 'Manual' }}</p>
+          }
           <div class="field">
             <label for="supplier-cnpj">CNPJ</label>
             <input pInputText id="supplier-cnpj" formControlName="cnpj" />
@@ -55,7 +50,7 @@
         }
         <div class="actions">
           <p-button label="Cancelar" severity="secondary" routerLink="/suppliers" />
-          <p-button type="submit" label="Salvar" [loading]="saving()" />
+          @if (!readOnly()) { <p-button type="submit" label="Salvar" [loading]="saving()" /> }
         </div>
       </form>
     }

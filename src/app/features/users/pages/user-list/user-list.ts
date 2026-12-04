@@ -23,6 +23,7 @@ export class UserList implements OnInit {
 
   users: User[] = [];
   loading = true;
+  loadFailed = false;
   deletingId: number | null = null;
 
   constructor(
@@ -39,6 +40,7 @@ export class UserList implements OnInit {
 
   loadUsers(): void {
     this.loading = true;
+    this.loadFailed = false;
 
     this.userService.findAll().subscribe({
       next: (users) => {
@@ -46,7 +48,7 @@ export class UserList implements OnInit {
         this.loading = false;
       },
       error: (error) => {
-        console.error('Erro ao buscar usuários:', error);
+        this.loadFailed = true;
         this.loading = false;
       }
     });
@@ -75,6 +77,7 @@ export class UserList implements OnInit {
       acceptLabel: 'Excluir',
       rejectLabel: 'Cancelar',
       accept: () => {
+        if (this.deletingId !== null) return;
         if (!this.canManage(user)) {
           return;
         }
@@ -82,13 +85,13 @@ export class UserList implements OnInit {
         this.userService.delete(user.id).pipe(finalize(() => this.deletingId = null)).subscribe({
           next: () => {
             this.users = this.users.filter(({ id }) => id !== user.id);
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Usuário excluído.' });
+            this.messageService.add({ severity: 'success', summary: 'Usuário excluído' });
             this.loadUsers();
           },
           error: (error) => {
             this.messageService.add({
               severity: 'error',
-              summary: 'Erro',
+              summary: 'Falha ao excluir usuário',
               detail: error.error?.messages?.[0] ?? 'Não foi possível excluir o usuário.',
             });
           },

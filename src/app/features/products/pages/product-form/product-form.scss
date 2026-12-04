@@ -76,3 +76,17 @@
     box-shadow: none;
   }
 }
+
+.product-variations { display: grid; gap: 1rem; margin-block: 1rem; }
+.variant-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
+.variant-actions { display: flex; justify-content: flex-end; gap: .75rem; margin-top: 1rem; }
+.variant-thumbnail {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--app-muted);
+
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+}

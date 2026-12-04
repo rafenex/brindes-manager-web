@@ -37,7 +37,7 @@ export type CreateOrderRequest = Omit<OrderRequest, 'customerId'> & (
 export interface OrderItem {
   id: number;
   productId: number;
-  productReference: string;
+  productReference: string | null;
   productName: string;
   quantity: number;
   unitPrice: number | null;
@@ -53,8 +53,11 @@ export interface Order {
   customerCompanyName?: string | null;
   userId: number;
   status: OrderStatus;
+  origin?: 'MANUAL' | 'LOJA_INTEGRADA';
+  unread?: boolean;
   totalAmount: number | null;
   notes: string | null;
+  customerMessage?: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -73,6 +76,14 @@ export class OrderService {
 
   findAll(): Observable<Order[]> {
     return this.http.get<Order[]>(this.apiUrl);
+  }
+
+  setUnread(id: number, unread: boolean): Observable<void> {
+    return this.http.patch<void>(this.apiUrl + '/' + id + '/unread', { unread });
+  }
+
+  original(id: number): Observable<{ original: string }> {
+    return this.http.get<{ original: string }>(this.apiUrl + '/imports/original/' + id);
   }
 
   findById(id: number): Observable<Order> {
@@ -116,4 +127,13 @@ export class OrderService {
       }
     );
   }
+}
+
+export function saveOrderPdf(blob: Blob, id: number): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `pedido-${id}.pdf`;
+  link.click();
+  URL.revokeObjectURL(url);
 }

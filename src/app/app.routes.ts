@@ -1,3 +1,5 @@
+import { Quotes } from './features/quotes/quotes';
+import { CatalogList } from './features/catalog/pages/catalog-list/catalog-list';
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
@@ -10,7 +12,6 @@ import { CustomerList } from './features/customers/pages/customer-list/customer-
 import { CustomerForm } from './features/customers/pages/customer-form/customer-form';
 import { CategoryList } from './features/categories/pages/category-list/category-list';
 import { CategoryForm } from './features/categories/pages/category-form/category-form';
-import { ProductList } from './features/products/pages/product-list/product-list';
 import { ProductForm } from './features/products/pages/product-form/product-form';
 import { OrderList } from './features/orders/pages/order-list/order-list';
 import { OrderForm } from './features/orders/pages/order-form/order-form';
@@ -21,6 +22,8 @@ import { UserList } from './features/users/pages/user-list/user-list';
 import { CompanySettings } from './features/company/pages/company-settings/company-settings';
 import { SupplierList } from './features/suppliers/pages/supplier-list/supplier-list';
 import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-form';
+
+import { Integrations } from './features/integrations/integrations';
 
 export const routes: Routes = [
   {
@@ -57,6 +60,11 @@ export const routes: Routes = [
         canActivate: [adminGuard],
       },
       {
+        path: 'integrations',
+        component: Integrations,
+        canActivate: [adminGuard],
+      },
+      {
         path: 'dashboard',
         component: Dashboard,
       },
@@ -86,6 +94,11 @@ export const routes: Routes = [
         component: SupplierForm,
       },
       {
+        path: 'suppliers/:id',
+        component: SupplierForm,
+        data: { readOnly: true },
+      },
+      {
         path: 'suppliers',
         component: SupplierList,
       },
@@ -102,16 +115,27 @@ export const routes: Routes = [
         component: CategoryList,
       },
       {
+        path: 'xbz-catalog',
+        redirectTo: 'products',
+        pathMatch: 'full',
+      },
+      {
         path: 'products/new',
         component: ProductForm,
+          canActivate: [adminGuard],
       },
       {
         path: 'products/:id/edit',
         component: ProductForm,
+          canActivate: [adminGuard],
       },
       {
         path: 'products',
-        component: ProductList,
+        component: CatalogList,
+      },
+      {
+        path: 'orders/imports',
+        component: Quotes,
       },
       {
         path: 'orders/new',

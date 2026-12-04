@@ -7,7 +7,9 @@ import { FilterService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import { CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../services/product.service';
+import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { ProductForm } from './product-form';
+import { ProductImages } from './product-images';
 
 describe('ProductForm category selection', () => {
   let form: ProductForm;
@@ -15,17 +17,18 @@ describe('ProductForm category selection', () => {
   let categories: jasmine.SpyObj<CategoryService>;
 
   beforeEach(() => {
-    products = jasmine.createSpyObj<ProductService>('ProductService', ['create']);
+    products = jasmine.createSpyObj<ProductService>('ProductService', ['saveEditor', 'editor']);
     categories = jasmine.createSpyObj<CategoryService>('CategoryService', ['findAllDropdown']);
     categories.findAllDropdown.and.returnValue(of([
       { id: 1, name: 'Canecas', active: true },
       { id: 2, name: 'Camisetas', active: false },
     ]));
-    form = new ProductForm(new FormBuilder(), products, categories,
+    TestBed.configureTestingModule({ providers: [{ provide: SupplierService, useValue: {} }] });
+    form = TestBed.runInInjectionContext(() => new ProductForm(new FormBuilder(), products, categories,
       jasmine.createSpyObj<Router>('Router', ['navigate']),
-      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute, new FilterService());
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute, new FilterService()));
     form.loadCategories();
-    form.form.patchValue({ reference: 'P1', name: 'Produto', basePrice: 10 });
+    form.form.patchValue({ reference: 'P1', name: 'Produto', basePrice: 10, supplierId: 1 });
   });
 
   it('preserves selection by ID and suppresses creation for exact names', () => {
@@ -33,29 +36,102 @@ describe('ProductForm category selection', () => {
       form.categoryFilter = name;
       expect(form.canCreateCategory).toBeFalse();
     }
-    products.create.and.returnValue(of());
+    products.saveEditor.and.returnValue(of());
     form.form.controls.categoryId.setValue(1);
     form.save();
-    expect(products.create).toHaveBeenCalledOnceWith({
-      reference: 'P1', name: 'Produto', basePrice: 10, description: '', categoryId: 1,
-    });
+    expect(products.saveEditor).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      reference: 'P1', name: 'Produto', salePrice: 10, description: '', categoryId: 1,
+    }), null);
   });
 
   it('saves an explicitly confirmed name and refreshes options on conflict', () => {
     form.categoryFilter = ' Caneca personalizada ';
     form.save();
-    expect(products.create).not.toHaveBeenCalled();
+    expect(products.saveEditor).not.toHaveBeenCalled();
     expect(form.confirmCategory()).toBeTrue();
-    expect(products.create).not.toHaveBeenCalled();
-    products.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    expect(products.saveEditor).not.toHaveBeenCalled();
+    products.saveEditor.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     form.save();
-    expect(products.create).toHaveBeenCalledOnceWith({
-      reference: 'P1', name: 'Produto', basePrice: 10, description: '',
+    expect(products.saveEditor).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      reference: 'P1', name: 'Produto', salePrice: 10, description: '',
       newCategoryName: 'Caneca personalizada',
-    });
+    }), null);
     expect(categories.findAllDropdown).toHaveBeenCalledTimes(2);
     expect(form.form.value).toEqual(jasmine.objectContaining({ reference: 'P1', categoryId: null }));
     expect(form.saveError).toContain('Já existe uma categoria');
+  });
+
+  it('edits an integrated product with galleries, variants and one sale price', () => {
+    products.editor.and.returnValue(of({
+      id: 7, reference: 'XBZ-7', name: 'Caneca', description: null,
+      salePrice: null, sourcePrice: 20, supplierId: 1, categoryId: 1, source: 'XBZ', imageUrls: [], simpleVariant: null, revision: 'one',
+      variants: [{ id: 3, reference: 'AZUL', color: 'Azul', size: null, stock: 5, imageUrls: [], integrated: true }],
+    }));
+    products.saveEditor.and.returnValue(of());
+    form.productId = 7;
+    form.loadProduct();
+
+    expect(form.form.controls.reference.enabled).toBeTrue();
+    expect(form.form.controls.sourcePrice.disabled).toBeTrue();
+    form.form.patchValue({ categoryId: null, basePrice: 25 });
+    expect(form.markupPercent).toBe(25);
+    form.imageUrls = ['https://example.test/a.png'];
+    form.variants[0].size = 'M';
+    form.addVariant();
+    form.variants[1].reference = 'LOCAL';
+    form.variants[1].stock = 7;
+    form.save();
+
+    expect(products.saveEditor).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      salePrice: 25, categoryId: null, imageUrls: ['https://example.test/a.png'],
+      variants: [jasmine.objectContaining({ id: 3, size: 'M' }),
+        jasmine.objectContaining({ reference: 'LOCAL', stock: 7 })],
+    }), 7);
+    expect(products.saveEditor.calls.mostRecent().args[0].sourcePrice).toBeUndefined();
+  });
+
+  it('shows a margin for an optional manual cost and clears it when the cost is removed', () => {
+    form.form.patchValue({ sourcePrice: 8, basePrice: 10 });
+    expect(form.form.controls.sourcePrice.enabled).toBeTrue();
+    expect(form.markupPercent).toBe(25);
+    form.applyMarkup(150);
+    expect(form.form.controls.basePrice.value).toBe(20);
+    form.form.controls.sourcePrice.setValue(null);
+    expect(form.markupPercent).toBeNull();
+    form.form.patchValue({ sourcePrice: 8, basePrice: 0 });
+    expect(form.markupPercent).toBe(-100);
+  });
+  it('keeps a new category selected when the product reference conflicts', () => {
+    form.categoryFilter = 'Caneca personalizada';
+    expect(form.confirmCategory()).toBeTrue();
+    const message = 'Já existe um produto com a referência P1';
+    products.saveEditor.and.returnValue(throwError(() =>
+      new HttpErrorResponse({ status: 409, error: { messages: [message] } })));
+
+    form.save();
+
+    expect(form.saveError).toBe(message);
+    expect(form.form.controls.categoryId.value).toBe('Caneca personalizada');
+    expect(categories.findAllDropdown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProductImages', () => {
+  it('previews web URLs and preserves the main image order through edits and removals', () => {
+    TestBed.configureTestingModule({ imports: [ProductImages] });
+    const fixture = TestBed.createComponent(ProductImages);
+    fixture.componentRef.setInput('prefix', 'test-gallery');
+    fixture.componentRef.setInput('label', 'Imagens');
+    fixture.componentRef.setInput('urls', ['https://example.test/first.png', 'https://example.test/second.png']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    const gallery = fixture.componentInstance;
+    expect(gallery.preview(gallery.urls()[0])).toBeTrue();
+    expect(gallery.preview('file:///tmp/photo.png')).toBeFalse();
+    gallery.makeMain(1);
+    gallery.change(1, 'https://example.test/edited.png');
+    gallery.remove(0);
+    expect(gallery.urls()).toEqual(['https://example.test/edited.png']);
   });
 });
 
@@ -63,8 +139,8 @@ describe('ProductForm template', () => {
   let products: jasmine.SpyObj<ProductService>;
 
   beforeEach(async () => {
-    products = jasmine.createSpyObj<ProductService>('ProductService', ['findById']);
-    products.findById.and.returnValue(of());
+    products = jasmine.createSpyObj<ProductService>('ProductService', ['editor']);
+    products.editor.and.returnValue(of());
     await TestBed.configureTestingModule({
       imports: [ProductForm],
       providers: [
@@ -73,6 +149,7 @@ describe('ProductForm template', () => {
           { id: 1, name: 'Canecas', active: true },
         ]) } },
         { provide: ProductService, useValue: products },
+        { provide: SupplierService, useValue: { findAll: () => of([]) } },
         { provide: Router, useValue: {} },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '4' }) } } },
       ],
@@ -82,13 +159,13 @@ describe('ProductForm template', () => {
   it('preserves the new product fields and ignores the order route ID', () => {
     const fixture = TestBed.createComponent(ProductForm);
     fixture.componentRef.setInput('draft', {
-      reference: 'P1', name: 'Produto', basePrice: 10, categoryId: 1,
+      reference: 'P1', name: 'Produto', basePrice: 10, supplierId: 1, categoryId: 1,
     });
     fixture.detectChanges();
-    expect(products.findById).not.toHaveBeenCalled();
+    expect(products.editor).not.toHaveBeenCalled();
     const root: HTMLElement = fixture.nativeElement;
     expect(Array.from(root.querySelectorAll('label'), label => label.htmlFor))
-      .toEqual(['reference', 'name', 'basePrice', 'categoryId']);
+      .toEqual(['reference', 'name', 'basePrice', 'product-supplier', 'categoryId']);
     const padding = getComputedStyle(root.querySelector('.form-card')!);
     expect(parseFloat(padding.paddingLeft)).toBeGreaterThan(0);
     expect(parseFloat(padding.paddingRight)).toBeGreaterThan(0);
@@ -103,10 +180,38 @@ describe('ProductForm template', () => {
     }));
   });
 
+  it('opens a compact table and edits only the selected variation', async () => {
+    products.editor.and.returnValue(of({
+      id: 4, source: 'XBZ', reference: 'CAN', name: 'Caneca', description: null,
+      salePrice: 10, sourcePrice: 8, supplierId: 1, categoryId: 1, imageUrls: [],
+      simpleVariant: null, revision: 'one',
+      variants: [
+        { reference: 'AZUL', color: 'Azul', size: 'M', stock: 5, imageUrls: [], integrated: true },
+        { reference: 'VERDE', color: 'Verde', size: 'P', stock: 2, imageUrls: [] },
+      ],
+    }));
+    const fixture = TestBed.createComponent(ProductForm);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('input#basePrice')).not.toBeNull();
+    expect(root.querySelector('[id^="variant-reference-"]')).toBeNull();
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Editar variações')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelectorAll('tbody tr').length).toBe(2);
+    expect(dialog.querySelector('tbody')?.textContent).toContain('AZUL');
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Editar variação 1"]')!.click();
+    fixture.detectChanges();
+    expect(dialog.querySelector<HTMLInputElement>('#variant-stock-0')?.disabled).toBeTrue();
+    expect(dialog.querySelector('#variant-reference-1')).toBeNull();
+  });
+
   it('loads by route ID and shows description in the full product form', () => {
     const fixture = TestBed.createComponent(ProductForm);
     fixture.detectChanges();
-    expect(products.findById).toHaveBeenCalledOnceWith(4);
+    expect(products.editor).toHaveBeenCalledOnceWith(4);
     expect(fixture.nativeElement.querySelector('textarea#description')).not.toBeNull();
   });
 });

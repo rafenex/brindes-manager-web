@@ -10,9 +10,9 @@ describe('SupplierList', () => {
   const url = '/api/suppliers';
   const active: Supplier = {
     id: 1, name: 'Fornecedor ativo', cnpj: null, phone: null, email: null, website: null,
-    notes: null, integrationType: 'MANUAL', active: true, createdAt: '2026-12-01T12:00:00', updatedAt: null,
+    notes: null, integrationType: 'MANUAL', active: true, hasProducts: false, createdAt: '2026-12-01T12:00:00', updatedAt: null,
   };
-  const inactive: Supplier = { ...active, id: 2, name: 'Fornecedor inativo', integrationType: 'XBZ', active: false };
+  const inactive: Supplier = { ...active, id: 2, name: 'Fornecedor inativo', integrationType: 'MANUAL', active: false };
   let fixture: ComponentFixture<SupplierList>;
   let http: HttpTestingController;
   let messages: MessageService;
