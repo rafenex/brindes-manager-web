@@ -1,0 +1,140 @@
+<section class="notifications-page">
+  <header class="page-header">
+    <div>
+      <h1>Central de Notificações</h1>
+      <p class="subtitle">
+        Acompanhe novos orçamentos, alertas de estoque de produtos publicados, remoções do catálogo XBZ e problemas nas integrações.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <p-button
+        label="Marcar todas como lidas"
+        icon="pi pi-check-circle"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="unreadCount === 0 || loading"
+        (onClick)="markAllRead()"
+      />
+    </div>
+  </header>
+
+  <div class="filters-bar">
+    <div class="category-filters" role="group" aria-label="Filtrar por categoria">
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="selectedCategory === null"
+        (click)="selectCategory(null)"
+      >
+        Todas
+      </button>
+      @for (cat of categories; track cat.value) {
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active]="selectedCategory === cat.value"
+          (click)="selectCategory(cat.value)"
+        >
+          <i class="pi" [ngClass]="cat.icon" aria-hidden="true"></i>
+          {{ cat.label }}
+        </button>
+      }
+    </div>
+
+    <div class="status-filters" role="group" aria-label="Filtrar por leitura">
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="!unreadOnly"
+        (click)="setUnreadOnly(false)"
+      >
+        Todas
+      </button>
+      <button
+        type="button"
+        class="filter-chip"
+        [class.active]="unreadOnly"
+        (click)="setUnreadOnly(true)"
+      >
+        Não lidas ({{ unreadCount }})
+      </button>
+    </div>
+  </div>
+
+  @if (loading) {
+    <div class="state-card">Carregando notificações...</div>
+  } @else if (items.length === 0) {
+    <div class="state-card">
+      <i class="pi pi-bell-slash" aria-hidden="true"></i>
+      <p>Nenhuma notificação encontrada para os filtros selecionados.</p>
+    </div>
+  } @else {
+    <div class="notifications-list">
+      @for (item of items; track item.id) {
+        <article
+          class="notification-card"
+          [class.unread]="!item.read"
+          [class.clickable]="canNavigate(item)"
+          (click)="canNavigate(item) && openItem(item)"
+        >
+          <div class="card-main">
+            <div class="card-meta">
+              <span class="category-badge">
+                <i class="pi" [ngClass]="notificationService.categoryIcon(item.category)" aria-hidden="true"></i>
+                {{ notificationService.categoryLabel(item.category) }}
+              </span>
+              <p-tag
+                [value]="notificationService.severityLabel(item.severity)"
+                [severity]="notificationService.severityTag(item.severity)"
+              />
+              @if (!item.read) {
+                <span class="unread-dot" aria-label="Não lida">Não lida</span>
+              }
+              <time class="timestamp">{{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time>
+            </div>
+
+            <h2 class="card-title">{{ item.title }}</h2>
+            <p class="card-message">{{ item.message }}</p>
+
+            @if (item.adminOnlyAction && !authService.isAdmin()) {
+              <p class="admin-only-hint">
+                Aviso operacional para ciência. Apenas administradores podem acessar a configuração de integrações.
+              </p>
+            }
+          </div>
+
+          <div class="card-actions">
+            @if (canNavigate(item)) {
+              <p-button
+                label="Abrir"
+                icon="pi pi-external-link"
+                size="small"
+                [text]="true"
+                (onClick)="openItem(item); $event.stopPropagation()"
+              />
+            }
+            <p-button
+              [label]="item.read ? 'Marcar como não lida' : 'Marcar como lida'"
+              [icon]="item.read ? 'pi pi-envelope' : 'pi pi-check'"
+              severity="secondary"
+              size="small"
+              [text]="true"
+              (onClick)="toggleRead(item, $event)"
+            />
+          </div>
+        </article>
+      }
+    </div>
+
+    @if (totalElements > size) {
+      <p-paginator
+        [rows]="size"
+        [totalRecords]="totalElements"
+        [first]="page * size"
+        [rowsPerPageOptions]="[10, 20, 50]"
+        (onPageChange)="onPageChange($event)"
+      />
+    }
+  }
+</section>
