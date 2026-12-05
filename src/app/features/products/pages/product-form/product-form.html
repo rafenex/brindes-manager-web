@@ -223,7 +223,11 @@
               (input)="onSeoFieldEdited('slug')"
             />
             @if (seoSlugLocked) {
-              <small>URL protegida automaticamente porque este produto já está publicado na Loja Integrada.</small>
+              @if (form.controls.seoSlug.value) {
+                <small>URL real publicada na Loja Integrada, bloqueada para edição para preservar a indexação.</small>
+              } @else {
+                <small>URL real preservada na Loja Integrada (bloqueada para edição; será exibida após a próxima atualização na loja).</small>
+              }
             } @else if (form.controls.seoSlug.invalid && form.controls.seoSlug.touched) {
               <small class="seo-alert" role="alert">Use apenas letras minúsculas sem acento, números e hífens.</small>
             } @else {

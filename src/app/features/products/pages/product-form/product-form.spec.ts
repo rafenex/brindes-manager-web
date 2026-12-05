@@ -313,4 +313,27 @@ describe('ProductForm SEO optimization', () => {
     form.form.controls.seoTitle.setValue('A'.repeat(71));
     expect(form.form.controls.seoTitle.invalid).toBeTrue();
   });
+
+  it('auto-fills SEO fields and live preview immediately on open without clicking generate', () => {
+    products.editor.and.returnValue(of({
+      id: 20, reference: 'SQUEEZE-10', name: 'Squeeze Alumínio 600ml', description: 'Squeeze leve',
+      salePrice: 35, sourcePrice: 18, supplierId: 1, categoryId: 1, source: 'XBZ',
+      imageUrls: [], simpleVariant: null, revision: 'rev-2', variants: [],
+      seoTitle: 'Squeeze Alumínio 600ml Personalizado - SQUEEZE-10',
+      seoDescription: 'Squeeze Alumínio 600ml personalizado, ideal para brindes corporativos. Solicite seu orçamento!',
+      seoSlug: 'squeeze-aluminio-600ml-squeeze-10',
+      seoTitleCustom: false, seoDescriptionCustom: false, seoSlugCustom: false,
+      seoSlugLocked: false,
+    }));
+
+    form.productId = 20;
+    form.loadProduct();
+
+    expect(products.suggestSeo).not.toHaveBeenCalled();
+    expect(form.form.controls.seoTitle.value).toBe('Squeeze Alumínio 600ml Personalizado - SQUEEZE-10');
+    expect(form.form.controls.seoSlug.value).toBe('squeeze-aluminio-600ml-squeeze-10');
+    expect(form.seoPreviewTitle).toBe('Squeeze Alumínio 600ml Personalizado - SQUEEZE-10');
+    expect(form.seoTitleCustom).toBeFalse();
+    expect(form.seoSlugLocked).toBeFalse();
+  });
 });
