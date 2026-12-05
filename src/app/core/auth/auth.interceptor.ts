@@ -14,7 +14,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const isAuthRequest =
     req.url.includes('/api/auth/login') ||
-    req.url.includes('/api/auth/register');
+    req.url.includes('/api/auth/register') ||
+    req.url.includes('/api/auth/invitations/');
 
   if (isAuthRequest) {
     return next(req);

@@ -19,6 +19,19 @@ export interface CreateUserRequest extends UpdateUserRequest {
   password: string;
 }
 
+export interface Invitation {
+  id: number;
+  email: string;
+  companyId: number;
+  companyName: string;
+  role: string;
+  status: string;
+  expired: boolean;
+  createdAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -46,5 +59,17 @@ export class UserService {
 
   create(request: CreateUserRequest): Observable<User> {
     return this.http.post<User>(this.apiUrl, request);
+  }
+
+  listInvitations(): Observable<Invitation[]> {
+    return this.http.get<Invitation[]>(`${this.apiUrl}/invitations`);
+  }
+
+  inviteUser(email: string): Observable<Invitation> {
+    return this.http.post<Invitation>(`${this.apiUrl}/invitations`, { email });
+  }
+
+  resendInvitation(invitationId: number): Observable<Invitation> {
+    return this.http.post<Invitation>(`${this.apiUrl}/invitations/${invitationId}/resend`, {});
   }
 }

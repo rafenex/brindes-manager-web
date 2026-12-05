@@ -45,6 +45,7 @@ export class UserForm implements OnInit {
 
   ngOnInit(): void {
     if (this.userId === null) {
+      this.router.navigate(['/users']);
       return;
     }
     this.form.controls.password.disable();
