@@ -92,7 +92,7 @@
 .col-markup { min-width: 7rem; }
 .col-stock { min-width: 7.5rem; }
 .col-supplier { min-width: 8.5rem; }
-.col-actions { min-width: 11.5rem; &.compact-actions { min-width: 5rem; } }
+.col-actions { width: 13rem; min-width: 13rem; &.compact-actions { width: 5rem; min-width: 5rem; } }
 
 .product-name { overflow-wrap: break-word; }
 .product-title { font-weight: 600; line-height: 1.3; }
@@ -117,7 +117,8 @@
 .right { text-align: right; white-space: nowrap; }
 .status, .empty { color: var(--app-muted); }
 .empty { text-align: center; padding: 1.5rem .5rem; }
-.inactive { opacity: .75; }
+.inactive > td:not(.col-actions) { opacity: .75; }
+.inactive > td.col-actions .row-actions { opacity: .75; }
 
 .source {
   display: inline-flex;
@@ -300,16 +301,34 @@
   font-size: 0.875rem;
 }
 
-th.col-actions,
-td.col-actions {
-  position: sticky;
-  right: 0;
-  z-index: 2;
-  background: var(--surface-card);
-  box-shadow: -4px 0 8px -4px rgba(0, 0, 0, 0.12);
+:host ::ng-deep .table-scroll .p-datatable-table-container {
+  overflow: visible;
 }
 
-th.col-actions {
-  z-index: 3;
-  background: var(--surface-ground);
+:host ::ng-deep .table-scroll .p-datatable-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+:host ::ng-deep .table-scroll .p-datatable-thead > tr > th.col-actions,
+:host ::ng-deep .table-scroll .p-datatable-tbody > tr > td.col-actions {
+  position: sticky;
+  right: 0;
+  border-left: 1px solid var(--app-border);
+  box-shadow: -6px 0 10px -6px rgb(0 0 0 / 18%);
+  background-clip: padding-box;
+}
+
+:host ::ng-deep .table-scroll .p-datatable-thead > tr > th.col-actions {
+  z-index: 4;
+  background: var(--p-datatable-header-cell-background, var(--app-surface-secondary));
+}
+
+:host ::ng-deep .table-scroll .p-datatable-tbody > tr > td.col-actions {
+  z-index: 2;
+  background: var(--p-datatable-row-background, var(--app-surface));
+}
+
+:host ::ng-deep .table-scroll .p-datatable-tbody > tr:hover > td.col-actions {
+  background: var(--p-datatable-row-hover-background, var(--app-hover));
 }
