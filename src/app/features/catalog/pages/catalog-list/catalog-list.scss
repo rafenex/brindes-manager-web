@@ -299,3 +299,17 @@
   background: var(--surface-ground);
   font-size: 0.875rem;
 }
+
+th.col-actions,
+td.col-actions {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--surface-card);
+  box-shadow: -4px 0 8px -4px rgba(0, 0, 0, 0.12);
+}
+
+th.col-actions {
+  z-index: 3;
+  background: var(--surface-ground);
+}
