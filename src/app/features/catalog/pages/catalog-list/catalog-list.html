@@ -409,6 +409,20 @@
           <p-button label="Tentar novamente as falhas" [disabled]="batchBusy()" [loading]="batchAction() === 'retry'" (onClick)="controlBatch('retry')" />
         }
       </div>
+      @if (job.warnings?.length) {
+        <p><strong>Avisos de imagens da Loja Integrada</strong></p>
+        <ul class="batch-issues">
+          @for (warning of job.warnings; track warning.productId) {
+            <li><strong>{{ warning.reference }}</strong>
+              <ul>
+                @for (message of warning.reason.split('\n'); track $index) {
+                  <li>{{ message }}</li>
+                }
+              </ul>
+            </li>
+          }
+        </ul>
+      }
       @if (job.issues.length) {
         <ul class="batch-issues">
           @for (issue of job.issues; track issue.productId) {

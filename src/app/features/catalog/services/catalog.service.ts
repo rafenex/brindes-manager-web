@@ -126,6 +126,7 @@ export interface BatchProgress {
   failed: number;
   canceled: number;
   issues: BatchIssue[];
+  warnings?: BatchIssue[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -156,7 +157,7 @@ export class CatalogService {
 
   publishInStore(id: number, withdraw: boolean) {
     const action = withdraw ? 'retirar' : 'publicar';
-    return this.http.post<unknown>(`/api/catalog/${id}/loja-integrada/${action}`, null);
+    return this.http.post<{ warnings?: string[] } | null>(`/api/catalog/${id}/loja-integrada/${action}`, null);
   }
 
   batchSelection(q: string, source: CatalogSource, priced: CatalogPricingFilter,
