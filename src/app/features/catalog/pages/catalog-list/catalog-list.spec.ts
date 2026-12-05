@@ -187,6 +187,17 @@ describe('CatalogList', () => {
     expect(startBatch).not.toHaveBeenCalled();
     list.confirmBatch();
     expect(startBatch).toHaveBeenCalledOnceWith([1], undefined, 'UPDATE');
+    list.batchJob.update(job => ({
+      ...job!,
+      state: 'DONE',
+      pending: 0,
+      published: 1,
+      warnings: [{ productId: 1, reference: 'CANECA', reason: 'Imagem rejeitada\nAssociação recusada' }],
+    }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Avisos de imagens da Loja Integrada');
+    expect(fixture.nativeElement.textContent).toContain('Imagem rejeitada');
+    expect(fixture.nativeElement.textContent).toContain('Associação recusada');
     expect([...list.batchSelection()]).toEqual([1]);
     list.closeBatch();
   });
@@ -325,7 +336,8 @@ describe('CatalogList', () => {
     const published = { ...manual, publicationStatus: 'PUBLISHED' as const, canWithdraw: true };
     query.and.returnValues(of({ ...page, items: [initial] }), of({ ...page, items: [published] }),
       of({ ...page, items: [{ ...published, publicationStatus: 'WITHDRAWN', canWithdraw: false }] }));
-    publishInStore.and.returnValue(of({}));
+    const warning = 'Imagem rejeitada (CANECA): https://example.test/imagem.jpg';
+    publishInStore.and.returnValues(of({ warnings: [warning] }), of({}));
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     const click = (label: string) => {
@@ -338,6 +350,7 @@ describe('CatalogList', () => {
     expect(publishInStore).toHaveBeenCalledWith(manual.id, false);
     expect(confirm).toHaveBeenCalled();
     expect(host.textContent).toContain('Publicado');
+    expect(messages).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'warn', detail: warning }));
     click('Retirar da loja');
     expect(publishInStore).toHaveBeenCalledWith(manual.id, true);
     expect(host.textContent).toContain('Retirado');

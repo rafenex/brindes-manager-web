@@ -577,8 +577,11 @@ export class CatalogList implements OnInit {
     this.service.publishInStore(product.id, withdraw)
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.publishing.set(null)))
       .subscribe({
-        next: () => {
+        next: result => {
           this.messages.add({ severity: 'success', summary: withdraw ? 'Produto retirado' : 'Produto publicado' });
+          for (const warning of result?.warnings ?? []) {
+            this.messages.add({ severity: 'warn', summary: 'Imagens na Loja Integrada', detail: warning, sticky: true });
+          }
           this.load(this.currentPage);
         },
         error: error => {
