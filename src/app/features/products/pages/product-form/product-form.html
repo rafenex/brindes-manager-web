@@ -142,6 +142,102 @@
           <p-button type="button" label="Editar variações" icon="pi pi-list" [outlined]="true"
             (onClick)="variationsOpen = true" [disabled]="loading || (productId !== null && !productLoaded)" />
         </section>
+
+        <section class="seo-section" aria-label="Otimização SEO">
+          <div class="seo-header">
+            <div>
+              <h2>Otimização SEO</h2>
+              <p>Melhore o título, a descrição e a URL amigável para os buscadores e para a Loja Integrada.</p>
+            </div>
+            <p-button
+              type="button"
+              label="Gerar SEO automaticamente"
+              icon="pi pi-sparkles"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [loading]="generatingSeo"
+              [disabled]="loading || saving || generatingSeo"
+              (onClick)="generateSeo()"
+            />
+          </div>
+
+          @if (seoError) {
+            <p class="seo-alert" role="alert">{{ seoError }}</p>
+          }
+
+          <div class="field">
+            <div class="label-row">
+              <label for="seoTitle">Título SEO</label>
+              <span class="char-counter" [class.over]="seoTitleLength > 70">
+                {{ seoTitleLength }} / 70
+              </span>
+            </div>
+            <input
+              pInputText
+              id="seoTitle"
+              formControlName="seoTitle"
+              maxlength="70"
+              placeholder="Gerado automaticamente com a referência principal no final"
+              (input)="onSeoFieldEdited('title')"
+            />
+            <small>Limite de 70 caracteres. A referência principal é incluída no final para diferenciar produtos semelhantes.</small>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="seoDescription">Meta Description</label>
+              <span class="char-counter" [class.warn]="seoDescriptionOverRecommended" [class.over]="seoDescriptionLength > 320">
+                {{ seoDescriptionLength }} / 160
+              </span>
+            </div>
+            <textarea
+              pTextarea
+              id="seoDescription"
+              formControlName="seoDescription"
+              rows="3"
+              maxlength="320"
+              placeholder="Descrição comercial objetiva para mecanismos de busca"
+              (input)="onSeoFieldEdited('description')"
+            ></textarea>
+            @if (seoDescriptionOverRecommended) {
+              <small class="seo-warn">Recomendado até 160 caracteres para evitar cortes nos resultados de busca (máximo técnico: 320).</small>
+            } @else {
+              <small>Priorize até 160 caracteres destacando diferenciais e chamada para orçamento.</small>
+            }
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="seoSlug">URL amigável (slug)</label>
+              @if (seoSlugLocked) {
+                <span class="slug-locked-badge"><i class="pi pi-lock" aria-hidden="true"></i> Protegida</span>
+              }
+            </div>
+            <input
+              pInputText
+              id="seoSlug"
+              formControlName="seoSlug"
+              maxlength="200"
+              placeholder="ex: caneca-termica-inox-450ml-cn-450"
+              (input)="onSeoFieldEdited('slug')"
+            />
+            @if (seoSlugLocked) {
+              <small>URL protegida automaticamente porque este produto já está publicado na Loja Integrada.</small>
+            } @else if (form.controls.seoSlug.invalid && form.controls.seoSlug.touched) {
+              <small class="seo-alert" role="alert">Use apenas letras minúsculas sem acento, números e hífens.</small>
+            } @else {
+              <small>Use apenas letras minúsculas sem acento, números e hífens (sem espaços ou barras).</small>
+            }
+          </div>
+
+          <div class="seo-preview" aria-label="Prévia do resultado de busca">
+            <span class="preview-label">Prévia do resultado de busca</span>
+            <div class="preview-url">sualoja.com.br/{{ seoPreviewSlug }}</div>
+            <div class="preview-title">{{ seoPreviewTitle }}</div>
+            <p class="preview-description">{{ seoPreviewDescription }}</p>
+          </div>
+        </section>
       }
 
       @if (saveError) {

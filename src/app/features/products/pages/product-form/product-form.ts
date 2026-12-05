@@ -76,6 +76,12 @@ export class ProductForm implements OnInit {
   categoryFilter = '';
   saveError = '';
   categoriesError = '';
+  seoTitleCustom = false;
+  seoDescriptionCustom = false;
+  seoSlugCustom = false;
+  seoSlugLocked = false;
+  generatingSeo = false;
+  seoError = '';
   private categories: CategoryDropdown[] = [];
 
   form;
@@ -114,6 +120,9 @@ export class ProductForm implements OnInit {
       ],
       categoryId: [null as number | string | null, Validators.required],
       supplierId: [null as number | null, Validators.required],
+      seoTitle: ['', Validators.maxLength(70)],
+      seoDescription: ['', Validators.maxLength(320)],
+      seoSlug: ['', [Validators.maxLength(200), Validators.pattern(/^$|^[a-z0-9]+(?:-[a-z0-9]+)*$/)]],
     });
   }
 
@@ -230,6 +239,15 @@ export class ProductForm implements OnInit {
         this.revision = product.revision;
         this.simpleStock = product.simpleVariant?.stock ?? null;
         this.variants = product.variants;
+        this.seoTitleCustom = Boolean(product.seoTitleCustom);
+        this.seoDescriptionCustom = Boolean(product.seoDescriptionCustom);
+        this.seoSlugCustom = Boolean(product.seoSlugCustom);
+        this.seoSlugLocked = Boolean(product.seoSlugLocked);
+        if (this.seoSlugLocked) {
+          this.form.controls.seoSlug.disable({ emitEvent: false });
+        } else {
+          this.form.controls.seoSlug.enable({ emitEvent: false });
+        }
         this.form.patchValue({
           reference: product.reference,
           name: product.name,
@@ -238,6 +256,9 @@ export class ProductForm implements OnInit {
           sourcePrice: product.sourcePrice ?? null,
           categoryId: product.categoryId,
           supplierId: product.supplierId,
+          seoTitle: product.seoTitle ?? '',
+          seoDescription: product.seoDescription ?? '',
+          seoSlug: product.seoSlug ?? '',
         });
         this.productLoaded = true;
 
@@ -285,6 +306,12 @@ export class ProductForm implements OnInit {
       simpleStock: this.simpleStock,
       variants: this.variants.map(({ id, reference, color, size, stock, imageUrls, commercialName }) =>
         ({ id, reference, color, size, stock, imageUrls: this.cleanUrls(imageUrls), commercialName })),
+      seoTitle: (value.seoTitle ?? '').trim() || null,
+      seoDescription: (value.seoDescription ?? '').trim() || null,
+      ...(this.seoSlugLocked ? {} : { seoSlug: (value.seoSlug ?? '').trim() || null }),
+      seoTitleCustom: this.seoTitleCustom,
+      seoDescriptionCustom: this.seoDescriptionCustom,
+      seoSlugCustom: this.seoSlugCustom,
     };
 
     this.saving = true;
@@ -386,6 +413,83 @@ export class ProductForm implements OnInit {
   private cleanUrls(urls: string[]): string[] {
     return urls.map(url => url.trim()).filter(Boolean);
   }
+
+  onSeoFieldEdited(field: 'title' | 'description' | 'slug'): void {
+    if (field === 'title') this.seoTitleCustom = true;
+    if (field === 'description') this.seoDescriptionCustom = true;
+    if (field === 'slug' && !this.seoSlugLocked) this.seoSlugCustom = true;
+  }
+
+  generateSeo(): void {
+    const value = this.form.getRawValue();
+    const reference = (value.reference ?? '').trim();
+    const name = (value.name ?? '').trim();
+    if (!reference && !name) {
+      this.seoError = 'Informe o nome ou a referência do produto antes de gerar o SEO.';
+      return;
+    }
+    this.seoError = '';
+    this.generatingSeo = true;
+    const category = value.categoryId;
+    const colors = Array.from(new Set(
+      this.variants.map(v => (v.color ?? '').trim()).filter(Boolean)
+    ));
+    this.productService.suggestSeo({
+      productId: this.productId,
+      reference,
+      name,
+      description: value.description,
+      categoryId: typeof category === 'number' ? category : null,
+      newCategoryName: typeof category === 'string' ? category : null,
+      colors,
+    }).pipe(finalize(() => this.generatingSeo = false)).subscribe({
+      next: suggestion => {
+        this.form.controls.seoTitle.setValue(suggestion.seoTitle);
+        this.form.controls.seoDescription.setValue(suggestion.seoDescription);
+        this.seoTitleCustom = false;
+        this.seoDescriptionCustom = false;
+        if (!this.seoSlugLocked) {
+          this.form.controls.seoSlug.setValue(suggestion.seoSlug);
+          this.seoSlugCustom = false;
+        }
+      },
+      error: () => {
+        this.seoError = 'Não foi possível gerar a sugestão de SEO agora.';
+      },
+    });
+  }
+
+  get seoTitleLength(): number {
+    return (this.form.controls.seoTitle.value ?? '').trim().length;
+  }
+
+  get seoDescriptionLength(): number {
+    return (this.form.controls.seoDescription.value ?? '').trim().length;
+  }
+
+  get seoDescriptionOverRecommended(): boolean {
+    return this.seoDescriptionLength > 160;
+  }
+
+  get seoPreviewTitle(): string {
+    const seoTitle = (this.form.controls.seoTitle.value ?? '').trim();
+    if (seoTitle) return seoTitle;
+    const name = (this.form.controls.name.value ?? '').trim();
+    const reference = (this.form.controls.reference.value ?? '').trim();
+    if (name && reference) return `${name} - ${reference}`;
+    return name || 'Título SEO do produto';
+  }
+
+  get seoPreviewSlug(): string {
+    const slug = (this.form.controls.seoSlug.value ?? '').trim();
+    return slug || 'url-amigavel-do-produto';
+  }
+
+  get seoPreviewDescription(): string {
+    const desc = (this.form.controls.seoDescription.value ?? '').trim();
+    return desc || 'A meta description do produto aparecerá aqui nos resultados de busca.';
+  }
+
   cancel(): void {
     if (this.draft) {
       this.draftCancelled.emit();
