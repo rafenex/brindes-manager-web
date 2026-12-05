@@ -22,6 +22,27 @@ export interface RegisterRequest {
   password: string;
 }
 
+export interface InvitationMetadata {
+  email: string;
+  companyName: string;
+  role: string;
+  expiresAt: string;
+}
+
+export interface AcceptInvitationRequest {
+  name: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface AcceptInvitationResponse {
+  userId: number;
+  name: string;
+  email: string;
+  role: string;
+  companyName: string;
+}
+
 interface JwtPayload {
   exp: number;
   userId?: number;
@@ -42,6 +63,17 @@ export class AuthService {
 
   login(request: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.apiUrl}/login`, request);
+  }
+
+  getInvitation(token: string): Observable<InvitationMetadata> {
+    return this.http.get<InvitationMetadata>(`${this.apiUrl}/invitations/${encodeURIComponent(token)}`);
+  }
+
+  acceptInvitation(token: string, request: AcceptInvitationRequest): Observable<AcceptInvitationResponse> {
+    return this.http.post<AcceptInvitationResponse>(
+      `${this.apiUrl}/invitations/${encodeURIComponent(token)}/accept`,
+      request
+    );
   }
 
   saveToken(token: string): void {
@@ -79,10 +111,18 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.apiUrl}/register`, request);
   }
 
+  isSuperAdmin(): boolean {
+    const payload = this.getTokenPayload();
+    return payload?.role === 'SUPER_ADMIN';
+  }
+
   isAdmin(): boolean {
     const payload = this.getTokenPayload();
 
-    return payload?.role === 'ADMIN' && this.deniedAdminToken() !== this.getToken();
+    return (
+      (payload?.role === 'ADMIN' || payload?.role === 'SUPER_ADMIN') &&
+      this.deniedAdminToken() !== this.getToken()
+    );
   }
 
   denyAdminForSession(token: string): void {
@@ -122,6 +162,9 @@ export class AuthService {
   getRoleLabel(): string {
     const role = this.getTokenPayload()?.role;
 
+    if (role === 'SUPER_ADMIN') {
+      return 'Super Administrador';
+    }
     return role === 'ADMIN' ? 'Administrador' : 'Usuário';
   }
 }

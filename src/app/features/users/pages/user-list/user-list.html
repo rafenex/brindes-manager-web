@@ -3,17 +3,34 @@
   <div class="page-header">
     <div>
       <h1>Usuários</h1>
-      <p>Gerencie os usuários da sua empresa.</p>
+      <p>Gerencie os usuários da sua empresa e convide novos colaboradores por e-mail.</p>
     </div>
-
-    @if (authService.isAdmin()) {
-      <p-button
-        label="Novo usuário"
-        icon="pi pi-plus"
-        (onClick)="newUser()"
-      />
-    }
   </div>
+
+  @if (authService.isAdmin()) {
+    <section class="invite-card">
+      <h2>Convidar usuário comum</h2>
+      <p class="invite-hint">
+        Informe apenas o e-mail do colaborador. Ele receberá um link individual (válido por 24 horas) para confirmar o e-mail e definir nome e senha de 4 dígitos.
+      </p>
+      <form class="invite-form" (ngSubmit)="inviteUser()">
+        <input
+          pInputText
+          type="email"
+          [formControl]="inviteEmail"
+          placeholder="colaborador@empresa.com"
+          aria-label="E-mail do convidado"
+        />
+        <p-button
+          type="submit"
+          label="Enviar convite"
+          icon="pi pi-send"
+          [loading]="inviting"
+          [disabled]="inviteEmail.invalid || inviting"
+        />
+      </form>
+    </section>
+  }
 
   <div class="table-card">
 
@@ -78,5 +95,51 @@
     </p-table>
 
   </div>
+
+  @if (authService.isAdmin()) {
+    <div class="table-card invitations-card">
+      <h2>Convites enviados</h2>
+      <p-table [value]="invitations" [loading]="loadingInvitations" [paginator]="true" [rows]="5">
+        <ng-template pTemplate="header">
+          <tr>
+            <th>E-mail</th>
+            <th>Perfil</th>
+            <th>Status</th>
+            <th>Expira em</th>
+            <th>Ações</th>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="body" let-invitation>
+          <tr>
+            <td>{{ invitation.email }}</td>
+            <td>Usuário</td>
+            <td>
+              <p-tag [value]="statusLabel(invitation)" [severity]="statusSeverity(invitation)" />
+            </td>
+            <td>{{ invitation.expiresAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>
+              @if (invitation.status !== 'ACCEPTED') {
+                <p-button
+                  label="Reenviar"
+                  icon="pi pi-refresh"
+                  [text]="true"
+                  [loading]="resendingId === invitation.id"
+                  [disabled]="resendingId !== null"
+                  (onClick)="resendInvitation(invitation)"
+                />
+              }
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="5" class="empty">Nenhum convite enviado.</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  }
 
 </div>

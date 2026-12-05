@@ -19,7 +19,10 @@ import { ProductForm } from './features/products/pages/product-form/product-form
 import { OrderList } from './features/orders/pages/order-list/order-list';
 import { OrderForm } from './features/orders/pages/order-form/order-form';
 import { Register } from './features/auth/pages/register/register';
+import { AcceptInvitation } from './features/auth/pages/accept-invitation/accept-invitation';
 import { adminGuard } from './core/auth/admin.guard';
+import { superAdminGuard } from './core/auth/super-admin.guard';
+import { SystemAdmin } from './features/system-admin/pages/system-admin/system-admin';
 import { UserForm } from './features/users/pages/user-form/user-form';
 import { UserList } from './features/users/pages/user-list/user-list';
 import { CompanySettings } from './features/company/pages/company-settings/company-settings';
@@ -52,10 +55,19 @@ export const routes: Routes = [
     component: Register,
   },
   {
+    path: 'convite/:token',
+    component: AcceptInvitation,
+  },
+  {
     path: '',
     component: MainLayout,
     canActivate: [authGuard],
     children: [
+      {
+        path: 'system-admin',
+        component: SystemAdmin,
+        canActivate: [superAdminGuard],
+      },
       {
         path: 'company',
         component: CompanySettings,

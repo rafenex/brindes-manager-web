@@ -19,6 +19,13 @@
     </button>
 
     <nav id="main-menu" class="menu" aria-label="Navegação principal" [class.expanded]="menuOpen">
+      @if (authService.isSuperAdmin()) {
+      <a routerLink="/system-admin" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
+        <i class="pi pi-shield"></i>
+        Administração do Sistema
+      </a>
+      }
+
       @if (authService.isAdmin()) {
       <a routerLink="/users" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-user"></i>

@@ -1,0 +1,164 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Administração do Sistema</h1>
+      <p>Autorize novas empresas e gerencie convites exclusivos para administradores.</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>Autorizar nova empresa e convidar administrador</h2>
+    <form class="inline-form" [formGroup]="companyForm" (ngSubmit)="createCompanyAndInvite()">
+      <div class="field">
+        <label for="companyName">Nome da empresa</label>
+        <input
+          pInputText
+          id="companyName"
+          type="text"
+          formControlName="companyName"
+          placeholder="Ex.: Brindes Express Ltda"
+        />
+      </div>
+
+      <div class="field">
+        <label for="adminEmail">E-mail do primeiro administrador</label>
+        <input
+          pInputText
+          id="adminEmail"
+          type="email"
+          formControlName="adminEmail"
+          placeholder="admin@empresa.com"
+        />
+      </div>
+
+      <p-button
+        type="submit"
+        label="Criar empresa e enviar convite"
+        icon="pi pi-send"
+        [loading]="creatingCompany"
+        [disabled]="companyForm.invalid || creatingCompany"
+      />
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Empresas cadastradas</h2>
+    <p-table [value]="companies" [loading]="loadingCompanies" [paginator]="true" [rows]="10">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Empresa</th>
+          <th>Usuários ativos</th>
+          <th>Convites ADMIN pendentes</th>
+          <th>Criada em</th>
+          <th>Ações</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-company>
+        <tr>
+          <td>{{ company.name }}</td>
+          <td>{{ company.userCount }}</td>
+          <td>{{ company.pendingAdminInvites }}</td>
+          <td>{{ company.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td>
+            <p-button
+              label="Convidar ADMIN"
+              icon="pi pi-envelope"
+              [text]="true"
+              (onClick)="openInviteDialog(company)"
+            />
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="5">Nenhuma empresa cadastrada.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </section>
+
+  <section class="card">
+    <h2>Convites de administradores</h2>
+    <p-table [value]="invitations" [loading]="loadingInvitations" [paginator]="true" [rows]="10">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>E-mail</th>
+          <th>Empresa</th>
+          <th>Status</th>
+          <th>Expira em</th>
+          <th>Ações</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-invitation>
+        <tr>
+          <td>{{ invitation.email }}</td>
+          <td>{{ invitation.companyName }}</td>
+          <td>
+            <p-tag [value]="statusLabel(invitation)" [severity]="statusSeverity(invitation)" />
+          </td>
+          <td>{{ invitation.expiresAt | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td>
+            @if (invitation.status !== 'ACCEPTED') {
+              <p-button
+                label="Reenviar"
+                icon="pi pi-refresh"
+                [text]="true"
+                [loading]="resendingId === invitation.id"
+                [disabled]="resendingId !== null"
+                (onClick)="resendInvitation(invitation)"
+              />
+            }
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="5">Nenhum convite de administrador enviado.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </section>
+</div>
+
+<p-dialog
+  header="Convidar administrador"
+  [(visible)]="inviteDialogVisible"
+  [modal]="true"
+  [style]="{ width: '420px' }"
+>
+  @if (selectedCompany) {
+    <p class="dialog-subtitle">Empresa: <strong>{{ selectedCompany.name }}</strong></p>
+  }
+  <form [formGroup]="inviteAdminForm" (ngSubmit)="sendCompanyAdminInvite()">
+    <div class="field">
+      <label for="dialogAdminEmail">E-mail do administrador</label>
+      <input
+        pInputText
+        id="dialogAdminEmail"
+        type="email"
+        formControlName="email"
+        placeholder="admin@empresa.com"
+      />
+    </div>
+    <div class="dialog-actions">
+      <p-button
+        type="button"
+        label="Cancelar"
+        severity="secondary"
+        [text]="true"
+        (onClick)="inviteDialogVisible = false"
+      />
+      <p-button
+        type="submit"
+        label="Enviar convite"
+        icon="pi pi-send"
+        [loading]="invitingAdmin"
+        [disabled]="inviteAdminForm.invalid || invitingAdmin"
+      />
+    </div>
+  </form>
+</p-dialog>
