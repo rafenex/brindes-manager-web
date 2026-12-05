@@ -14,6 +14,8 @@ import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ThemeService } from '../../core/theme/theme.service';
 import { Company, CompanyService } from '../../features/company/services/company.service';
+import { NotificationBell } from '../../features/notifications/components/notification-bell/notification-bell';
+import { NotificationService } from '../../features/notifications/services/notification.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -23,7 +25,8 @@ import { Company, CompanyService } from '../../features/company/services/company
     RouterLinkActive,
     ButtonModule,
     ToastModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
+    NotificationBell
   ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss'
@@ -38,7 +41,8 @@ export class MainLayout implements OnInit, OnDestroy {
     public readonly authService: AuthService,
     public readonly themeService: ThemeService,
     private readonly router: Router,
-    private readonly companyService: CompanyService
+    private readonly companyService: CompanyService,
+    private readonly notificationService: NotificationService
   ) {
   }
 
@@ -68,6 +72,7 @@ export class MainLayout implements OnInit, OnDestroy {
   }
 
   logout(): void {
+    this.notificationService.resetCount();
     this.authService.logout();
     this.router.navigate(['/login']);
   }

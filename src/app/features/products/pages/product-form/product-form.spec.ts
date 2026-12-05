@@ -256,3 +256,61 @@ describe('ProductForm template', () => {
     expect(fixture.nativeElement.querySelector('textarea#description')).not.toBeNull();
   });
 });
+
+describe('ProductForm SEO optimization', () => {
+  let form: ProductForm;
+  let products: jasmine.SpyObj<ProductService>;
+  let categories: jasmine.SpyObj<CategoryService>;
+
+  beforeEach(() => {
+    products = jasmine.createSpyObj<ProductService>('ProductService', ['saveEditor', 'editor', 'suggestSeo']);
+    categories = jasmine.createSpyObj<CategoryService>('CategoryService', ['findAllDropdown']);
+    categories.findAllDropdown.and.returnValue(of([{ id: 1, name: 'Canecas', active: true }]));
+    TestBed.configureTestingModule({ providers: [{ provide: SupplierService, useValue: {} }] });
+    form = TestBed.runInInjectionContext(() => new ProductForm(new FormBuilder(), products, categories,
+      jasmine.createSpyObj<Router>('Router', ['navigate']),
+      { snapshot: { paramMap: convertToParamMap({}) } } as ActivatedRoute, new FilterService()));
+    form.loadCategories();
+  });
+
+  it('generates SEO suggestions and preserves locked slug for published products', () => {
+    products.editor.and.returnValue(of({
+      id: 12, reference: 'CN-450', name: 'Caneca Térmica 450ml', description: 'Parede dupla',
+      salePrice: 59.9, sourcePrice: 30, supplierId: 1, categoryId: 1, source: 'MANUAL',
+      imageUrls: [], simpleVariant: null, revision: 'rev-1', variants: [],
+      seoTitle: 'Caneca Térmica 450ml Personalizada - CN-450',
+      seoDescription: 'Caneca térmica para brindes corporativos.',
+      seoSlug: 'caneca-termica-450ml-cn-450',
+      seoTitleCustom: false, seoDescriptionCustom: false, seoSlugCustom: false,
+      seoSlugLocked: true,
+    }));
+    products.suggestSeo.and.returnValue(of({
+      seoTitle: 'Caneca Térmica 450ml Personalizada - CN-450',
+      seoDescription: 'Caneca Térmica 450ml personalizada, ideal para brindes corporativos. Solicite seu orçamento!',
+      seoSlug: 'nova-url-sugerida-cn-450',
+    }));
+
+    form.productId = 12;
+    form.loadProduct();
+
+    expect(form.seoSlugLocked).toBeTrue();
+    expect(form.form.controls.seoSlug.disabled).toBeTrue();
+
+    form.generateSeo();
+
+    expect(form.form.controls.seoDescription.value).toContain('Solicite seu orçamento');
+    // Locked published slug must NOT be overwritten by auto-generation
+    expect(form.form.controls.seoSlug.value).toBe('caneca-termica-450ml-cn-450');
+    expect(form.seoPreviewTitle).toContain('CN-450');
+    expect(form.seoPreviewSlug).toBe('caneca-termica-450ml-cn-450');
+  });
+
+  it('flags meta description above 160 chars as recommended warning while allowing up to 320', () => {
+    form.form.controls.seoDescription.setValue('A'.repeat(180));
+    expect(form.seoDescriptionOverRecommended).toBeTrue();
+    expect(form.form.controls.seoDescription.valid).toBeTrue();
+
+    form.form.controls.seoTitle.setValue('A'.repeat(71));
+    expect(form.form.controls.seoTitle.invalid).toBeTrue();
+  });
+});

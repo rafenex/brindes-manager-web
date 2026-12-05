@@ -65,6 +65,12 @@ export interface EditorRequest {
   revision?: string;
   simpleStock: number | null;
   variants: EditorVariant[];
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  seoSlug?: string | null;
+  seoTitleCustom?: boolean;
+  seoDescriptionCustom?: boolean;
+  seoSlugCustom?: boolean;
 }
 
 export interface EditorProduct extends Omit<EditorRequest, 'simpleStock'> {
@@ -73,6 +79,23 @@ export interface EditorProduct extends Omit<EditorRequest, 'simpleStock'> {
   simpleVariant: EditorVariant | null;
   revision: string;
   markupPercent?: number | null;
+  seoSlugLocked?: boolean;
+}
+
+export interface SeoSuggestRequest {
+  productId?: number | null;
+  reference: string;
+  name: string;
+  description?: string | null;
+  categoryId?: number | null;
+  newCategoryName?: string | null;
+  colors?: string[];
+}
+
+export interface SeoSuggestion {
+  seoTitle: string;
+  seoDescription: string;
+  seoSlug: string;
 }
 
 @Injectable({
@@ -91,6 +114,10 @@ export class ProductService {
     return id === null
       ? this.http.post<EditorProduct>(`${this.apiUrl}/editor`, request)
       : this.http.put<EditorProduct>(`${this.apiUrl}/editor/${id}`, request);
+  }
+
+  suggestSeo(request: SeoSuggestRequest): Observable<SeoSuggestion> {
+    return this.http.post<SeoSuggestion>(`${this.apiUrl}/seo/suggest`, request);
   }
 
   findAll(categoryId?: number): Observable<Product[]> {

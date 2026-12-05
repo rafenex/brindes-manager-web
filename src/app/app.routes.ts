@@ -27,6 +27,7 @@ import { SupplierList } from './features/suppliers/pages/supplier-list/supplier-
 import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-form';
 
 import { Integrations } from './features/integrations/integrations';
+import { NotificationList } from './features/notifications/pages/notification-list/notification-list';
 
 export const routes: Routes = [
   {
@@ -83,6 +84,10 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         component: Dashboard,
+      },
+      {
+        path: 'notifications',
+        component: NotificationList,
       },
       {
         path: 'customers/new',

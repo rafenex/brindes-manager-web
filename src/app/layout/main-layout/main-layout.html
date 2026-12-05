@@ -81,6 +81,8 @@
       </div>
 
       <div class="topbar-actions">
+        <app-notification-bell />
+
         <p-button
           [label]="themeService.isDark() ? 'Tema claro' : 'Tema escuro'"
           [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
