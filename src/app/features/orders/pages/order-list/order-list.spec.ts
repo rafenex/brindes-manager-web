@@ -39,12 +39,12 @@ describe('OrderList status Pago', () => {
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
   });
 
-  it('renders the customer company or a dash and omits the order code', () => {
+  it('renders the sequential order number and customer company or a dash', () => {
     service.findAll.and.returnValue(of([
-      { ...order, customerCompanyName: 'Empresa do cliente' },
-      { ...order, id: 2 },
-      { ...order, id: 3, customerCompanyName: null },
-      { ...order, id: 4, customerCompanyName: '   ' },
+      { ...order, code: '000001', customerCompanyName: 'Empresa do cliente' },
+      { ...order, id: 2, code: '000002' },
+      { ...order, id: 3, code: '000003', customerCompanyName: null },
+      { ...order, id: 4, code: '000004', customerCompanyName: '   ' },
     ]));
     TestBed.configureTestingModule({
       imports: [OrderList],
@@ -59,11 +59,12 @@ describe('OrderList status Pago', () => {
     fixture.detectChanges();
     const table: HTMLElement = fixture.nativeElement.querySelector('table');
     const headers = Array.from(table.querySelectorAll('thead th'), cell => cell.textContent?.trim());
-    const customers = Array.from(table.querySelectorAll('tbody tr td:first-child'), cell => cell.textContent?.trim());
-    expect(headers[0]).toBe('Cliente');
-    expect(headers).not.toContain('Código');
+    const numbers = Array.from(table.querySelectorAll('tbody tr td:first-child'), cell => cell.textContent?.trim());
+    const customers = Array.from(table.querySelectorAll('tbody tr td:nth-child(2)'), cell => cell.textContent?.trim());
+    expect(headers[0]).toBe('Número');
+    expect(headers[1]).toBe('Cliente');
+    expect(numbers).toEqual(['000001', '000002', '000003', '000004']);
     expect(customers).toEqual(['Empresa do cliente', '—', '—', '—']);
-    expect(table.textContent).not.toContain(order.code);
     expect(table.textContent).not.toContain('Não lido');
     expect(table.querySelector('.pi-pencil')).toBeNull();
     expect(table.querySelector('.pi-file-edit')).not.toBeNull();

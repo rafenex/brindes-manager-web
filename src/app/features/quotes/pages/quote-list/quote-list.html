@@ -68,7 +68,7 @@
           <td>
             @if (quote.orderId) {
               <p-button
-                [label]="quote.orderCode || ('Pedido #' + quote.orderId)"
+                [label]="quote.orderCode ? ('Pedido #' + quote.orderCode) : ('Pedido #' + quote.orderId)"
                 icon="pi pi-file-edit"
                 severity="secondary"
                 [text]="true"
@@ -133,27 +133,29 @@
   header="Detalhes do orçamento (somente leitura)"
   [(visible)]="detailVisible"
   [modal]="true"
-  [style]="{ width: '760px', maxWidth: '95vw' }"
+  [style]="{ width: '1080px', maxWidth: '96vw' }"
 >
   @if (loadingDetail) {
     <p>Carregando orçamento...</p>
   } @else if (selectedQuote) {
     <div class="detail-body">
       <div class="detail-grid">
-        <div><strong>Assunto:</strong> {{ selectedQuote.subject }}</div>
-        <div><strong>Recebido em:</strong> {{ selectedQuote.receivedAt | date:'dd/MM/yyyy HH:mm' }}</div>
-        <div><strong>Cliente:</strong> {{ selectedQuote.draft.name || '—' }}</div>
-        <div><strong>E-mail:</strong> {{ selectedQuote.draft.email || '—' }}</div>
-        <div><strong>Telefone:</strong> {{ selectedQuote.draft.phone || '—' }}</div>
-        <div><strong>CPF/CNPJ:</strong> {{ selectedQuote.draft.document || '—' }}</div>
-        <div><strong>CEP:</strong> {{ selectedQuote.draft.postalCode || '—' }}</div>
-        <div>
-          <strong>Total informado:</strong>
-          @if (selectedQuote.draft.total !== null && selectedQuote.draft.total !== undefined) {
-            {{ selectedQuote.draft.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-          } @else {
-            —
-          }
+        <div class="detail-item detail-wide"><span class="detail-label">Assunto:</span><span class="detail-value">{{ selectedQuote.subject }}</span></div>
+        <div class="detail-item"><span class="detail-label">Recebido em:</span><span class="detail-value nowrap">{{ selectedQuote.receivedAt | date:'dd/MM/yyyy HH:mm' }}</span></div>
+        <div class="detail-item"><span class="detail-label">Cliente:</span><span class="detail-value">{{ selectedQuote.draft.name || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">E-mail:</span><span class="detail-value">{{ selectedQuote.draft.email || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">Telefone:</span><span class="detail-value nowrap">{{ selectedQuote.draft.phone || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">CPF/CNPJ:</span><span class="detail-value nowrap">{{ selectedQuote.draft.document || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">CEP:</span><span class="detail-value nowrap">{{ selectedQuote.draft.postalCode || '—' }}</span></div>
+        <div class="detail-item">
+          <span class="detail-label">Total informado:</span>
+          <span class="detail-value nowrap">
+            @if (selectedQuote.draft.total !== null && selectedQuote.draft.total !== undefined) {
+              {{ selectedQuote.draft.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+            } @else {
+              —
+            }
+          </span>
         </div>
       </div>
 
@@ -164,31 +166,31 @@
         </div>
       }
 
-      <div>
+      <div class="items-table-wrap">
         <h3>Itens do orçamento</h3>
-        <p-table [value]="selectedQuote.draft.items || []">
+        <p-table [value]="selectedQuote.draft.items || []" styleClass="quote-items-table">
           <ng-template pTemplate="header">
             <tr>
-              <th>Produto</th>
-              <th>SKU</th>
-              <th>Variação</th>
-              <th>Qtd.</th>
-              <th>Preço unit.</th>
-              <th>Subtotal</th>
+              <th class="col-product">Produto</th>
+              <th class="nowrap">SKU</th>
+              <th class="col-variation">Variação</th>
+              <th class="nowrap numeric">Qtd.</th>
+              <th class="nowrap numeric">Preço unit.</th>
+              <th class="nowrap numeric">Subtotal</th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-item>
             <tr>
-              <td>{{ item.name || '—' }}</td>
-              <td>{{ item.sku || '—' }}</td>
-              <td>{{ item.variation || '—' }}</td>
-              <td>{{ item.quantity ?? '—' }}</td>
-              <td>
+              <td class="col-product">{{ item.name || '—' }}</td>
+              <td class="nowrap">{{ item.sku || '—' }}</td>
+              <td class="col-variation">{{ item.variation || '—' }}</td>
+              <td class="nowrap numeric">{{ item.quantity ?? '—' }}</td>
+              <td class="nowrap numeric">
                 @if (item.unitPrice !== null && item.unitPrice !== undefined) {
                   {{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                 }
               </td>
-              <td>
+              <td class="nowrap numeric">
                 @if (item.total !== null && item.total !== undefined) {
                   {{ item.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                 }
@@ -214,7 +216,7 @@
       <div class="detail-footer">
         @if (selectedQuote.orderId) {
           <p-button
-            [label]="'Abrir pedido ' + (selectedQuote.orderCode || ('#' + selectedQuote.orderId))"
+            [label]="selectedQuote.orderCode ? ('Abrir pedido #' + selectedQuote.orderCode) : ('Abrir pedido #' + selectedQuote.orderId)"
             icon="pi pi-file-edit"
             (onClick)="openOrder(selectedQuote.orderId)"
           />
