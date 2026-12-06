@@ -1,12 +1,11 @@
-import { Component, OnInit, Optional } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 
 import { Order, OrderService, OrderStatus, saveOrderPdf } from '../../services/order.service';
@@ -22,7 +21,6 @@ registerLocaleData(localePt, 'pt-BR');
   imports: [
     TableModule,
     ButtonModule,
-    TagModule,
     TooltipModule,
     CurrencyPipe,
     DatePipe,
@@ -40,14 +38,6 @@ export class OrderList implements OnInit {
   loadFailed = false;
   readonly updatingStatus = new Set<number>();
   originFilter = '';
-  view = '';
-  readonly updatingRead = new Set<number>();
-  readonly views = [
-    { label: 'Todos', value: '' },
-    { label: 'Orçamentos', value: 'budgets' },
-    { label: 'Pedidos', value: 'orders' },
-    { label: 'Orçamentos não lidos', value: 'unread' },
-  ];
   readonly origins = [
     { label: 'Todas', value: '' },
     { label: 'Manual', value: 'MANUAL' },
@@ -57,17 +47,11 @@ export class OrderList implements OnInit {
   get filteredOrders(): Order[] {
     return this.orders.filter(order => {
       if (this.originFilter && (order.origin ?? 'MANUAL') !== this.originFilter) return false;
-      switch (this.view) {
-        case 'budgets': return order.status === 'BUDGET';
-        case 'orders': return order.status !== 'BUDGET';
-        case 'unread': return order.origin === 'LOJA_INTEGRADA' && order.unread === true;
-        default: return true;
-      }
+      return true;
     });
   }
 
   private statusesChangedDuringLoad?: Map<number, OrderStatus>;
-  private readChangesDuringLoad?: Map<number, boolean>;
   statusOptions: {
     label: string;
     value: OrderStatus;
@@ -97,25 +81,21 @@ export class OrderList implements OnInit {
       value: 'PAID',
     },
   ];
+
   constructor(
     private readonly orderService: OrderService,
     private readonly router: Router,
     private readonly messageService: MessageService,
     private readonly confirmationService: ConfirmationService,
-    @Optional() private readonly route?: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
-    const view = this.route?.snapshot.queryParamMap.get('view');
-    if (view && this.views.some(option => option.value === view)) this.view = view;
     this.loadOrders();
   }
 
   loadOrders(): void {
     const statusChanges = new Map<number, OrderStatus>();
     this.statusesChangedDuringLoad = statusChanges;
-    const readChanges = new Map<number, boolean>();
-    this.readChangesDuringLoad = readChanges;
     this.loading = true;
     this.loadFailed = false;
 
@@ -124,17 +104,14 @@ export class OrderList implements OnInit {
         if (this.statusesChangedDuringLoad !== statusChanges) return;
         this.orders = orders.map(order => {
           const status = statusChanges.get(order.id);
-          const unread = readChanges.get(order.id);
-          return { ...order, status: status ?? order.status, ...(unread === undefined ? {} : { unread }) };
+          return { ...order, status: status ?? order.status };
         });
         this.statusesChangedDuringLoad = undefined;
-        this.readChangesDuringLoad = undefined;
         this.loading = false;
       },
-      error: (error) => {
+      error: () => {
         if (this.statusesChangedDuringLoad !== statusChanges) return;
         this.statusesChangedDuringLoad = undefined;
-        this.readChangesDuringLoad = undefined;
         this.loadFailed = true;
         this.loading = false;
       },
@@ -147,20 +124,6 @@ export class OrderList implements OnInit {
 
   editOrder(id: number): void {
     this.router.navigate(['/orders', id, 'edit']);
-  }
-
-  toggleUnread(order: Order): void {
-    const id = order.id;
-    if (order.origin !== 'LOJA_INTEGRADA' || this.updatingRead.has(id)) return;
-    const unread = !order.unread;
-    this.updatingRead.add(id);
-    this.orderService.setUnread(id, unread).pipe(finalize(() => this.updatingRead.delete(id))).subscribe({
-      next: () => {
-        this.readChangesDuringLoad?.set(id, unread);
-        this.orders = this.orders.map(current => current.id === id ? { ...current, unread } : current);
-      },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível atualizar a leitura do orçamento' }),
-    });
   }
 
   deleteOrder(id: number): void {
@@ -251,7 +214,7 @@ export class OrderList implements OnInit {
     ).subscribe(({ order, confirmed }) => {
       if (order) {
         this.statusesChangedDuringLoad?.set(id, order.status);
-        this.orders = this.orders.map(current => current.id === id ? { ...order, ...(current.unread === undefined ? {} : { unread: current.unread }) } : current);
+        this.orders = this.orders.map(current => current.id === id ? order : current);
       }
       if (order?.status === status) {
         this.messageService.add({ severity: 'success', summary: 'Sucesso',

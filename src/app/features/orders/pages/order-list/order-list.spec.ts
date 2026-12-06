@@ -64,6 +64,9 @@ describe('OrderList status Pago', () => {
     expect(headers).not.toContain('Código');
     expect(customers).toEqual(['Empresa do cliente', '—', '—', '—']);
     expect(table.textContent).not.toContain(order.code);
+    expect(table.textContent).not.toContain('Não lido');
+    expect(table.querySelector('.pi-pencil')).toBeNull();
+    expect(table.querySelector('.pi-file-edit')).not.toBeNull();
     expect(table.textContent?.replace(/\s+/g, ' ')).toContain('R$ 3.920,00');
   });
 

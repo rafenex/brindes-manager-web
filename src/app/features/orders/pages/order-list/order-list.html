@@ -10,9 +10,6 @@
 
   <div class="table-card">
     <div class="table-toolbar">
-      <label for="order-view">Exibir</label>
-      <p-select inputId="order-view" [options]="views" optionLabel="label" optionValue="value"
-        [(ngModel)]="view" appendTo="body" />
       <label for="order-origin">Origem</label>
       <p-select inputId="order-origin" [options]="origins" optionLabel="label" optionValue="value"
         [(ngModel)]="originFilter" appendTo="body" />
@@ -38,10 +35,9 @@
       </ng-template>
 
       <ng-template pTemplate="body" let-order>
-        <tr [class.unread-order]="order.unread">
+        <tr>
           <td>
             {{ order.customerCompanyName?.trim() || '—' }}
-            @if (order.unread) { <p-tag class="unread-tag" severity="info" value="Não lido" /> }
           </td>
 
           <td class="desktop-only">
@@ -64,35 +60,35 @@
 
           <td class="action-cell">
             <div class="actions">
-              @if (order.origin === 'LOJA_INTEGRADA') {
-                <p-button [icon]="order.unread ? 'pi pi-envelope' : 'pi pi-inbox'"
-                  [ariaLabel]="order.unread ? 'Marcar como lido' : 'Marcar como não lido'"
-                  [pTooltip]="order.unread ? 'Marcar como lido' : 'Marcar como não lido'" tooltipEvent="both"
-                  severity="secondary" [text]="true" [loading]="updatingRead.has(order.id)"
-                  [disabled]="updatingRead.has(order.id)" (onClick)="toggleUnread(order)" />
-              }
-            <p-button
-              icon="pi pi-pencil" ariaLabel="Editar pedido"
-              severity="secondary"
-              [text]="true"
-              (onClick)="editOrder(order.id)"
-            />
+              <p-button
+                icon="pi pi-file-edit"
+                ariaLabel="Abrir pedido"
+                pTooltip="Abrir pedido"
+                tooltipEvent="both"
+                severity="secondary"
+                [text]="true"
+                (onClick)="editOrder(order.id)"
+              />
 
-            <p-button
-              icon="pi pi-file-pdf" ariaLabel="Exportar PDF"
-              severity="secondary"
-              [text]="true"
-              [loading]="downloading.has(order.id)" [disabled]="downloading.has(order.id)"
-              (onClick)="downloadPdf(order.id)"
-            />
+              <p-button
+                icon="pi pi-file-pdf"
+                ariaLabel="Exportar PDF"
+                pTooltip="Exportar PDF"
+                severity="secondary"
+                [text]="true"
+                [loading]="downloading.has(order.id)" [disabled]="downloading.has(order.id)"
+                (onClick)="downloadPdf(order.id)"
+              />
 
-            <p-button
-              icon="pi pi-trash" ariaLabel="Excluir pedido"
-              severity="danger"
-              [text]="true"
-              [loading]="deletingId === order.id" [disabled]="deletingId !== null"
-              (onClick)="deleteOrder(order.id)"
-            />
+              <p-button
+                icon="pi pi-trash"
+                ariaLabel="Excluir pedido"
+                pTooltip="Excluir pedido"
+                severity="danger"
+                [text]="true"
+                [loading]="deletingId === order.id" [disabled]="deletingId !== null"
+                (onClick)="deleteOrder(order.id)"
+              />
             </div>
           </td>
         </tr>

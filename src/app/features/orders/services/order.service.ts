@@ -78,10 +78,6 @@ export class OrderService {
     return this.http.get<Order[]>(this.apiUrl);
   }
 
-  setUnread(id: number, unread: boolean): Observable<void> {
-    return this.http.patch<void>(this.apiUrl + '/' + id + '/unread', { unread });
-  }
-
   original(id: number): Observable<{ original: string }> {
     return this.http.get<{ original: string }>(this.apiUrl + '/imports/original/' + id);
   }

@@ -6,10 +6,11 @@ import { of } from 'rxjs';
 import { CatalogService } from '../../../catalog/services/catalog.service';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { OrderService } from '../../../orders/services/order.service';
+import { QuoteService } from '../../../quotes/services/quote.service';
 import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
-  it('counts catalog products and separates budgets, orders and unread imports', () => {
+  it('counts catalog products, orders and separates quotes and unread quotes linking to /quotes', () => {
     const query = jasmine.createSpy('query').and.returnValue(of({ totalItems: 3707, items: [] }));
     TestBed.configureTestingModule({
       imports: [Dashboard],
@@ -18,10 +19,9 @@ describe('Dashboard', () => {
         { provide: CustomerService, useValue: { findAll: () => of([]) } },
         { provide: OrderService, useValue: { findAll: () => of([
           { status: 'BUDGET', origin: 'MANUAL' },
-          { status: 'BUDGET', origin: 'LOJA_INTEGRADA', unread: true },
-          { status: 'APPROVED', origin: 'LOJA_INTEGRADA', unread: true },
           { status: 'DELIVERED', origin: 'MANUAL' },
-        ]) } }],
+        ]) } },
+        { provide: QuoteService, useValue: { unreadCount: () => of({ unreadCount: 3, totalCount: 5 }) } }],
     });
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
@@ -31,11 +31,13 @@ describe('Dashboard', () => {
     expect(query).toHaveBeenCalledOnceWith(0, 1);
     const view = fixture.componentInstance;
     expect(view.totalProducts).toBe(3707);
-    expect(view.totalBudgets).toBe(2);
+    expect(view.totalBudgets).toBe(5);
     expect(view.totalOrders).toBe(2);
-    expect(view.unreadBudgets).toBe(2);
-    expect(fixture.nativeElement.querySelector('a[href="/orders?view=unread"]')?.textContent)
+    expect(view.unreadBudgets).toBe(3);
+    expect(fixture.nativeElement.querySelector('a[href="/quotes?unreadOnly=true"]')?.textContent)
       .toContain('Orçamentos não lidos');
+    expect(fixture.nativeElement.querySelector('a[href="/quotes"]')?.textContent)
+      .toContain('Orçamentos');
     http.verify();
   });
 });
