@@ -7,6 +7,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { Supplier, SupplierService } from '../../../suppliers/services/supplier.service';
 import { ProductImages } from './product-images';
+import { InstagramPostModal } from '../../components/instagram-post-modal/instagram-post-modal';
+import { ProductSavedPosts } from '../../components/product-saved-posts/product-saved-posts';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -30,6 +32,8 @@ import {
     ReactiveFormsModule,
     FormsModule,
     ProductImages,
+    InstagramPostModal,
+    ProductSavedPosts,
     CurrencyPipe,
     DecimalPipe,
     ButtonModule,
@@ -82,6 +86,8 @@ export class ProductForm implements OnInit {
   seoSlugLocked = false;
   generatingSeo = false;
   seoError = '';
+  instagramPostOpen = false;
+  savedPostsRefresh = 0;
   private categories: CategoryDropdown[] = [];
 
   form;

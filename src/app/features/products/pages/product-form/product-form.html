@@ -3,7 +3,15 @@
     @if (!draft) {
     <div class="header">
       <h1>{{ productId ? 'Editar produto' : 'Novo produto' }}</h1>
-
+      @if (productId) {
+        <p-button
+          type="button"
+          label="Criar post"
+          icon="pi pi-instagram"
+          [outlined]="true"
+          (onClick)="instagramPostOpen = true"
+        />
+      }
     </div>
     }
     @if (loading) {
@@ -269,8 +277,24 @@
         />
       </div>
     </form>
+
+    @if (!draft && productId) {
+      <app-product-saved-posts
+        [productId]="productId"
+        [canEdit]="true"
+        [refreshTrigger]="savedPostsRefresh"
+      />
+    }
   </div>
 </div>
+
+@if (!draft && productId && instagramPostOpen) {
+  <app-instagram-post-modal
+    [productId]="productId"
+    (closed)="instagramPostOpen = false"
+    (postSaved)="savedPostsRefresh = savedPostsRefresh + 1"
+  />
+}
 
 @if (variationsOpen) {
   <p-dialog [header]="variantDraft ? (isNewVariant ? 'Nova variação' : 'Editar variação') : 'Editar variações'"

@@ -247,6 +247,10 @@
                         <p-button type="button" icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true"
                           pTooltip="Editar" tooltipEvent="both" tooltipPosition="top"
                           [ariaLabel]="'Editar ' + (item.name || item.reference)" (onClick)="edit(item)" />
+                        <p-button type="button" icon="pi pi-instagram" severity="secondary" [text]="true" [rounded]="true"
+                          pTooltip="Criar post" tooltipEvent="both" tooltipPosition="top"
+                          [ariaLabel]="'Criar post para ' + (item.name || item.reference)"
+                          (onClick)="instagramPostProductId.set(item.id)" />
                       }
                       @if (isAdmin() && item.source === 'XBZ') {
                         <p-button type="button" icon="pi pi-tag" severity="secondary" [text]="true" [rounded]="true"
@@ -308,7 +312,28 @@
   [style]="{ width: 'min(52rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
   [contentStyle]="{ overflowY: 'auto' }">
   <ng-container *ngTemplateOutlet="variantDetails" />
+  @if (selected(); as product) {
+    @if (canEdit(product)) {
+      <div style="margin-top: 1rem;">
+        <p-button type="button" label="Criar post" icon="pi pi-instagram" [outlined]="true"
+          (onClick)="instagramPostProductId.set(product.id)" />
+      </div>
+    }
+    <app-product-saved-posts
+      [productId]="product.id"
+      [canEdit]="canEdit(product)"
+      [refreshTrigger]="savedPostsRefresh()"
+    />
+  }
 </p-dialog>
+
+@if (instagramPostProductId() !== null) {
+  <app-instagram-post-modal
+    [productId]="instagramPostProductId()"
+    (closed)="instagramPostProductId.set(null)"
+    (postSaved)="savedPostsRefresh.set(savedPostsRefresh() + 1)"
+  />
+}
 
 @if (batchPublicationPreview(); as preview) {
   <p-dialog [header]="operationLabel[preview.operation ?? 'PUBLISH'] + ' selecionados'" [visible]="true" [modal]="true"
