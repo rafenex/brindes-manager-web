@@ -41,40 +41,25 @@
 
     <div class="logo-section">
       <h2>Logo da empresa</h2>
-      @if (logoReading) { <p role="status">Carregando logo…</p> }
+      <p class="logo-hint">Envie uma imagem (JPG, PNG ou WebP até 10 MB) ou informe uma URL externa.</p>
 
-      @if (logoPreviewUrl) {
-        <div class="logo-preview">
-          <img [src]="logoPreviewUrl" alt="Logo da empresa" />
-        </div>
-      }
-
-      <input
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        [disabled]="logoLoading || logoRemoving || logoReading"
-        (change)="onLogoSelected($event)"
+      <app-image-input
+        label="Logo"
+        inputId="company-logo-url"
+        [(url)]="logoUrl"
+        [disabled]="logoLoading || logoRemoving || loading"
+        (uploaded)="onLogoUploaded($event)"
+        (removed)="deleteLogo()"
       />
 
       <div class="logo-actions">
         <p-button
           label="Salvar logo"
-          icon="pi pi-upload"
+          icon="pi pi-check"
           [loading]="logoLoading"
-          [disabled]="!selectedLogo || logoLoading || logoRemoving || logoReading"
-          (onClick)="saveLogo()"
+          [disabled]="!logoUrl.trim() || logoLoading || logoRemoving || loading"
+          (onClick)="saveLogoUrl()"
         />
-
-        @if (logoPreviewUrl && !selectedLogo) {
-          <p-button
-            label="Remover logo"
-            icon="pi pi-trash"
-            severity="danger"
-            [outlined]="true"
-            [loading]="logoRemoving" [disabled]="logoLoading || logoRemoving || logoReading"
-            (onClick)="deleteLogo()"
-          />
-        }
       </div>
     </div>
   </div>
