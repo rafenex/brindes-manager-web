@@ -8,6 +8,7 @@ import { of, throwError } from 'rxjs';
 import { CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../services/product.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
+import { ImageService } from '../../../../shared/services/image.service';
 import { ProductForm } from './product-form';
 import { ProductImages } from './product-images';
 
@@ -119,16 +120,21 @@ describe('ProductForm category selection', () => {
 
 describe('ProductImages', () => {
   it('previews web URLs and preserves the main image order through edits and removals', () => {
-    TestBed.configureTestingModule({ imports: [ProductImages] });
+    const imageService = jasmine.createSpyObj<ImageService>('ImageService', ['upload']);
+    TestBed.configureTestingModule({
+      imports: [ProductImages],
+      providers: [
+        provideNoopAnimations(),
+        { provide: ImageService, useValue: imageService },
+      ],
+    });
     const fixture = TestBed.createComponent(ProductImages);
     fixture.componentRef.setInput('prefix', 'test-gallery');
     fixture.componentRef.setInput('label', 'Imagens');
     fixture.componentRef.setInput('urls', ['https://example.test/first.png', 'https://example.test/second.png']);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('img').length).toBe(2);
     const gallery = fixture.componentInstance;
-    expect(gallery.preview(gallery.urls()[0])).toBeTrue();
-    expect(gallery.preview('file:///tmp/photo.png')).toBeFalse();
     gallery.makeMain(1);
     gallery.change(1, 'https://example.test/edited.png');
     gallery.remove(0);
@@ -150,6 +156,7 @@ describe('ProductForm template', () => {
           { id: 1, name: 'Canecas', active: true },
         ]) } },
         { provide: ProductService, useValue: products },
+        { provide: ImageService, useValue: { upload: () => of() } },
         { provide: SupplierService, useValue: { findAll: () => of([]) } },
         { provide: Router, useValue: {} },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '4' }) } } },

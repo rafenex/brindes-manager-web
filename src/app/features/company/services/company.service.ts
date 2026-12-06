@@ -9,6 +9,7 @@ export interface Company {
   email: string | null;
   phone: string | null;
   hasLogo: boolean;
+  logoUrl?: string | null;
 }
 
 export interface UpdateCompanyRequest {
@@ -34,23 +35,17 @@ export class CompanyService {
     return this.http.put<Company>(this.apiUrl, request);
   }
 
-  updateLogo(file: File): Observable<void> {
+  updateLogoUrl(logoUrl: string): Observable<Company> {
+    return this.http.put<Company>(`${this.apiUrl}/logo`, { logoUrl });
+  }
+
+  updateLogo(file: File): Observable<Company> {
     const formData = new FormData();
     formData.append('file', file);
-
-    return this.http.put<void>(
-      `${this.apiUrl}/logo`,
-      formData
-    );
+    return this.http.put<Company>(`${this.apiUrl}/logo`, formData);
   }
 
   deleteLogo(): Observable<void> {
-    return this.http.delete<void>(
-      `${this.apiUrl}/logo`
-    );
+    return this.http.delete<void>(`${this.apiUrl}/logo`);
   }
-
-  getLogo(): Observable<Blob> {
-  return this.http.get(`${this.apiUrl}/logo`, { responseType: 'blob' });
-}
 }

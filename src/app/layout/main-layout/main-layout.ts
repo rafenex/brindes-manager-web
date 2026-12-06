@@ -50,14 +50,7 @@ export class MainLayout implements OnInit, OnDestroy {
     this.subscriptions.add(this.companyService.findCurrent().subscribe({
       next: company => {
         this.company = company;
-        if (company.hasLogo) {
-          this.subscriptions.add(this.companyService.getLogo().subscribe({
-            next: blob => {
-              this.logoUrl = URL.createObjectURL(blob);
-            },
-            error: () => { /* Keep the gift icon when the logo cannot be loaded. */ }
-          }));
-        }
+        this.logoUrl = company.logoUrl || null;
       },
       error: () => { /* Keep the default branding when company data is unavailable. */ }
     }));
@@ -65,10 +58,7 @@ export class MainLayout implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
-    if (this.logoUrl) {
-      URL.revokeObjectURL(this.logoUrl);
-      this.logoUrl = null;
-    }
+    this.logoUrl = null;
   }
 
   logout(): void {
