@@ -73,6 +73,7 @@ export class OrderForm implements OnInit {
   origin: 'MANUAL' | 'LOJA_INTEGRADA' = 'MANUAL';
   createdAt: string | null = null;
   original = '';
+  orderCode: string | null = null;
   customerMessage: string | null = null;
   originalVisible = false;
   originalLoading = false;
@@ -84,7 +85,7 @@ export class OrderForm implements OnInit {
     if (id === null || this.pdfLoading || this.loading || this.loadFailed || this.saving) return;
     this.pdfLoading = true;
     this.orderService.downloadPdf(id).pipe(finalize(() => this.pdfLoading = false)).subscribe({
-      next: blob => saveOrderPdf(blob, id),
+      next: blob => saveOrderPdf(blob, id, this.orderCode),
       error: () => this.messages?.add({ severity: 'error', summary: 'Não foi possível baixar o PDF' }),
     });
   }
@@ -407,6 +408,7 @@ export class OrderForm implements OnInit {
     this.orderService.findById(this.orderId).subscribe({
       next: (order) => {
         this.origin = order.origin ?? 'MANUAL';
+        this.orderCode = order.code ?? null;
         this.customerMessage = order.customerMessage?.trim() || null;
         this.createdAt = order.createdAt;
         this.form.patchValue({

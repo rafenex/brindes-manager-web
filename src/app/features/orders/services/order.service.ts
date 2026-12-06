@@ -125,11 +125,11 @@ export class OrderService {
   }
 }
 
-export function saveOrderPdf(blob: Blob, id: number): void {
+export function saveOrderPdf(blob: Blob, id: number, code?: string | null): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `pedido-${id}.pdf`;
+  link.download = `pedido-${code || id}.pdf`;
   link.click();
   URL.revokeObjectURL(url);
 }

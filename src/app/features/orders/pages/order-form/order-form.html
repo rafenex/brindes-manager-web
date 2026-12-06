@@ -1,7 +1,7 @@
 <div class="page">
   <div class="form-card">
     <div class="header">
-      <h1>{{ orderId ? 'Editar pedido' : 'Novo pedido' }}</h1>
+      <h1>{{ orderId ? (orderCode ? 'Pedido #' + orderCode : 'Editar pedido') : 'Novo pedido' }}</h1>
 
       <p>
         {{ orderId ? 'Atualize os dados do pedido.' : 'Cadastre um novo pedido.'

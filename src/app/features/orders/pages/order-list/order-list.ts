@@ -229,11 +229,11 @@ export class OrderList implements OnInit {
     });
   }
 
-  downloadPdf(id: number): void {
+  downloadPdf(id: number, code?: string): void {
     if (this.downloading.has(id)) return;
     this.downloading.add(id);
     this.orderService.downloadPdf(id).pipe(finalize(() => this.downloading.delete(id))).subscribe({
-      next: blob => saveOrderPdf(blob, id),
+      next: blob => saveOrderPdf(blob, id, code),
       error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível baixar o PDF' }),
     });
   }
