@@ -409,11 +409,6 @@ export class OrderForm implements OnInit {
         this.origin = order.origin ?? 'MANUAL';
         this.customerMessage = order.customerMessage?.trim() || null;
         this.createdAt = order.createdAt;
-        if (order.origin === 'LOJA_INTEGRADA' && order.unread) {
-          this.orderService.setUnread(order.id, false).subscribe({
-            error: () => this.messages?.add({ severity: 'error', summary: 'Não foi possível marcar o orçamento como lido' }),
-          });
-        }
         this.form.patchValue({
           customerId: order.customerId,
           notes: order.notes ?? '',

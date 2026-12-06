@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 import { CustomerService } from '../../../customers/services/customer.service';
 import { CatalogService } from '../../../catalog/services/catalog.service';
 import { OrderService } from '../../../orders/services/order.service';
+import { QuoteService } from '../../../quotes/services/quote.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -29,7 +30,8 @@ export class Dashboard implements OnInit {
   constructor(
     private customerService: CustomerService,
     private catalog: CatalogService,
-    private orderService: OrderService
+    private orderService: OrderService,
+    private quoteService: QuoteService
   ) {}
 
   ngOnInit(): void {
@@ -46,14 +48,15 @@ export class Dashboard implements OnInit {
     forkJoin({
       customers: this.customerService.findAll(),
       products: this.catalog.query(0, 1),
-      orders: this.orderService.findAll()
+      orders: this.orderService.findAll(),
+      quotes: this.quoteService.unreadCount()
     }).subscribe({
       next: response => {
         this.totalCustomers = response.customers.length;
         this.totalProducts = response.products.totalItems;
-        this.totalBudgets = response.orders.filter(order => order.status === 'BUDGET').length;
-        this.totalOrders = response.orders.length - this.totalBudgets;
-        this.unreadBudgets = response.orders.filter(order => order.origin === 'LOJA_INTEGRADA' && order.unread).length;
+        this.totalOrders = response.orders.length;
+        this.totalBudgets = response.quotes.totalCount;
+        this.unreadBudgets = response.quotes.unreadCount;
 
         this.loading = false;
       },

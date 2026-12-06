@@ -32,7 +32,7 @@
       </div>
     </div>
 
-    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'budgets' }">
+    <a class="card card-link" routerLink="/quotes">
       <span class="pi pi-file" aria-hidden="true"></span>
       <div>
         <small>Orçamentos</small>
@@ -40,7 +40,7 @@
       </div>
     </a>
 
-    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'unread' }">
+    <a class="card card-link" routerLink="/quotes" [queryParams]="{ unreadOnly: 'true' }">
       <span class="pi pi-envelope" aria-hidden="true"></span>
       <div>
         <small>Orçamentos não lidos</small>
@@ -48,7 +48,7 @@
       </div>
     </a>
 
-    <a class="card card-link" routerLink="/orders" [queryParams]="{ view: 'orders' }">
+    <a class="card card-link" routerLink="/orders">
       <span class="pi pi-shopping-cart" aria-hidden="true"></span>
 
       <div>

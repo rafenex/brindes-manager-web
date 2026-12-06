@@ -1,7 +1,7 @@
 import { PublicHome } from './features/public/public-home';
 import { PrivacyPolicy } from './features/public/privacy-policy';
 import { TermsOfService } from './features/public/terms-of-service';
-import { Quotes } from './features/quotes/quotes';
+import { QuoteList } from './features/quotes/pages/quote-list/quote-list';
 import { CatalogList } from './features/catalog/pages/catalog-list/catalog-list';
 import { Routes } from '@angular/router';
 
@@ -167,8 +167,13 @@ export const routes: Routes = [
         component: CatalogList,
       },
       {
+        path: 'quotes',
+        component: QuoteList,
+      },
+      {
         path: 'orders/imports',
-        component: Quotes,
+        redirectTo: 'quotes',
+        pathMatch: 'full',
       },
       {
         path: 'orders/new',
