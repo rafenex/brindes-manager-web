@@ -1,0 +1,72 @@
+<section class="saved-posts-section" aria-label="Posts salvos do produto">
+  <div class="section-header">
+    <div>
+      <h3>Posts salvos</h3>
+      <p>Imagens e legendas salvas para publicação manual no Instagram.</p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="status-text" role="status">
+      <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando posts salvos…
+    </p>
+  } @else if (error()) {
+    <p class="error-text" role="alert">{{ error() }}</p>
+  } @else if (!posts().length) {
+    <p class="empty-text">Nenhum post salvo para este produto ainda.</p>
+  } @else {
+    <div class="saved-posts-grid">
+      @for (post of posts(); track post.id) {
+        <article class="saved-post-card">
+          <div class="post-image-frame">
+            <img [src]="post.imageUrl" [alt]="'Post salvo - ' + post.scenarioName" loading="lazy" />
+          </div>
+          <div class="post-body">
+            <div class="post-meta">
+              <span class="scenario-chip">{{ post.scenarioName }}</span>
+              <span class="post-date">
+                {{ post.createdAt | date:'dd/MM/yyyy HH:mm':undefined:'pt-BR' }}
+                @if (post.createdByName) { · {{ post.createdByName }} }
+              </span>
+            </div>
+            <p class="post-caption">{{ post.caption || 'Sem legenda.' }}</p>
+            <div class="post-actions">
+              <p-button
+                type="button"
+                label="Baixar imagem"
+                icon="pi pi-download"
+                severity="secondary"
+                [outlined]="true"
+                size="small"
+                (onClick)="downloadImage(post)"
+              />
+              <p-button
+                type="button"
+                label="Copiar legenda"
+                icon="pi pi-copy"
+                severity="secondary"
+                [outlined]="true"
+                size="small"
+                [disabled]="!post.caption"
+                (onClick)="copyCaption(post)"
+              />
+              @if (canEdit()) {
+                <p-button
+                  type="button"
+                  label="Excluir"
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  [loading]="deletingId() === post.id"
+                  [disabled]="deletingId() !== null"
+                  (onClick)="confirmDelete(post)"
+                />
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

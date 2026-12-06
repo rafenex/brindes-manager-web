@@ -20,6 +20,8 @@ import { ProductService } from '../../../products/services/product.service';
 import { BatchHistory, BatchOperation, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
+import { InstagramPostModal } from '../../../products/components/instagram-post-modal/instagram-post-modal';
+import { ProductSavedPosts } from '../../../products/components/product-saved-posts/product-saved-posts';
 
 registerLocaleData(localePt, 'pt-BR');
 
@@ -37,7 +39,8 @@ interface CatalogRequest {
 @Component({
   selector: 'app-catalog-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule,
-    DialogModule, InputTextModule, MenuModule, PaginatorModule, SelectModule, TableModule, TooltipModule, CatalogPricingDialog],
+    DialogModule, InputTextModule, MenuModule, PaginatorModule, SelectModule, TableModule, TooltipModule, CatalogPricingDialog,
+    InstagramPostModal, ProductSavedPosts],
   templateUrl: './catalog-list.html',
   styleUrl: './catalog-list.scss',
 })
@@ -81,6 +84,8 @@ export class CatalogList implements OnInit {
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly selected = signal<CatalogProduct | null>(null);
+  readonly instagramPostProductId = signal<number | null>(null);
+  readonly savedPostsRefresh = signal(0);
   readonly publishing = signal<number | null>(null);
   readonly batchSelection = signal<ReadonlySet<number>>(new Set());
   readonly batchItems = signal<CatalogProduct[]>([]);
