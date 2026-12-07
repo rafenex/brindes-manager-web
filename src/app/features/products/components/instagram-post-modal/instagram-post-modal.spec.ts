@@ -209,4 +209,44 @@ describe('InstagramPostModal', () => {
     expect(comp.preview()?.saved).toBeTrue();
     expect(emitSpy).toHaveBeenCalledWith(savedPost);
   });
+
+  it('does not render scenario description paragraph below selector when switching between default and custom scenarios', () => {
+    serviceSpy.getContext.and.returnValue(
+      of({
+        ...sampleContext,
+        scenarios: [
+          ...sampleContext.scenarios,
+          {
+            id: 2,
+            name: 'Clínica · Kit Paciente',
+            description: 'Descrição exclusiva do cenário personalizado da clínica.',
+            isDefault: false,
+          },
+        ],
+      })
+    );
+
+    const fixture = TestBed.createComponent(InstagramPostModal);
+    fixture.componentRef.setInput('productId', 10);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    const getText = () => (fixture.nativeElement.textContent as string) || '';
+
+    // Cenário padrão selecionado inicialmente: descrição não aparece abaixo do seletor
+    expect(comp.selectedScenarioId()).toBe(1);
+    expect(fixture.nativeElement.querySelector('.scenario-preview-desc')).toBeNull();
+    expect(getText()).not.toContain('Corretora presenteia cliente com o brinde na entrega das chaves.');
+
+    // Alterna para cenário personalizado: descrição também não aparece abaixo do seletor
+    comp.selectedScenarioId.set(2);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.scenario-preview-desc')).toBeNull();
+    expect(getText()).not.toContain('Descrição exclusiva do cenário personalizado da clínica.');
+
+    // Ao abrir edição do cenário personalizado, a descrição continua disponível no formulário
+    comp.openEditScenarioForm();
+    fixture.detectChanges();
+    expect(comp.scenarioDescriptionDraft()).toBe('Descrição exclusiva do cenário personalizado da clínica.');
+  });
 });
