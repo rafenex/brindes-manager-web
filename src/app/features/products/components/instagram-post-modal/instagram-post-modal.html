@@ -27,14 +27,14 @@
             <div>
               <strong>Gerações hoje: {{ q.usedToday }}</strong>
               <span class="quota-sub">
-                · Limite diário desativado temporariamente · Geração paga desativada
+                · Limite diário desativado temporariamente
               </span>
             </div>
           } @else {
             <div>
               <strong>Saldo hoje: {{ q.remainingToday }} de {{ q.dailyLimit }} gerações restantes</strong>
               <span class="quota-sub">
-                · Compartilhado por toda a empresa · Renova à meia-noite (horário de Brasília) · Geração paga desativada
+                · Compartilhado por toda a empresa · Renova à meia-noite (horário de Brasília)
               </span>
             </div>
             @if (quotaExhausted()) {
@@ -85,7 +85,7 @@
               placeholder="Ex.: Caneta azul em um estojo aberto, com chaves e contrato ao lado, sobre uma mesa clara."
             ></textarea>
             <small class="field-hint">
-              A descrição gera apenas o fundo e a ambientação. A arte final 4:5 usa a foto real escolhida no catálogo.
+              A cena 4:5 é gerada em uma única imagem preservando o produto da foto escolhida e aplicando a personalização solicitada.
             </small>
           </div>
 
