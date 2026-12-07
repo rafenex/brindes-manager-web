@@ -130,10 +130,6 @@
               </ng-template>
             </p-select>
 
-            @if (selectedScenario(); as currentScenario) {
-              <p class="scenario-preview-desc">{{ currentScenario.description }}</p>
-            }
-
             @if (scenarioFormOpen()) {
               <div class="scenario-form-card">
                 <h4>{{ editingScenarioId() ? 'Editar cenário da empresa' : 'Novo cenário da empresa' }}</h4>
