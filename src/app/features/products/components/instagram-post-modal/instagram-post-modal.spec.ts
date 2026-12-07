@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import {
   InstagramPostContext,
@@ -20,23 +20,17 @@ describe('InstagramPostModal', () => {
     companyName: 'DVR Brindes',
     catalogPhotos: [
       { url: 'https://cdn.test/er143b-main.jpg', label: 'Galeria principal', source: 'PRODUCT_GALLERY' },
-      { url: 'https://cdn.test/er143b-rosa.jpg', label: 'Rosa', source: 'VARIANT' },
+      { url: 'https://cdn.test/er143b-azul.jpg', label: 'Azul', source: 'VARIANT' },
     ],
-    scenarios: [
-      {
-        id: 1,
-        name: 'Imobiliária · Entrega de chaves',
-        description: 'Corretora presenteia cliente com o brinde na entrega das chaves.',
-        isDefault: true,
-      },
-    ],
+    scenarios: [],
     quota: {
-      dailyLimit: 3,
+      dailyLimit: 0,
       usedToday: 0,
-      remainingToday: 3,
+      remainingToday: 2147483647,
       usageDate: '2026-12-06',
       resetsAt: '2026-12-07T00:00:00-03:00',
       paidGenerationEnabled: false,
+      unlimited: true,
     },
   };
 
@@ -46,9 +40,6 @@ describe('InstagramPostModal', () => {
       'generate',
       'regenerateImage',
       'savePost',
-      'createScenario',
-      'updateScenario',
-      'deleteScenario',
     ]);
     serviceSpy.getContext.and.returnValue(of(sampleContext));
 
@@ -57,36 +48,23 @@ describe('InstagramPostModal', () => {
       providers: [
         { provide: InstagramPostService, useValue: serviceSpy },
         MessageService,
-        ConfirmationService,
       ],
     }).compileComponents();
   });
 
-  it('loads context, creates custom scenario selecting it automatically, and generates preview', () => {
+  it('renders only Descreva o post without scenario selector or Adicionar cenario and generates preview for ER143B azul', () => {
     const fixture = TestBed.createComponent(InstagramPostModal);
     fixture.componentRef.setInput('productId', 10);
     fixture.detectChanges();
 
     const comp = fixture.componentInstance;
-    expect(comp.context()?.catalogPhotos.length).toBe(2);
-    expect(comp.quota()?.remainingToday).toBe(3);
+    const text = (fixture.nativeElement.textContent as string) || '';
 
-    serviceSpy.createScenario.and.returnValue(
-      of({
-        id: 99,
-        name: 'Clínica · Kit Paciente',
-        description: 'Recepcionista entrega o brinde ao paciente.',
-        isDefault: false,
-      })
-    );
-
-    comp.openNewScenarioForm();
-    comp.scenarioNameDraft.set('Clínica · Kit Paciente');
-    comp.scenarioDescriptionDraft.set('Recepcionista entrega o brinde ao paciente.');
-    comp.saveScenario();
-
-    expect(comp.selectedScenarioId()).toBe(99);
-    expect(comp.scenarios().some(s => s.id === 99)).toBeTrue();
+    expect(text).toContain('Descreva o post');
+    expect(text).not.toContain('Cenário do post');
+    expect(text).not.toContain('+ Adicionar cenário');
+    expect(comp.quotaUnlimited()).toBeTrue();
+    expect(comp.canGenerate()).toBeFalse(); // exige descrição preenchida
 
     serviceSpy.generate.and.returnValue(
       of({
@@ -94,23 +72,28 @@ describe('InstagramPostModal', () => {
         imageContentType: 'image/jpeg',
         width: 1024,
         height: 1280,
-        caption: 'Peça seu orçamento com DVR Brindes.',
+        caption: 'ER143B azul personalizada para sua marca. Peça orçamento com DVR Brindes.',
         captionGenerated: true,
         captionWarning: null,
-        scenarioId: 99,
-        scenarioName: 'Clínica · Kit Paciente',
-        referenceImageUrl: 'https://cdn.test/er143b-rosa.jpg',
-        quota: { ...sampleContext.quota, usedToday: 1, remainingToday: 2 },
+        scenarioId: 0,
+        scenarioName: 'Post personalizado',
+        referenceImageUrl: 'https://cdn.test/er143b-azul.jpg',
+        quota: { ...sampleContext.quota, usedToday: 1 },
       })
     );
 
-    comp.selectedPhotoUrl.set('https://cdn.test/er143b-rosa.jpg');
-    comp.postDetails.set('Luz natural suave');
+    comp.selectedPhotoUrl.set('https://cdn.test/er143b-azul.jpg');
+    comp.postDescription.set('ER143B azul sobre mesa clara, com chaves e contrato ao lado.');
+    expect(comp.canGenerate()).toBeTrue();
     comp.generate();
 
+    expect(serviceSpy.generate).toHaveBeenCalledWith(10, {
+      referenceImageUrl: 'https://cdn.test/er143b-azul.jpg',
+      postDescription: 'ER143B azul sobre mesa clara, com chaves e contrato ao lado.',
+      postDetails: 'ER143B azul sobre mesa clara, com chaves e contrato ao lado.',
+    });
     expect(comp.preview()?.imageBase64).toBe('AAAA');
-    expect(comp.captionDraft()).toBe('Peça seu orçamento com DVR Brindes.');
-    expect(comp.quota()?.remainingToday).toBe(2);
+    expect(comp.captionDraft()).toBe('ER143B azul personalizada para sua marca. Peça orçamento com DVR Brindes.');
     expect(serviceSpy.savePost).not.toHaveBeenCalled();
   });
 
@@ -120,6 +103,7 @@ describe('InstagramPostModal', () => {
     fixture.detectChanges();
     const comp = fixture.componentInstance;
 
+    comp.postDescription.set('Mesa clara de madeira com luz natural.');
     serviceSpy.generate.and.returnValue(
       of({
         imageBase64: 'IMG_1',
@@ -129,10 +113,10 @@ describe('InstagramPostModal', () => {
         caption: 'Legenda original',
         captionGenerated: true,
         captionWarning: null,
-        scenarioId: 1,
-        scenarioName: 'Imobiliária · Entrega de chaves',
+        scenarioId: 0,
+        scenarioName: 'Post personalizado',
         referenceImageUrl: 'https://cdn.test/er143b-main.jpg',
-        quota: { ...sampleContext.quota, usedToday: 1, remainingToday: 2 },
+        quota: { ...sampleContext.quota, usedToday: 1 },
       })
     );
     comp.generate();
@@ -154,13 +138,12 @@ describe('InstagramPostModal', () => {
         imageContentType: 'image/jpeg',
         width: 1024,
         height: 1280,
-        quota: { ...sampleContext.quota, usedToday: 2, remainingToday: 1 },
+        quota: { ...sampleContext.quota, usedToday: 2 },
       })
     );
     comp.regenerateImage();
     expect(comp.preview()?.imageBase64).toBe('IMG_2');
     expect(comp.captionDraft()).toBe('Legenda editada manualmente');
-    expect(comp.quota()?.remainingToday).toBe(1);
   });
 
   it('shows exact Gemini fallback warning and allows explicit savePost', () => {
@@ -169,6 +152,7 @@ describe('InstagramPostModal', () => {
     fixture.detectChanges();
     const comp = fixture.componentInstance;
 
+    comp.postDescription.set('Mesa clara minimalista.');
     serviceSpy.generate.and.returnValue(
       of({
         imageBase64: 'IMG_OK',
@@ -178,10 +162,10 @@ describe('InstagramPostModal', () => {
         caption: '',
         captionGenerated: false,
         captionWarning: 'Não conseguimos gerar a legenda. Você pode escrevê-la aqui.',
-        scenarioId: 1,
-        scenarioName: 'Imobiliária · Entrega de chaves',
+        scenarioId: 0,
+        scenarioName: 'Post personalizado',
         referenceImageUrl: 'https://cdn.test/er143b-main.jpg',
-        quota: { ...sampleContext.quota, usedToday: 1, remainingToday: 2 },
+        quota: { ...sampleContext.quota, usedToday: 1 },
       })
     );
 
@@ -193,11 +177,11 @@ describe('InstagramPostModal', () => {
       productId: 10,
       imageUrl: 'https://pub.r2.dev/post.jpg',
       caption: 'Minha legenda manual',
-      scenarioName: 'Imobiliária · Entrega de chaves',
+      scenarioName: 'Post personalizado',
       referenceImageUrl: 'https://cdn.test/er143b-main.jpg',
-      postDetails: null,
+      postDetails: 'Mesa clara minimalista.',
       createdByName: 'Rafael',
-      createdAt: '2026-12-06T17:30:00-03:00',
+      createdAt: '2026-12-06T22:45:00-03:00',
     };
     serviceSpy.savePost.and.returnValue(of(savedPost));
     const emitSpy = spyOn(comp.postSaved, 'emit');
@@ -208,45 +192,5 @@ describe('InstagramPostModal', () => {
     expect(serviceSpy.savePost).toHaveBeenCalledTimes(1);
     expect(comp.preview()?.saved).toBeTrue();
     expect(emitSpy).toHaveBeenCalledWith(savedPost);
-  });
-
-  it('does not render scenario description paragraph below selector when switching between default and custom scenarios', () => {
-    serviceSpy.getContext.and.returnValue(
-      of({
-        ...sampleContext,
-        scenarios: [
-          ...sampleContext.scenarios,
-          {
-            id: 2,
-            name: 'Clínica · Kit Paciente',
-            description: 'Descrição exclusiva do cenário personalizado da clínica.',
-            isDefault: false,
-          },
-        ],
-      })
-    );
-
-    const fixture = TestBed.createComponent(InstagramPostModal);
-    fixture.componentRef.setInput('productId', 10);
-    fixture.detectChanges();
-
-    const comp = fixture.componentInstance;
-    const getText = () => (fixture.nativeElement.textContent as string) || '';
-
-    // Cenário padrão selecionado inicialmente: descrição não aparece abaixo do seletor
-    expect(comp.selectedScenarioId()).toBe(1);
-    expect(fixture.nativeElement.querySelector('.scenario-preview-desc')).toBeNull();
-    expect(getText()).not.toContain('Corretora presenteia cliente com o brinde na entrega das chaves.');
-
-    // Alterna para cenário personalizado: descrição também não aparece abaixo do seletor
-    comp.selectedScenarioId.set(2);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.scenario-preview-desc')).toBeNull();
-    expect(getText()).not.toContain('Descrição exclusiva do cenário personalizado da clínica.');
-
-    // Ao abrir edição do cenário personalizado, a descrição continua disponível no formulário
-    comp.openEditScenarioForm();
-    fixture.detectChanges();
-    expect(comp.scenarioDescriptionDraft()).toBe('Descrição exclusiva do cenário personalizado da clínica.');
   });
 });

@@ -22,6 +22,7 @@ export interface InstagramPostQuota {
   usageDate: string;
   resetsAt: string;
   paidGenerationEnabled: boolean;
+  unlimited?: boolean;
 }
 
 export interface InstagramPostContext {
@@ -36,8 +37,9 @@ export interface InstagramPostContext {
 
 export interface GenerateInstagramPostRequest {
   referenceImageUrl: string;
-  scenarioId: number;
+  scenarioId?: number | null;
   postDetails?: string | null;
+  postDescription?: string | null;
 }
 
 export interface GenerateInstagramPostResponse {
@@ -67,7 +69,7 @@ export interface SaveInstagramPostRequest {
   imageContentType: string;
   caption: string;
   scenarioId?: number | null;
-  scenarioName: string;
+  scenarioName?: string | null;
   referenceImageUrl: string;
   postDetails?: string | null;
 }
