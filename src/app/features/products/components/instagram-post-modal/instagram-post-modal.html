@@ -10,7 +10,7 @@
 >
   @if (loadingContext()) {
     <p class="status-banner" role="status">
-      <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando fotos do catálogo, cenários e saldo…
+      <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando fotos do catálogo e informações do produto…
     </p>
   } @else if (contextError()) {
     <div class="alert error" role="alert">
@@ -22,17 +22,26 @@
   } @else if (context(); as ctx) {
     <div class="studio-layout">
       @if (quota(); as q) {
-        <div class="quota-bar" [class.exhausted]="q.remainingToday <= 0" role="status">
-          <div>
-            <strong>Saldo hoje: {{ q.remainingToday }} de {{ q.dailyLimit }} gerações restantes</strong>
-            <span class="quota-sub">
-              · Compartilhado por toda a empresa · Renova à meia-noite (horário de Brasília) · Geração paga desativada
-            </span>
-          </div>
-          @if (q.remainingToday <= 0) {
-            <p class="quota-limit-msg">
-              Limite diário de {{ q.dailyLimit }} imagens da empresa atingido. Você ainda pode editar legendas, baixar, copiar e salvar posts já gerados.
-            </p>
+        <div class="quota-bar" [class.exhausted]="quotaExhausted()" role="status">
+          @if (quotaUnlimited()) {
+            <div>
+              <strong>Gerações hoje: {{ q.usedToday }}</strong>
+              <span class="quota-sub">
+                · Limite diário desativado temporariamente · Geração paga desativada
+              </span>
+            </div>
+          } @else {
+            <div>
+              <strong>Saldo hoje: {{ q.remainingToday }} de {{ q.dailyLimit }} gerações restantes</strong>
+              <span class="quota-sub">
+                · Compartilhado por toda a empresa · Renova à meia-noite (horário de Brasília) · Geração paga desativada
+              </span>
+            </div>
+            @if (quotaExhausted()) {
+              <p class="quota-limit-msg">
+                Limite diário de {{ q.dailyLimit }} imagens da empresa atingido. Você ainda pode editar legendas, baixar, copiar e salvar posts já gerados.
+              </p>
+            }
           }
         </div>
       }
@@ -65,135 +74,19 @@
           </div>
 
           <div class="field-group">
-            <div class="label-row">
-              <label class="field-label" for="instagram-scenario-select">2. Cenário do post</label>
-              <div class="scenario-toolbar">
-                <p-button
-                  type="button"
-                  label="+ Adicionar cenário"
-                  [text]="true"
-                  size="small"
-                  (onClick)="openNewScenarioForm()"
-                />
-                @if (selectedScenario(); as currentScenario) {
-                  @if (!currentScenario.isDefault) {
-                    <p-button
-                      type="button"
-                      icon="pi pi-pencil"
-                      [text]="true"
-                      size="small"
-                      ariaLabel="Editar cenário personalizado"
-                      (onClick)="openEditScenarioForm()"
-                    />
-                    <p-button
-                      type="button"
-                      icon="pi pi-trash"
-                      severity="danger"
-                      [text]="true"
-                      size="small"
-                      ariaLabel="Excluir cenário personalizado"
-                      [loading]="deletingScenario()"
-                      (onClick)="confirmDeleteScenario()"
-                    />
-                  }
-                }
-              </div>
-            </div>
-
-            <p-select
-              inputId="instagram-scenario-select"
-              [options]="scenarios()"
-              optionLabel="name"
-              optionValue="id"
-              [ngModel]="selectedScenarioId()"
-              (ngModelChange)="selectedScenarioId.set($event)"
-              placeholder="Selecione um cenário"
-              appendTo="body"
-              styleClass="w-full"
-            >
-              <ng-template #item let-scenario>
-                <div class="scenario-option-item">
-                  <span>{{ scenario.name }}</span>
-                  <small>{{ scenario.isDefault ? 'Padrão' : 'Da empresa' }}</small>
-                </div>
-              </ng-template>
-              <ng-template #footer>
-                <div class="select-footer">
-                  <p-button
-                    type="button"
-                    label="+ Adicionar cenário"
-                    [text]="true"
-                    size="small"
-                    (onClick)="openNewScenarioForm()"
-                  />
-                </div>
-              </ng-template>
-            </p-select>
-
-            @if (scenarioFormOpen()) {
-              <div class="scenario-form-card">
-                <h4>{{ editingScenarioId() ? 'Editar cenário da empresa' : 'Novo cenário da empresa' }}</h4>
-                <div class="sub-field">
-                  <label for="scenario-name-input">Nome do cenário *</label>
-                  <input
-                    pInputText
-                    id="scenario-name-input"
-                    [ngModel]="scenarioNameDraft()"
-                    (ngModelChange)="scenarioNameDraft.set($event)"
-                    maxlength="120"
-                    placeholder="Ex.: Clínica Odontológica · Kit Paciente"
-                  />
-                </div>
-                <div class="sub-field">
-                  <label for="scenario-desc-input">Descrição da cena *</label>
-                  <textarea
-                    pTextarea
-                    id="scenario-desc-input"
-                    rows="3"
-                    [ngModel]="scenarioDescriptionDraft()"
-                    (ngModelChange)="scenarioDescriptionDraft.set($event)"
-                    maxlength="1000"
-                    placeholder="Descreva o ambiente e como o produto aparece na cena."
-                  ></textarea>
-                </div>
-                @if (scenarioError()) {
-                  <p class="inline-error" role="alert">{{ scenarioError() }}</p>
-                }
-                <div class="scenario-form-actions">
-                  <p-button
-                    type="button"
-                    label="Cancelar"
-                    severity="secondary"
-                    [text]="true"
-                    size="small"
-                    [disabled]="savingScenario()"
-                    (onClick)="cancelScenarioForm()"
-                  />
-                  <p-button
-                    type="button"
-                    label="Salvar cenário"
-                    icon="pi pi-check"
-                    size="small"
-                    [loading]="savingScenario()"
-                    (onClick)="saveScenario()"
-                  />
-                </div>
-              </div>
-            }
-          </div>
-
-          <div class="field-group">
-            <label class="field-label" for="instagram-post-details">3. Detalhes do post (opcional)</label>
+            <label class="field-label" for="instagram-post-description">2. Descreva o post</label>
             <textarea
               pTextarea
-              id="instagram-post-details"
-              rows="3"
-              [ngModel]="postDetails()"
-              (ngModelChange)="postDetails.set($event)"
+              id="instagram-post-description"
+              rows="4"
+              [ngModel]="postDescription()"
+              (ngModelChange)="postDescription.set($event)"
               maxlength="500"
-              placeholder="Ex.: Destacar gravação a laser discreta, ambiente bem iluminado…"
+              placeholder="Ex.: Caneta azul em um estojo aberto, com chaves e contrato ao lado, sobre uma mesa clara."
             ></textarea>
-            <small class="field-hint">Válido apenas para a geração atual. Não altera o cenário salvo.</small>
+            <small class="field-hint">
+              A descrição gera apenas o fundo e a ambientação. A arte final 4:5 usa a foto real escolhida no catálogo.
+            </small>
           </div>
 
           @if (generationError()) {
@@ -217,7 +110,7 @@
           @if (!preview()) {
             <div class="preview-placeholder">
               <i class="pi pi-image" aria-hidden="true"></i>
-              <p>Escolha uma foto do catálogo, selecione o cenário e clique em <strong>Gerar post</strong>.</p>
+              <p>Escolha uma foto do catálogo, preencha <strong>Descreva o post</strong> e clique em <strong>Gerar post</strong>.</p>
               <small>A imagem só é enviada ao R2 se você clicar em <strong>Salvar post</strong>.</small>
             </div>
           } @else {
@@ -249,7 +142,7 @@
                 severity="secondary"
                 [outlined]="true"
                 [loading]="regeneratingImage()"
-                [disabled]="quotaExhausted() || generating() || regeneratingImage() || savingPost()"
+                [disabled]="quotaExhausted() || generating() || regeneratingImage() || savingPost() || !postDescription().trim()"
                 (onClick)="regenerateImage()"
               />
               <p-button
