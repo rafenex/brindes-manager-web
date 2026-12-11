@@ -1,3 +1,6 @@
+@for (warning of warnings; track warning) {
+  <p role="status">{{ warning }}</p>
+}
 <div class="dashboard">
   <header class="header">
     <div>
@@ -6,13 +9,17 @@
     </div>
   </header>
 
-  <section class="cards">
+  @if (loading) {
+    <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando indicadores…</p>
+  }
+  @if (loadFailed) { <p role="alert">Não foi possível carregar os indicadores.</p> }
+  <section class="cards" [attr.aria-busy]="loading">
     <div class="card">
       <span class="pi pi-users"></span>
 
       <div>
         <small>Clientes</small>
-        {{ loading ? '...' : totalCustomers }}
+        <strong>{{ loading || loadFailed ? '—' : totalCustomers }}</strong>
       </div>
     </div>
 
@@ -21,17 +28,241 @@
 
       <div>
         <small>Produtos</small>
-        {{ loading ? '...' : totalProducts }}
+        <strong>{{ loading || loadFailed ? '—' : totalProducts }}</strong>
       </div>
     </div>
 
-    <div class="card">
-      <span class="pi pi-shopping-cart"></span>
+    <a class="card card-link" routerLink="/quotes">
+      <span class="pi pi-file" aria-hidden="true"></span>
+      <div>
+        <small>Orçamentos</small>
+        <strong>{{ loading || loadFailed ? '—' : totalBudgets }}</strong>
+      </div>
+    </a>
+
+    <a class="card card-link" routerLink="/quotes" [queryParams]="{ unreadOnly: 'true' }">
+      <span class="pi pi-envelope" aria-hidden="true"></span>
+      <div>
+        <small>Orçamentos não lidos</small>
+        <strong>{{ loading || loadFailed ? '—' : unreadBudgets }}</strong>
+      </div>
+    </a>
+
+    <a class="card card-link" routerLink="/orders">
+      <span class="pi pi-shopping-cart" aria-hidden="true"></span>
 
       <div>
         <small>Pedidos</small>
-        <strong> {{ loading ? '...' : totalOrders }} </strong>
+        <strong> {{ loading || loadFailed ? '—' : totalOrders }} </strong>
+      </div>
+    </a>
+
+    <div class="card card-overdue">
+      <span class="pi pi-clock" aria-hidden="true"></span>
+      <div>
+        <small>Retornos atrasados</small>
+        <strong>{{ loading || loadFailed ? '—' : overdueFollowUps.length }}</strong>
+      </div>
+    </div>
+
+    <div class="card card-today">
+      <span class="pi pi-calendar" aria-hidden="true"></span>
+      <div>
+        <small>Retornos de hoje</small>
+        <strong>{{ loading || loadFailed ? '—' : todayFollowUps.length }}</strong>
       </div>
     </div>
   </section>
+
+  @if (!loading && !loadFailed) {
+    <section class="follow-ups-section" aria-label="Acompanhamento de orçamentos">
+      <div class="follow-ups-header">
+        <h2>Acompanhamento de orçamentos</h2>
+        <p>Retornos pendentes de hoje e atrasados da sua empresa.</p>
+      </div>
+
+      @if (followUpError) {
+        <p class="follow-up-error" role="alert">{{ followUpError }}</p>
+      }
+
+      <div class="follow-ups-grid">
+        <div class="follow-up-panel panel-overdue">
+          <div class="panel-title">
+            <h3>Retornos atrasados</h3>
+            <span class="count-pill overdue">{{ overdueFollowUps.length }}</span>
+          </div>
+
+          @for (item of overdueFollowUps; track item.orderId) {
+            <article class="follow-up-card">
+              <div class="follow-up-info">
+                <div class="follow-up-top">
+                  <a class="order-link" [routerLink]="['/orders', item.orderId, 'edit']">
+                    Orçamento #{{ item.orderCode }}
+                  </a>
+                  <span class="date-tag overdue">Retorno: {{ item.followUpDate | date:'dd/MM/yyyy' }}</span>
+                </div>
+                <div class="follow-up-customer">
+                  <a [routerLink]="['/customers', item.customerId, 'edit']">
+                    {{ item.customerCompanyName || item.customerName }}
+                  </a>
+                  @if (item.customerPhone) {
+                    <span class="phone-text">· {{ item.customerPhone }}</span>
+                  }
+                </div>
+                @if (item.totalAmount !== null) {
+                  <small class="amount-text">{{ item.totalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</small>
+                }
+              </div>
+              <div class="follow-up-actions">
+                @if (whatsAppUrl(item); as waUrl) {
+                  <a
+                    class="whatsapp-link"
+                    [href]="waUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <i class="pi pi-whatsapp" aria-hidden="true"></i>
+                    Abrir no WhatsApp
+                  </a>
+                }
+                <p-button
+                  type="button"
+                  label="Reagendar"
+                  icon="pi pi-calendar"
+                  severity="secondary"
+                  [outlined]="true"
+                  size="small"
+                  [disabled]="followUpBusyId === item.orderId"
+                  (onClick)="openReschedule(item)"
+                />
+                <p-button
+                  type="button"
+                  label="Concluir"
+                  icon="pi pi-check"
+                  severity="success"
+                  [outlined]="true"
+                  size="small"
+                  [loading]="followUpBusyId === item.orderId"
+                  [disabled]="followUpBusyId !== null"
+                  (onClick)="completeFollowUp(item)"
+                />
+              </div>
+            </article>
+          } @empty {
+            <p class="empty-state">Nenhum retorno atrasado.</p>
+          }
+        </div>
+
+        <div class="follow-up-panel panel-today">
+          <div class="panel-title">
+            <h3>Retornos de hoje</h3>
+            <span class="count-pill today">{{ todayFollowUps.length }}</span>
+          </div>
+
+          @for (item of todayFollowUps; track item.orderId) {
+            <article class="follow-up-card">
+              <div class="follow-up-info">
+                <div class="follow-up-top">
+                  <a class="order-link" [routerLink]="['/orders', item.orderId, 'edit']">
+                    Orçamento #{{ item.orderCode }}
+                  </a>
+                  <span class="date-tag today">Hoje · {{ item.followUpDate | date:'dd/MM/yyyy' }}</span>
+                </div>
+                <div class="follow-up-customer">
+                  <a [routerLink]="['/customers', item.customerId, 'edit']">
+                    {{ item.customerCompanyName || item.customerName }}
+                  </a>
+                  @if (item.customerPhone) {
+                    <span class="phone-text">· {{ item.customerPhone }}</span>
+                  }
+                </div>
+                @if (item.totalAmount !== null) {
+                  <small class="amount-text">{{ item.totalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</small>
+                }
+              </div>
+              <div class="follow-up-actions">
+                @if (whatsAppUrl(item); as waUrl) {
+                  <a
+                    class="whatsapp-link"
+                    [href]="waUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <i class="pi pi-whatsapp" aria-hidden="true"></i>
+                    Abrir no WhatsApp
+                  </a>
+                }
+                <p-button
+                  type="button"
+                  label="Reagendar"
+                  icon="pi pi-calendar"
+                  severity="secondary"
+                  [outlined]="true"
+                  size="small"
+                  [disabled]="followUpBusyId === item.orderId"
+                  (onClick)="openReschedule(item)"
+                />
+                <p-button
+                  type="button"
+                  label="Concluir"
+                  icon="pi pi-check"
+                  severity="success"
+                  [outlined]="true"
+                  size="small"
+                  [loading]="followUpBusyId === item.orderId"
+                  [disabled]="followUpBusyId !== null"
+                  (onClick)="completeFollowUp(item)"
+                />
+              </div>
+            </article>
+          } @empty {
+            <p class="empty-state">Nenhum retorno agendado para hoje.</p>
+          }
+        </div>
+      </div>
+    </section>
+  }
 </div>
+
+<p-dialog
+  header="Reagendar retorno"
+  [(visible)]="rescheduleVisible"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(94vw, 26rem)' }"
+>
+  @if (rescheduleTarget; as target) {
+    <div class="reschedule-dialog-body">
+      <p>
+        Orçamento <strong>#{{ target.orderCode }}</strong> — {{ target.customerCompanyName || target.customerName }}
+      </p>
+      <div class="reschedule-field">
+        <label for="reschedule-date">Nova data de retorno</label>
+        <input
+          id="reschedule-date"
+          type="date"
+          [(ngModel)]="rescheduleDate"
+          class="date-input"
+        />
+      </div>
+      <div class="reschedule-actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="rescheduleVisible = false"
+        />
+        <p-button
+          type="button"
+          label="Salvar nova data"
+          icon="pi pi-check"
+          [disabled]="!rescheduleDate || followUpBusyId !== null"
+          [loading]="followUpBusyId === target.orderId"
+          (onClick)="confirmReschedule()"
+        />
+      </div>
+    </div>
+  }
+</p-dialog>

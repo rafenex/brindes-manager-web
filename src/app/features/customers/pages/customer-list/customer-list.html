@@ -13,6 +13,9 @@
   </div>
 
   <div class="table-card">
+    @if (loadFailed) {
+      <p role="alert">Não foi possível carregar clientes.</p>
+    }
     <p-table
       [value]="customers"
       [loading]="loading"
@@ -53,6 +56,7 @@
               icon="pi pi-trash"
               severity="danger"
               [text]="true"
+              [loading]="deletingId === customer.id" [disabled]="deletingId !== null"
               (onClick)="deleteCustomer(customer.id)"
             />
           </td>
@@ -60,9 +64,11 @@
       </ng-template>
 
       <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="7" class="empty">Nenhum cliente cadastrado.</td>
-        </tr>
+        @if (!loading && !loadFailed) {
+          <tr>
+            <td colspan="7" class="empty">Nenhum cliente cadastrado.</td>
+          </tr>
+        }
       </ng-template>
     </p-table>
   </div>

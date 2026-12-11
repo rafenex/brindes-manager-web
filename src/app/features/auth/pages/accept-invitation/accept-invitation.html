@@ -1,0 +1,88 @@
+<div class="invite-page">
+  <div class="invite-card">
+    <div class="invite-header">
+      <h1>Brindes Manager</h1>
+      <p>Confirmação de e-mail e conclusão do cadastro</p>
+    </div>
+
+    @if (loading) {
+      <p class="status-text">Validando convite...</p>
+    } @else if (loadError) {
+      <div class="error-box" role="alert">{{ loadError }}</div>
+      <p-button label="Ir para o login" icon="pi pi-sign-in" routerLink="/login" styleClass="full-width" />
+    } @else if (completed) {
+      <div class="success-box" role="status">
+        <strong>Cadastro concluído com sucesso!</strong>
+        <p>Seu e-mail foi confirmado e sua conta já está ativa. Agora você pode entrar no sistema.</p>
+      </div>
+      <p-button label="Entrar no sistema" icon="pi pi-sign-in" routerLink="/login" styleClass="full-width" />
+    } @else if (invitation) {
+      <div class="invite-summary">
+        <div><strong>Empresa:</strong> {{ invitation.companyName }}</div>
+        <div><strong>E-mail:</strong> {{ invitation.email }}</div>
+        <div><strong>Perfil autorizado:</strong> {{ roleLabel }}</div>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="concluirCadastro()">
+        <div class="field">
+          <label for="name">Seu nome</label>
+          <input
+            pInputText
+            id="name"
+            type="text"
+            formControlName="name"
+            placeholder="Digite seu nome completo"
+          />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="field-error">Informe seu nome.</small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="password">Senha (4 dígitos numéricos)</label>
+          <p-password
+            inputId="password"
+            formControlName="password"
+            placeholder="Digite 4 números (ex.: 1234)"
+            [feedback]="false"
+            [toggleMask]="true"
+            [maxlength]="4"
+            styleClass="password"
+          />
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <small class="field-error">A senha deve conter exatamente 4 dígitos numéricos.</small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="confirmPassword">Confirmar senha</label>
+          <p-password
+            inputId="confirmPassword"
+            formControlName="confirmPassword"
+            placeholder="Repita os 4 dígitos numéricos"
+            [feedback]="false"
+            [toggleMask]="true"
+            [maxlength]="4"
+            styleClass="password"
+          />
+          @if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch')) {
+            <small class="field-error">A confirmação de senha deve ser igual à senha.</small>
+          }
+        </div>
+
+        @if (submitError) {
+          <div class="error-box" role="alert">{{ submitError }}</div>
+        }
+
+        <p-button
+          type="submit"
+          label="Confirmar e-mail e ativar conta"
+          icon="pi pi-check"
+          [loading]="submitting"
+          [disabled]="form.invalid || submitting"
+          styleClass="full-width"
+        />
+      </form>
+    }
+  </div>
+</div>

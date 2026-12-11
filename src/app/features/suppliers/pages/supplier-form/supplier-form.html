@@ -1,0 +1,58 @@
+<section class="page">
+  <div class="form-card">
+    <header>
+      <h1>{{ readOnly() ? 'Visualizar fornecedor' : editing ? 'Editar fornecedor' : 'Novo fornecedor' }}</h1>
+    </header>
+
+    @if (loading()) {
+      <p role="status">Carregando fornecedor…</p>
+    } @else if (loadFailed()) {
+      <p role="alert">Fornecedor indisponível.</p>
+      <a routerLink="/suppliers">Voltar para fornecedores</a>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="fields">
+          <div class="field">
+            <label for="supplier-name">Nome (obrigatório)</label>
+            <input pInputText id="supplier-name" formControlName="name" required />
+            @if (form.controls.name.touched && form.controls.name.invalid) {
+              <small role="alert">Informe o nome do fornecedor.</small>
+            }
+          </div>
+          @if (editing) {
+            <p>Tipo de fornecedor {{ form.controls.integrationType.value === 'XBZ' ? 'XBZ' : 'Manual' }}</p>
+          }
+          <div class="field">
+            <label for="supplier-cnpj">CNPJ</label>
+            <input pInputText id="supplier-cnpj" formControlName="cnpj" />
+          </div>
+          <div class="field">
+            <label for="supplier-phone">Telefone</label>
+            <input pInputText id="supplier-phone" type="tel" formControlName="phone" />
+          </div>
+          <div class="field">
+            <label for="supplier-email">E-mail</label>
+            <input pInputText id="supplier-email" type="email" formControlName="email" />
+          </div>
+          <div class="field">
+            <label for="supplier-website">Site</label>
+            <input pInputText id="supplier-website" formControlName="website" />
+          </div>
+          <div class="field full-width">
+            <label for="supplier-notes">Observações</label>
+            <textarea pTextarea id="supplier-notes" formControlName="notes" rows="4"></textarea>
+          </div>
+        </div>
+        <p>Situação: {{ active() ? 'Ativo' : 'Inativo' }}</p>
+
+        @if (saveError()) {
+          <p role="alert">{{ saveError() }}</p>
+        }
+        <div class="actions">
+          <p-button label="Cancelar" severity="secondary" routerLink="/suppliers" />
+          @if (!readOnly()) { <p-button type="submit" label="Salvar" [loading]="saving()" /> }
+        </div>
+      </form>
+    }
+  </div>
+</section>

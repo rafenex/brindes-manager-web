@@ -1,0 +1,235 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Orçamentos</h1>
+      <p>Visualize os orçamentos recebidos (somente leitura) e gere pedidos editáveis a partir deles.</p>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-toolbar">
+      <label for="quote-filter">Exibir</label>
+      <p-select
+        inputId="quote-filter"
+        [options]="filterOptions"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="filter"
+        (onChange)="onFilterChange()"
+        appendTo="body"
+      />
+    </div>
+
+    @if (loadFailed) {
+      <p role="alert">Não foi possível carregar os orçamentos.</p>
+    }
+
+    <p-table
+      [value]="quotes"
+      [loading]="loading"
+      [paginator]="true"
+      [rows]="10"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Cliente / Assunto</th>
+          <th>Itens</th>
+          <th class="amount">Total</th>
+          <th>Recebido em</th>
+          <th>Pedido gerado</th>
+          <th class="action-heading">Ações</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-quote>
+        <tr [class.unread-quote]="quote.unread">
+          <td>
+            <div class="quote-title">
+              <strong>{{ quote.customerName?.trim() || quote.subject }}</strong>
+              @if (quote.unread) {
+                <p-tag class="unread-tag" severity="info" value="Não lido" />
+              }
+            </div>
+            @if (quote.customerName?.trim()) {
+              <small class="quote-sub">{{ quote.subject }}</small>
+            }
+          </td>
+
+          <td>{{ quote.itemsCount }}</td>
+
+          <td class="amount">
+            @if (quote.total !== null && quote.total !== undefined) {
+              {{ quote.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+            }
+          </td>
+
+          <td>{{ quote.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+
+          <td>
+            @if (quote.orderId) {
+              <p-button
+                [label]="quote.orderCode ? ('Pedido #' + quote.orderCode) : ('Pedido #' + quote.orderId)"
+                icon="pi pi-file-edit"
+                severity="secondary"
+                [text]="true"
+                pTooltip="Abrir pedido"
+                (onClick)="openOrder(quote.orderId)"
+              />
+            } @else {
+              <span class="muted">Sem pedido</span>
+            }
+          </td>
+
+          <td class="action-cell">
+            <div class="actions">
+              <p-button
+                [icon]="quote.unread ? 'pi pi-envelope' : 'pi pi-inbox'"
+                [ariaLabel]="quote.unread ? 'Marcar como lido' : 'Marcar como não lido'"
+                [pTooltip]="quote.unread ? 'Marcar como lido' : 'Marcar como não lido'"
+                tooltipEvent="both"
+                severity="secondary"
+                [text]="true"
+                [loading]="updatingRead.has(quote.id)"
+                [disabled]="updatingRead.has(quote.id)"
+                (onClick)="toggleUnread(quote)"
+              />
+
+              <p-button
+                icon="pi pi-eye"
+                ariaLabel="Visualizar orçamento"
+                pTooltip="Visualizar orçamento"
+                severity="secondary"
+                [text]="true"
+                (onClick)="openDetail(quote)"
+              />
+
+              @if (!quote.orderId) {
+                <p-button
+                  label="Criar pedido"
+                  icon="pi pi-shopping-cart"
+                  size="small"
+                  [loading]="creatingOrder.has(quote.id)"
+                  [disabled]="creatingOrder.has(quote.id)"
+                  (onClick)="createOrder(quote.id)"
+                />
+              }
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        @if (!loading && !loadFailed) {
+          <tr>
+            <td colspan="6" class="empty">Nenhum orçamento encontrado.</td>
+          </tr>
+        }
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+
+<p-dialog
+  header="Detalhes do orçamento (somente leitura)"
+  [(visible)]="detailVisible"
+  [modal]="true"
+  [style]="{ width: '1080px', maxWidth: '96vw' }"
+>
+  @if (loadingDetail) {
+    <p>Carregando orçamento...</p>
+  } @else if (selectedQuote) {
+    <div class="detail-body">
+      <div class="detail-grid">
+        <div class="detail-item detail-wide"><span class="detail-label">Assunto:</span><span class="detail-value">{{ selectedQuote.subject }}</span></div>
+        <div class="detail-item"><span class="detail-label">Recebido em:</span><span class="detail-value nowrap">{{ selectedQuote.receivedAt | date:'dd/MM/yyyy HH:mm' }}</span></div>
+        <div class="detail-item"><span class="detail-label">Cliente:</span><span class="detail-value">{{ selectedQuote.draft.name || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">E-mail:</span><span class="detail-value">{{ selectedQuote.draft.email || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">Telefone:</span><span class="detail-value nowrap">{{ selectedQuote.draft.phone || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">CPF/CNPJ:</span><span class="detail-value nowrap">{{ selectedQuote.draft.document || '—' }}</span></div>
+        <div class="detail-item"><span class="detail-label">CEP:</span><span class="detail-value nowrap">{{ selectedQuote.draft.postalCode || '—' }}</span></div>
+        <div class="detail-item">
+          <span class="detail-label">Total informado:</span>
+          <span class="detail-value nowrap">
+            @if (selectedQuote.draft.total !== null && selectedQuote.draft.total !== undefined) {
+              {{ selectedQuote.draft.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+            } @else {
+              —
+            }
+          </span>
+        </div>
+      </div>
+
+      @if (selectedQuote.draft.message) {
+        <div class="message-box">
+          <strong>Mensagem do cliente</strong>
+          <p>{{ selectedQuote.draft.message }}</p>
+        </div>
+      }
+
+      <div class="items-table-wrap">
+        <h3>Itens do orçamento</h3>
+        <p-table [value]="selectedQuote.draft.items || []" styleClass="quote-items-table">
+          <ng-template pTemplate="header">
+            <tr>
+              <th class="col-product">Produto</th>
+              <th class="nowrap">SKU</th>
+              <th class="col-variation">Variação</th>
+              <th class="nowrap numeric">Qtd.</th>
+              <th class="nowrap numeric">Preço unit.</th>
+              <th class="nowrap numeric">Subtotal</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-item>
+            <tr>
+              <td class="col-product">{{ item.name || '—' }}</td>
+              <td class="nowrap">{{ item.sku || '—' }}</td>
+              <td class="col-variation">{{ item.variation || '—' }}</td>
+              <td class="nowrap numeric">{{ item.quantity ?? '—' }}</td>
+              <td class="nowrap numeric">
+                @if (item.unitPrice !== null && item.unitPrice !== undefined) {
+                  {{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                }
+              </td>
+              <td class="nowrap numeric">
+                @if (item.total !== null && item.total !== undefined) {
+                  {{ item.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                }
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+
+      <div>
+        <p-button
+          [label]="showOriginalMessage ? 'Ocultar mensagem original' : 'Ver mensagem original'"
+          icon="pi pi-envelope"
+          severity="secondary"
+          [text]="true"
+          (onClick)="showOriginalMessage = !showOriginalMessage"
+        />
+        @if (showOriginalMessage) {
+          <pre class="original-box">{{ selectedQuote.original }}</pre>
+        }
+      </div>
+
+      <div class="detail-footer">
+        @if (selectedQuote.orderId) {
+          <p-button
+            [label]="selectedQuote.orderCode ? ('Abrir pedido #' + selectedQuote.orderCode) : ('Abrir pedido #' + selectedQuote.orderId)"
+            icon="pi pi-file-edit"
+            (onClick)="openOrder(selectedQuote.orderId)"
+          />
+        } @else {
+          <p-button
+            label="Criar pedido"
+            icon="pi pi-shopping-cart"
+            [loading]="creatingOrder.has(selectedQuote.id)"
+            [disabled]="creatingOrder.has(selectedQuote.id)"
+            (onClick)="createOrder(selectedQuote.id)"
+          />
+        }
+      </div>
+    </div>
+  }
+</p-dialog>

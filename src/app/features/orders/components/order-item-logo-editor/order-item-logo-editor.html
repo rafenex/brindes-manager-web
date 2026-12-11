@@ -1,0 +1,163 @@
+<div class="logo-editor">
+  @if (productLabel) {
+    <p class="product-caption">{{ productLabel }}</p>
+  }
+
+  <input
+    #fileInput
+    type="file"
+    accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+    class="sr-only-input"
+    (change)="onFileSelected($event)"
+  />
+
+  <div class="editor-layout">
+    <div class="stage-column">
+      @if (loadingBase) {
+        <div class="stage-placeholder" role="status">
+          <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+          <span>Carregando foto da variação…</span>
+        </div>
+      } @else if (baseImage) {
+        <div class="stage-frame">
+          <canvas
+            #stageCanvas
+            class="stage-canvas"
+            [width]="canvasWidth"
+            [height]="canvasHeight"
+            (pointerdown)="onPointerDown($event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerUp($event)"
+            aria-label="Prévia da logo aplicada sobre a foto da variação"
+          ></canvas>
+        </div>
+        <small class="stage-hint">
+          Arraste a logo para mover, use os cantos para redimensionar proporcionalmente e a alça superior para girar.
+        </small>
+      } @else {
+        <div class="stage-placeholder" role="alert">
+          <i class="pi pi-image" aria-hidden="true"></i>
+          <span>Não foi possível exibir a foto da variação.</span>
+        </div>
+      }
+    </div>
+
+    <div class="controls-column">
+      <div class="control-group">
+        <p-button
+          type="button"
+          [label]="hasLogo ? 'Trocar arte (PNG/JPG)' : 'Escolher arte (PNG/JPG)'"
+          icon="pi pi-upload"
+          [outlined]="hasLogo"
+          [disabled]="loadingBase || loadingLogo || saving"
+          (onClick)="triggerFilePicker()"
+          styleClass="w-full"
+        />
+        <small class="control-help">Aceita PNG (com transparência) e JPG.</small>
+      </div>
+
+      @if (loadingLogo) {
+        <p class="status-note" role="status">
+          <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando arte…
+        </p>
+      }
+
+      @if (hasLogo) {
+        <div class="control-group">
+          <p-button
+            type="button"
+            [label]="removeWhiteBg ? 'Desfazer remoção' : 'Remover fundo branco'"
+            [icon]="removeWhiteBg ? 'pi pi-undo' : 'pi pi-eraser'"
+            [severity]="removeWhiteBg ? 'warn' : 'secondary'"
+            [outlined]="true"
+            [disabled]="saving"
+            (onClick)="toggleRemoveWhiteBackground()"
+            styleClass="w-full"
+          />
+          <small class="control-help">
+            @if (removeWhiteBg) {
+              Fundo branco conectado às bordas removido no navegador. A arte original continua salva.
+            } @else {
+              Remove o fundo branco externo preservando detalhes brancos internos da logo.
+            }
+          </small>
+        </div>
+
+        <div class="control-group">
+          <label for="logo-scale-range">Tamanho: <strong>{{ scalePercent }}%</strong></label>
+          <input
+            id="logo-scale-range"
+            type="range"
+            min="5"
+            max="200"
+            step="1"
+            [ngModel]="scalePercent"
+            (ngModelChange)="onScaleSliderChange($event)"
+            [disabled]="saving"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="logo-rotation-range">Rotação: <strong>{{ rotationDegrees }}°</strong></label>
+            <button
+              type="button"
+              class="reset-link"
+              [disabled]="saving || rotationDegrees === 0"
+              (click)="resetRotation()"
+            >
+              Zerar
+            </button>
+          </div>
+          <input
+            id="logo-rotation-range"
+            type="range"
+            min="-180"
+            max="180"
+            step="1"
+            [ngModel]="rotationDegrees"
+            (ngModelChange)="onRotationSliderChange($event)"
+            [disabled]="saving"
+          />
+        </div>
+
+        <div class="control-group">
+          <p-button
+            type="button"
+            label="Remover arte"
+            icon="pi pi-trash"
+            severity="danger"
+            [text]="true"
+            [disabled]="saving"
+            (onClick)="removeArtwork()"
+            styleClass="w-full"
+          />
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <p class="error-message" role="alert">{{ errorMessage }}</p>
+  }
+
+  <div class="editor-footer">
+    <p-button
+      type="button"
+      label="Cancelar"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="saving"
+      (onClick)="cancel()"
+    />
+    <p-button
+      type="button"
+      label="Confirmar"
+      icon="pi pi-check"
+      [loading]="saving"
+      [disabled]="!canConfirm"
+      (onClick)="confirm()"
+    />
+  </div>
+</div>

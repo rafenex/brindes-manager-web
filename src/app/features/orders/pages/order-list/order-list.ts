@@ -1,22 +1,27 @@
 import { Component, OnInit } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
 import { Router } from '@angular/router';
 
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
+import { TooltipModule } from 'primeng/tooltip';
 
-import { Order, OrderService, OrderStatus } from '../../services/order.service';
+import { Order, OrderService, OrderStatus, saveOrderPdf } from '../../services/order.service';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { ConfirmationService, MessageService } from 'primeng/api';
+import { catchError, finalize, map, of, timeout } from 'rxjs';
+
+registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-order-list',
   imports: [
     TableModule,
     ButtonModule,
-    TagModule,
+    TooltipModule,
     CurrencyPipe,
     DatePipe,
     FormsModule,
@@ -28,6 +33,25 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 export class OrderList implements OnInit {
   orders: Order[] = [];
   loading = true;
+  readonly downloading = new Set<number>();
+  deletingId: number | null = null;
+  loadFailed = false;
+  readonly updatingStatus = new Set<number>();
+  originFilter = '';
+  readonly origins = [
+    { label: 'Todas', value: '' },
+    { label: 'Manual', value: 'MANUAL' },
+    { label: 'Loja Integrada', value: 'LOJA_INTEGRADA' },
+  ];
+
+  get filteredOrders(): Order[] {
+    return this.orders.filter(order => {
+      if (this.originFilter && (order.origin ?? 'MANUAL') !== this.originFilter) return false;
+      return true;
+    });
+  }
+
+  private statusesChangedDuringLoad?: Map<number, OrderStatus>;
   statusOptions: {
     label: string;
     value: OrderStatus;
@@ -35,6 +59,10 @@ export class OrderList implements OnInit {
     {
       label: 'Orçamento',
       value: 'BUDGET',
+    },
+    {
+      label: 'Enviado',
+      value: 'SENT',
     },
     {
       label: 'Aprovado',
@@ -52,12 +80,17 @@ export class OrderList implements OnInit {
       label: 'Cancelado',
       value: 'CANCELED',
     },
+    {
+      label: 'Pago',
+      value: 'PAID',
+    },
   ];
+
   constructor(
     private readonly orderService: OrderService,
     private readonly router: Router,
     private readonly messageService: MessageService,
-    private readonly confirmationService: ConfirmationService
+    private readonly confirmationService: ConfirmationService,
   ) {}
 
   ngOnInit(): void {
@@ -65,15 +98,25 @@ export class OrderList implements OnInit {
   }
 
   loadOrders(): void {
+    const statusChanges = new Map<number, OrderStatus>();
+    this.statusesChangedDuringLoad = statusChanges;
     this.loading = true;
+    this.loadFailed = false;
 
     this.orderService.findAll().subscribe({
       next: (orders) => {
-        this.orders = orders;
+        if (this.statusesChangedDuringLoad !== statusChanges) return;
+        this.orders = orders.map(order => {
+          const status = statusChanges.get(order.id);
+          return { ...order, status: status ?? order.status };
+        });
+        this.statusesChangedDuringLoad = undefined;
         this.loading = false;
       },
-      error: (error) => {
-        console.error('Erro ao buscar pedidos:', error);
+      error: () => {
+        if (this.statusesChangedDuringLoad !== statusChanges) return;
+        this.statusesChangedDuringLoad = undefined;
+        this.loadFailed = true;
         this.loading = false;
       },
     });
@@ -88,6 +131,7 @@ export class OrderList implements OnInit {
   }
 
   deleteOrder(id: number): void {
+    if (this.deletingId !== null) return;
     this.confirmationService.confirm({
       header: 'Excluir pedido',
       message: 'Tem certeza que deseja excluir este pedido?',
@@ -97,12 +141,13 @@ export class OrderList implements OnInit {
       rejectLabel: 'Cancelar',
 
       accept: () => {
-        this.orderService.delete(id).subscribe({
+        if (this.deletingId !== null) return;
+        this.deletingId = id;
+        this.orderService.delete(id).pipe(finalize(() => this.deletingId = null)).subscribe({
           next: () => {
             this.messageService.add({
               severity: 'success',
-              summary: 'Sucesso',
-              detail: 'Pedido excluído.',
+              summary: 'Pedido excluído',
             });
 
             this.loadOrders();
@@ -112,7 +157,7 @@ export class OrderList implements OnInit {
 
             this.messageService.add({
               severity: 'error',
-              summary: 'Erro',
+              summary: 'Falha ao excluir pedido',
               detail: 'Não foi possível excluir o pedido.',
             });
           },
@@ -124,10 +169,12 @@ export class OrderList implements OnInit {
   getStatusLabel(status: OrderStatus): string {
     const labels: Record<OrderStatus, string> = {
       BUDGET: 'Orçamento',
+      SENT: 'Enviado',
       APPROVED: 'Aprovado',
       IN_PRODUCTION: 'Em produção',
       DELIVERED: 'Entregue',
       CANCELED: 'Cancelado',
+      PAID: 'Pago',
     };
 
     return labels[status];
@@ -141,54 +188,59 @@ export class OrderList implements OnInit {
       'success' | 'info' | 'warn' | 'danger' | 'secondary'
     > = {
       BUDGET: 'secondary',
+      SENT: 'info',
       APPROVED: 'info',
       IN_PRODUCTION: 'warn',
       DELIVERED: 'success',
       CANCELED: 'danger',
+      PAID: 'success',
     };
 
     return severities[status];
   }
 
   updateStatus(id: number, status: OrderStatus): void {
-    this.orderService.updateStatus(id, status).subscribe({
-      next: () => {
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Sucesso',
-          detail: 'Status do pedido atualizado.',
-        });
+    if (this.updatingStatus.has(id)) return;
+    this.updatingStatus.add(id);
 
-        this.loadOrders();
-      },
-      error: (error) => {
-        console.error('Erro ao atualizar status:', error);
-
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erro',
-          detail: 'Não foi possível atualizar o status do pedido.',
-        });
-      },
+    this.orderService.updateStatus(id, status).pipe(
+      timeout(15000),
+      map(order => ({ order, confirmed: true })),
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && [400, 401, 403, 404].includes(error.status)) {
+          return of({ order: null, confirmed: true });
+        }
+        return this.orderService.findById(id).pipe(
+          timeout(15000),
+          map(order => ({ order, confirmed: order.status === status })),
+          catchError(() => of({ order: null, confirmed: false })),
+        );
+      }),
+      finalize(() => this.updatingStatus.delete(id)),
+    ).subscribe(({ order, confirmed }) => {
+      if (order) {
+        this.statusesChangedDuringLoad?.set(id, order.status);
+        this.orders = this.orders.map(current => current.id === id ? order : current);
+      }
+      if (order?.status === status) {
+        this.messageService.add({ severity: 'success', summary: 'Sucesso',
+          detail: 'Status do pedido atualizado.' });
+      } else if (confirmed) {
+        this.messageService.add({ severity: 'error', summary: 'Erro',
+          detail: 'Não foi possível atualizar o status do pedido.' });
+      } else {
+        this.messageService.add({ severity: 'warn', summary: 'Status não confirmado',
+          detail: 'Não foi possível confirmar o status atual do pedido.' });
+      }
     });
   }
 
-  downloadPdf(id: number): void {
-    this.orderService.downloadPdf(id).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `pedido-${id}.pdf`;
-
-        link.click();
-
-        window.URL.revokeObjectURL(url);
-      },
-      error: (error) => {
-        console.error('Erro ao baixar PDF:', error);
-      },
+  downloadPdf(id: number, code?: string): void {
+    if (this.downloading.has(id)) return;
+    this.downloading.add(id);
+    this.orderService.downloadPdf(id).pipe(finalize(() => this.downloading.delete(id))).subscribe({
+      next: blob => saveOrderPdf(blob, id, code),
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível baixar o PDF' }),
     });
   }
 }

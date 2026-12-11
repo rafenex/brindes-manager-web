@@ -4,15 +4,17 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: #f4f6f8;
+  background: var(--app-bg);
+  color: var(--app-text);
 }
 
 .login-card {
   width: 100%;
   max-width: 400px;
-  background: #ffffff;
-  padding: 2rem;
+  background: var(--app-surface);
+  padding: var(--app-card-padding);
   border-radius: 12px;
+  border: 1px solid var(--app-border);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
@@ -22,11 +24,12 @@
 
   h1 {
     margin: 0 0 0.5rem;
+    color: var(--app-text);
   }
 
   p {
     margin: 0;
-    color: #6b7280;
+    color: var(--app-muted);
   }
 }
 
@@ -38,6 +41,7 @@
 
   label {
     font-weight: 500;
+    color: var(--app-text);
   }
 
   input {
@@ -61,4 +65,47 @@
   .login-button button {
     width: 100%;
   }
+}
+
+.register-link {
+  margin-top: 1.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+
+  span {
+    margin-right: 0.35rem;
+    color: var(--app-muted);
+  }
+
+  a {
+    text-decoration: none;
+    font-weight: 600;
+    color: var(--app-active-text);
+  }
+}
+
+.legal-links {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--app-muted);
+
+  a {
+    color: var(--app-muted);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--app-active-text);
+    text-decoration: underline;
+  }
+}
+
+.login-error {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.9rem;
+  color: #ef4444;
 }

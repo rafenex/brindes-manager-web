@@ -1,7 +1,7 @@
 <div class="page">
   <div class="form-card">
     <div class="header">
-      <h1>{{ orderId ? 'Editar pedido' : 'Novo pedido' }}</h1>
+      <h1>{{ orderId ? (orderCode ? 'Pedido #' + orderCode : 'Editar pedido') : 'Novo pedido' }}</h1>
 
       <p>
         {{ orderId ? 'Atualize os dados do pedido.' : 'Cadastre um novo pedido.'
@@ -9,145 +9,423 @@
       </p>
     </div>
 
-    <form [formGroup]="form" (ngSubmit)="save()">
+    @if (orderId) {
+      <p>Origem: {{ origin === 'LOJA_INTEGRADA' ? 'Loja Integrada' : 'Manual' }}
+        @if (createdAt) { · {{ createdAt | date:'dd/MM/yyyy HH:mm' }} }
+      </p>
+
+      <section class="follow-up-box" aria-label="Acompanhamento do orçamento">
+        <div class="follow-up-meta">
+          <span>Status: <strong>{{ orderStatusLabel }}</strong></span>
+          @if (sentAt) {
+            <span>· Enviado em {{ sentAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+          @if (followUpCompletedAt) {
+            <span class="follow-up-done">· Retorno concluído em {{ followUpCompletedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+        </div>
+        <div class="follow-up-controls">
+          <label for="follow-up-date-input">Data de retorno</label>
+          <input
+            id="follow-up-date-input"
+            type="date"
+            [(ngModel)]="followUpDateInput"
+            [disabled]="followUpBusy || loading || saving"
+            class="follow-up-date-input"
+          />
+          @if (orderStatus === 'BUDGET') {
+            <p-button
+              type="button"
+              label="Marcar como Enviado"
+              icon="pi pi-send"
+              size="small"
+              [loading]="followUpBusy"
+              [disabled]="loading || saving"
+              (onClick)="saveFollowUp(true)"
+            />
+          } @else {
+            <p-button
+              type="button"
+              label="Salvar retorno"
+              icon="pi pi-calendar"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [loading]="followUpBusy"
+              [disabled]="loading || saving || !followUpDateInput"
+              (onClick)="saveFollowUp(false)"
+            />
+          }
+          @if (followUpDate && !followUpCompletedAt) {
+            <p-button
+              type="button"
+              label="Concluir retorno"
+              icon="pi pi-check"
+              severity="success"
+              [outlined]="true"
+              size="small"
+              [loading]="followUpBusy"
+              [disabled]="loading || saving"
+              (onClick)="completeOrderFollowUp()"
+            />
+          }
+          @if (orderWhatsAppUrl; as waUrl) {
+            <a
+              class="whatsapp-btn-link"
+              [href]="waUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <i class="pi pi-whatsapp" aria-hidden="true"></i>
+              Abrir no WhatsApp
+            </a>
+          }
+        </div>
+        @if (followUpError) {
+          <small class="field-error" role="alert">{{ followUpError }}</small>
+        }
+      </section>
+    }
+
+    @if (origin === 'LOJA_INTEGRADA' && customerMessage; as message) {
+      <section class="field" aria-labelledby="customer-message-label">
+        <strong id="customer-message-label">Mensagem do cliente</strong>
+        <p class="original-message">{{ message }}</p>
+      </section>
+    }
+
+    <div [formGroup]="form">
       <div class="field">
-        <label for="customerId">Cliente *</label>
+        <label for="customerId">Empresa *</label>
 
         <p-select
+          #customerSelect
+          inputId="customerId"
           formControlName="customerId"
+          [loading]="customersLoading"
           [options]="customerOptions"
           optionLabel="label"
           optionValue="value"
           optionDisabled="disabled"
-          placeholder="Selecione um cliente"
+          placeholder="Selecione uma empresa"
+          [filter]="true"
+          [showClear]="!orderId"
+          [resetFilterOnHide]="true"
+          filterPlaceholder="Buscar cliente"
+          filterBy="label"
           appendTo="body"
-        />
-      </div>
-
-      <div class="field">
-        <label for="notes">Observação</label>
-
-        <textarea
-          pTextarea
-          id="notes"
-          formControlName="notes"
-          rows="3"
-          placeholder="Observações do pedido"
-        ></textarea>
-      </div>
-
-      <div class="items-header">
-        <h2>Itens</h2>
-
-        <p-button
-          type="button"
-          label="Adicionar produto"
-          icon="pi pi-plus"
-          severity="secondary"
-          (onClick)="addItem()"
-        />
-      </div>
-
-      <div formArrayName="items">
-        @for (item of items.controls; track $index; let i = $index) {
-
-        <div class="item-card" [formGroupName]="i">
-          <div class="item-grid">
-            <div class="field">
-              <label>Produto *</label>
-              <p-select
-                formControlName="productId"
-                [options]="productOptions"
-                optionLabel="label"
-                optionValue="value"
-                optionDisabled="disabled"
-                placeholder="Selecione um produto"
-                appendTo="body"
-                (onChange)="onProductChange(i, $event.value)"
-              />
-            </div>
-
-            <div class="field">
-              <label>Quantidade *</label>
-
-              <p-inputnumber
-                formControlName="quantity"
-                [min]="1"
-                [useGrouping]="false"
-              />
-            </div>
-
-            <div class="field">
-              <label>Preço unitário *</label>
-
-              <p-inputnumber
-                formControlName="unitPrice"
-                mode="currency"
-                currency="BRL"
-                locale="pt-BR"
-                [min]="0.01"
-              />
-            </div>
-
-            <div class="remove">
-              <p-button
-                type="button"
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [disabled]="items.length === 1"
-                (onClick)="removeItem(i)"
-              />
-            </div>
-          </div>
-
-          <div class="field">
-            <label>Descrição personalizada</label>
-
-            <textarea
-              pTextarea
-              formControlName="customDescription"
-              rows="2"
-              placeholder="Ex: Caneca branca com logo azul"
-            ></textarea>
-          </div>
-
-          <div class="item-total">
-            Total do item:
-            <strong>
-              {{ getItemTotal(i) | currency:'BRL':'symbol':'1.2-2' }}
-            </strong>
-          </div>
-        </div>
-
+          (onChange)="onCustomerChange($event.value)"
+          (onFilter)="customerFilter = $event.filter ?? ''"
+          (onHide)="customerFilter = ''"
+        >
+          <ng-template #footer>
+            @if (canCreateCustomer) {
+              <p-button type="button" [text]="true" icon="pi pi-plus"
+                [label]="'Criar cliente: ' + customerFilter.trim()"
+                (onClick)="openCustomerDialog(); customerSelect.hide(true)" />
+            }
+          </ng-template>
+        </p-select>
+        @if (customerDraft) {
+          <p-button type="button" [text]="true" label="Editar novo cliente"
+            [disabled]="loading || saving" (onClick)="openCustomerDialog(true)" />
+        }
+        @if (customersError) {
+          <small role="alert">Não foi possível carregar os clientes.</small>
+          <p-button type="button" [text]="true" label="Tentar novamente" (onClick)="loadCustomers()" />
+        }
+        @if (selectedCustomerAddress) {
+          <small class="customer-address">
+            <i class="pi pi-map-marker" aria-hidden="true"></i>
+            {{ selectedCustomerAddress }}
+          </small>
         }
       </div>
 
-      <div class="order-total">
-        <span>Total do pedido</span>
 
-        <strong>
-          {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2' }}
-        </strong>
-      </div>
+    </div>
 
-      <div class="actions">
-        <p-button
-          type="button"
-          label="Cancelar"
-          severity="secondary"
-          [outlined]="true"
-          (onClick)="cancel()"
+    <div class="items-header">
+      <h2>Itens</h2>
+      <p-button type="button" label="Adicionar produto" icon="pi pi-plus"
+        [disabled]="loading || saving" (onClick)="openItemEditor()" />
+    </div>
+    @if (loading) {
+      <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando pedido…</p>
+    }
+
+    <div class="items-table">
+      <table aria-label="Itens do pedido">
+        <thead>
+          <tr>
+            <th scope="col">Produto</th>
+            <th scope="col">Quantidade</th>
+            <th scope="col">Preço unitário</th>
+            <th scope="col">Observação</th>
+            <th scope="col">Subtotal</th>
+            <th scope="col">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items; track item.key) {
+            <tr>
+              <th scope="row">
+                <div class="product-cell">
+                  @if (item.logoPersonalization?.composedImageUrl || item.variantImageUrl; as thumbUrl) {
+                    <img
+                      class="item-thumb"
+                      [src]="thumbUrl"
+                      [alt]="item.productLabel"
+                    />
+                  }
+                  <div class="product-cell-text">
+                    <span>{{ item.productLabel }}</span>
+                    @if (item.logoPersonalization) {
+                      <small class="logo-applied-badge">Logo aplicada</small>
+                    }
+                  </div>
+                </div>
+              </th>
+              <td>{{ item.quantity }}</td>
+              <td>{{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td>{{ item.customDescription }}</td>
+              <td>{{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td>
+                <div class="row-actions">
+                  @if (canApplyLogo(item)) {
+                    <p-button
+                      type="button"
+                      [ariaLabel]="item.logoPersonalization ? 'Editar logo' : 'Aplicar logo'"
+                      [pTooltip]="item.logoPersonalization ? 'Editar logo' : 'Aplicar logo'"
+                      tooltipEvent="both"
+                      icon="pi pi-image"
+                      [text]="true"
+                      [disabled]="loading || saving"
+                      (onClick)="openLogoEditorForRow(item)"
+                    />
+                  }
+                  <p-button type="button" ariaLabel="Editar item" pTooltip="Editar" tooltipEvent="both" icon="pi pi-pencil" [text]="true"
+                    [disabled]="loading || saving" (onClick)="editItem(item)" />
+                  @if (canReplaceProduct(item)) {
+                    <p-button type="button" ariaLabel="Substituir produto" pTooltip="Substituir produto" tooltipEvent="both" icon="pi pi-sync" [text]="true"
+                      [disabled]="loading || saving" (onClick)="openCatalog(item)" />
+                  }
+                  <p-button type="button" ariaLabel="Excluir item" pTooltip="Excluir" tooltipEvent="both" icon="pi pi-trash" severity="danger"
+                    [text]="true" [disabled]="loading || saving" (onClick)="removeItem(item.key)" />
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">Nenhum item adicionado.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="order-total">
+      <span>Total do pedido</span>
+
+      <strong>
+        {{ getOrderTotal() | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+      </strong>
+    </div>
+
+    <div class="field order-notes" [formGroup]="form">
+      <label for="notes">Observação</label>
+
+      <textarea
+        pTextarea
+        id="notes"
+        formControlName="notes"
+        rows="3"
+        placeholder="Observações do pedido"
+      ></textarea>
+    </div>
+
+    <div class="actions">
+      @if (orderId) {
+        @if (origin === 'LOJA_INTEGRADA') {
+          <p-button type="button" label="Ver e-mail original" icon="pi pi-envelope" severity="secondary"
+            [outlined]="true" [loading]="originalLoading" [disabled]="originalLoading"
+            (onClick)="openOriginal()" />
+        }
+        <p-button type="button" label="Exportar PDF" icon="pi pi-file-pdf" severity="secondary"
+          [outlined]="true" [loading]="pdfLoading" [disabled]="pdfLoading || loading || saving || loadFailed"
+          (onClick)="exportPdf()" />
+      }
+      <p-button
+        type="button"
+        label="Cancelar"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cancel()"
+      />
+
+      <p-button
+        type="button"
+        label="Salvar pedido"
+        icon="pi pi-check"
+        [loading]="saving"
+        [disabled]="saving || loading || loadFailed || form.invalid || !items.length"
+        (onClick)="save()"
+      />
+    </div>
+    @if (saveError) {
+      <p class="field-error" role="alert">{{ saveError }}</p>
+    }
+    <p-dialog header="Cadastro de cliente" [(visible)]="customerDialogVisible" [modal]="true"
+      [style]="{ width: 'min(95vw, 46rem)' }">
+      @if (customerDialogVisible && customerDialog) {
+        <app-customer-form [draft]="customerDialog" (draftConfirmed)="confirmCustomer($event)"
+          (draftCancelled)="customerDialogVisible = false" />
+      }
+    </p-dialog>
+    <p-dialog [header]="editingItem ? 'Editar item' : 'Adicionar produto'" [visible]="itemEditorVisible"
+      [modal]="true" [draggable]="false" [resizable]="false"
+      [style]="{ width: 'min(95vw, 48rem)' }" (visibleChange)="!$event && resetItemEditor()">
+      <form [formGroup]="itemForm" (ngSubmit)="confirmItem()">
+        <div class="item-grid">
+          <div class="field">
+            @if (editingItem; as item) {
+              <span class="field-label">Produto</span>
+              <span>{{ item.productLabel }}</span>
+            } @else {
+              <span class="field-label">Produto *</span>
+              @if (selectedProductLabel; as label) { <span>{{ label }}</span> }
+              <p-button type="button" [label]="selectedProductLabel ? 'Trocar produto' : 'Buscar produto'"
+                icon="pi pi-search" [outlined]="true" [disabled]="loading || saving" (onClick)="openCatalog()" />
+              @if (itemForm.controls.productId.touched && itemForm.controls.productId.invalid) {
+                <small class="field-error">Selecione um produto.</small>
+              }
+            }
+          </div>
+
+          <div class="field">
+            <label for="item-quantity">Quantidade *</label>
+            <p-inputnumber inputId="item-quantity" formControlName="quantity" [useGrouping]="false" />
+            @if (itemForm.controls.quantity.touched && itemForm.controls.quantity.invalid) {
+              <small class="field-error">Informe uma quantidade inteira a partir de 1.</small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="item-price">Preço unitário</label>
+            <p-inputnumber
+              inputId="item-price"
+              formControlName="unitPrice"
+              mode="currency"
+              currency="BRL"
+              locale="pt-BR"
+              [allowEmpty]="true"
+            />
+            @if (itemForm.controls.unitPrice.hasError('min')) {
+              <small class="field-error">O preço unitário deve ser de pelo menos R$ 0,01.</small>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="item-description">Observação do item</label>
+          <textarea pTextarea id="item-description" formControlName="customDescription" rows="2"></textarea>
+          @if (itemForm.controls.customDescription.hasError('maxlength')) {
+            <small class="field-error">Use até 500 caracteres.</small>
+          }
+        </div>
+
+        @if (currentEditorVariantId !== null && currentEditorVariantImageUrl) {
+          <div class="logo-section">
+            <span class="field-label">Personalização com logo</span>
+            <div class="logo-section-body">
+              @if (currentEditorPreviewUrl; as previewUrl) {
+                <img class="editor-thumb" [src]="previewUrl" alt="Prévia do item" />
+              }
+              <div class="logo-section-actions">
+                <p-button
+                  type="button"
+                  [label]="editorLogoPersonalization ? 'Editar logo' : 'Aplicar logo'"
+                  icon="pi pi-image"
+                  [outlined]="true"
+                  [disabled]="loading || saving"
+                  (onClick)="openLogoEditorForEditorItem()"
+                />
+                @if (editorLogoPersonalization) {
+                  <p-button
+                    type="button"
+                    label="Remover logo"
+                    icon="pi pi-trash"
+                    severity="danger"
+                    [text]="true"
+                    [disabled]="loading || saving"
+                    (onClick)="clearEditorLogo()"
+                  />
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (editorMessage) {
+          <p class="field-error" role="status">{{ editorMessage }}</p>
+        }
+        <div class="item-actions">
+          <p-button
+            type="button"
+            label="Cancelar"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="loading || saving"
+            (onClick)="resetItemEditor()"
+          />
+          <p-button
+            type="submit"
+            [label]="editingItem ? 'Confirmar edição' : 'Adicionar produto'"
+            [icon]="editingItem ? 'pi pi-check' : 'pi pi-plus'"
+            [disabled]="loading || saving"
+          />
+        </div>
+      </form>
+    </p-dialog>
+    <p-dialog header="Buscar produto" [(visible)]="catalogVisible" [modal]="true"
+      [draggable]="false" [resizable]="false"
+      [style]="{ width: 'min(84rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
+      [contentStyle]="{ overflowY: 'auto' }">
+      @if (catalogVisible) {
+        @if (!catalogReplacement) {
+          @for (entry of productDrafts; track entry[0]) {
+            <p-button type="button" [label]="entry[1].reference + ' - ' + entry[1].name + ' (novo)'"
+              [text]="true" (onClick)="selectProductDraft(entry[0])" />
+          }
+        }
+        <app-catalog-list [orderSelection]="true" [allowProductDraft]="!catalogReplacement"
+          (variantSelected)="selectCatalogVariant($event)" (productDraftRequested)="openProductDraft($event)" />
+      }
+    </p-dialog>
+    <p-dialog header="Novo produto" [(visible)]="draftVisible" [modal]="true"
+      [style]="{ width: 'min(95vw, 38rem)' }">
+      @if (draftVisible && draftForm) {
+        <app-product-form [draft]="draftForm" [draftCategories]="draftCategories"
+          (draftConfirmed)="confirmProductDraft($event)" (draftCancelled)="draftVisible = false" />
+      }
+    </p-dialog>
+    <p-dialog header="Aplicar logo" [visible]="logoEditorVisible" [modal]="true"
+      [draggable]="false" [resizable]="false"
+      [style]="{ width: 'min(96vw, 56rem)' }" (visibleChange)="!$event && closeLogoEditor()">
+      @if (logoEditorVisible && logoEditorVariantId !== null) {
+        <app-order-item-logo-editor
+          [variantId]="logoEditorVariantId"
+          [productLabel]="logoEditorProductLabel"
+          [initialPersonalization]="logoEditorInitial"
+          (confirmed)="onLogoEditorConfirmed($event)"
+          (cancelled)="closeLogoEditor()"
         />
-
-        <p-button
-          type="submit"
-          label="Salvar pedido"
-          icon="pi pi-check"
-          [loading]="loading"
-          [disabled]="form.invalid"
-        />
-      </div>
-    </form>
+      }
+    </p-dialog>
   </div>
 </div>
+
+<p-dialog header="E-mail original" [(visible)]="originalVisible" [modal]="true" [draggable]="false"
+  [style]="{ width: '38rem', maxWidth: 'calc(100vw - 2rem)' }">
+  @if (originalLoading) { <p role="status">Carregando mensagem…</p> }
+  @else if (originalError) { <p role="alert">Não foi possível carregar a mensagem original.</p> }
+  @else { <p class="original-message">{{ original }}</p> }
+</p-dialog>

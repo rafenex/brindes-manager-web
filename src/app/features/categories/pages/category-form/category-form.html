@@ -15,6 +15,9 @@
         }}
       </p>
     </div>
+    @if (loading) {
+      <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando categoria…</p>
+    }
 
     <form
       [formGroup]="form"
@@ -44,6 +47,8 @@
         ></textarea>
       </div>
 
+      @if (loadFailed) { <p role="alert">Não foi possível carregar a categoria.</p> }
+      @if (saveError) { <p role="alert">{{ saveError }}</p> }
       <div class="actions">
 
         <p-button
@@ -58,8 +63,8 @@
           type="submit"
           label="Salvar"
           icon="pi pi-check"
-          [loading]="loading"
-          [disabled]="form.invalid"
+          [loading]="saving"
+          [disabled]="saving || loading || loadFailed || form.invalid"
         />
 
       </div>

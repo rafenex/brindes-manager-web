@@ -1,0 +1,49 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Fornecedores</h1>
+    <p-button label="Novo fornecedor" icon="pi pi-plus" routerLink="/suppliers/new" />
+  </header>
+
+  <div class="table-card">
+    @if (loadFailed()) {
+      <p role="alert">Não foi possível carregar os fornecedores.</p>
+      <p-button label="Tentar novamente" (onClick)="load()" />
+    } @else {
+      <p-table [value]="suppliers()" [loading]="loading()" dataKey="id">
+        <ng-template #header>
+          <tr>
+            <th scope="col">Nome</th>
+            <th scope="col">Tipo de integração</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Ações</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-supplier>
+          <tr>
+            <td>{{ supplier.name }}</td>
+            <td>{{ supplier.integrationType === 'MANUAL' ? 'Manual' : 'XBZ' }}</td>
+            <td>{{ supplier.active ? 'Ativo' : 'Inativo' }}</td>
+            <td>
+              <div class="actions">
+                <p-button label="Visualizar" size="small" severity="secondary"
+                  [routerLink]="['/suppliers', supplier.id]" />
+                @if (supplier.integrationType === 'MANUAL') {
+                  <p-button label="Editar" icon="pi pi-pencil" severity="secondary" size="small"
+                  [routerLink]="['/suppliers', supplier.id, 'edit']" />
+                <p-button [label]="supplier.active ? 'Desativar' : 'Reativar'" size="small"
+                  [severity]="supplier.active ? 'warn' : 'success'"
+                  [loading]="changing().has(supplier.id)" [disabled]="changing().has(supplier.id) || (supplier.active && supplier.hasProducts)" (onClick)="changeStatus(supplier)" />
+                }
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          @if (!loading()) {
+            <tr><td colspan="4" class="empty">Nenhum fornecedor cadastrado.</td></tr>
+          }
+        </ng-template>
+      </p-table>
+    }
+  </div>
+</section>

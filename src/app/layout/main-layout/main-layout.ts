@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import {
   Router,
   RouterLink,
@@ -11,6 +12,10 @@ import { ButtonModule } from 'primeng/button';
 import { AuthService } from '../../core/auth/auth.service';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ThemeService } from '../../core/theme/theme.service';
+import { Company, CompanyService } from '../../features/company/services/company.service';
+import { NotificationBell } from '../../features/notifications/components/notification-bell/notification-bell';
+import { NotificationService } from '../../features/notifications/services/notification.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -20,21 +25,52 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
     RouterLinkActive,
     ButtonModule,
     ToastModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
+    NotificationBell
   ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss'
 })
-export class MainLayout {
+export class MainLayout implements OnInit, OnDestroy {
+  company: Company | null = null;
+  logoUrl: string | null = null;
+  menuOpen = false;
+  private readonly subscriptions = new Subscription();
 
   constructor(
-    private readonly authService: AuthService,
-    private readonly router: Router
+    public readonly authService: AuthService,
+    public readonly themeService: ThemeService,
+    private readonly router: Router,
+    private readonly companyService: CompanyService,
+    private readonly notificationService: NotificationService
   ) {
   }
 
+  ngOnInit(): void {
+    this.subscriptions.add(this.companyService.findCurrent().subscribe({
+      next: company => {
+        this.company = company;
+        this.logoUrl = company.logoUrl || null;
+      },
+      error: () => { /* Keep the default branding when company data is unavailable. */ }
+    }));
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+    this.logoUrl = null;
+  }
+
   logout(): void {
+    this.notificationService.resetCount();
     this.authService.logout();
     this.router.navigate(['/login']);
+  }
+
+  closeMenu(toggle: HTMLButtonElement): void {
+    if (this.menuOpen) {
+      this.menuOpen = false;
+      toggle.focus();
+    }
   }
 }

@@ -9,73 +9,100 @@
   </div>
 
   <div class="table-card">
+    <div class="table-toolbar">
+      <label for="order-origin">Origem</label>
+      <p-select inputId="order-origin" [options]="origins" optionLabel="label" optionValue="value"
+        [(ngModel)]="originFilter" appendTo="body" />
+    </div>
+    @if (loadFailed) {
+      <p role="alert">Não foi possível carregar pedidos.</p>
+    }
     <p-table
-      [value]="orders"
+      [value]="filteredOrders"
       [loading]="loading"
       [paginator]="true"
       [rows]="10"
     >
       <ng-template pTemplate="header">
         <tr>
-          <th>Código</th>
+          <th class="order-number">Número</th>
           <th>Cliente</th>
-          <th>Status</th>
-          <th>Total</th>
-          <th>Data</th>
-          <th>Ações</th>
+          <th class="desktop-only">Status</th>
+          <th>Origem</th>
+          <th class="amount">Total</th>
+          <th class="order-date">Data</th>
+          <th class="action-heading">Ações</th>
         </tr>
       </ng-template>
 
       <ng-template pTemplate="body" let-order>
         <tr>
-          <td>{{ order.code }}</td>
-
-          <td>{{ order.customerName }}</td>
-
+          <td class="order-number">{{ order.code }}</td>
           <td>
+            {{ order.customerCompanyName?.trim() || '—' }}
+          </td>
+
+          <td class="desktop-only">
             <p-select
+              #statusModel="ngModel"
               [options]="statusOptions"
               optionLabel="label"
               optionValue="value"
               [ngModel]="order.status"
-              (onChange)="updateStatus(order.id, $event.value)"
+              [loading]="updatingStatus.has(order.id)" [disabled]="updatingStatus.has(order.id)"
+              (onChange)="statusModel.control.setValue(order.status, { emitViewToModelChange: false }); updateStatus(order.id, $event.value)"
               appendTo="body"
             />
           </td>
 
-          <td>{{ order.totalAmount | currency:'BRL':'symbol':'1.2-2' }}</td>
+          <td class="order-origin">{{ order.origin === 'LOJA_INTEGRADA' ? 'Loja Integrada' : 'Manual' }}</td>
+          <td class="amount">{{ order.totalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
 
-          <td>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td class="order-date">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
 
-          <td class="actions">
-            <p-button
-              icon="pi pi-pencil"
-              severity="secondary"
-              [text]="true"
-              (onClick)="editOrder(order.id)"
-            />
+          <td class="action-cell">
+            <div class="actions">
+              <p-button
+                icon="pi pi-file-edit"
+                ariaLabel="Abrir pedido"
+                pTooltip="Abrir pedido"
+                tooltipEvent="both"
+                severity="secondary"
+                [text]="true"
+                (onClick)="editOrder(order.id)"
+              />
 
-            <p-button
-              icon="pi pi-file-pdf"
-              severity="secondary"
-              [text]="true"
-              (onClick)="downloadPdf(order.id)"
-            />
+              <p-button
+                icon="pi pi-file-pdf"
+                ariaLabel="Exportar PDF"
+                pTooltip="Exportar PDF"
+                severity="secondary"
+                [text]="true"
+                [loading]="downloading.has(order.id)" [disabled]="downloading.has(order.id)"
+                (onClick)="downloadPdf(order.id, order.code)"
+              />
 
-            <p-button
-              icon="pi pi-trash"
-              severity="danger"
-              [text]="true"
-              (onClick)="deleteOrder(order.id)"
-            />
+              <p-button
+                icon="pi pi-trash"
+                ariaLabel="Excluir pedido"
+                pTooltip="Excluir pedido"
+                severity="danger"
+                [text]="true"
+                [loading]="deletingId === order.id" [disabled]="deletingId !== null"
+                (onClick)="deleteOrder(order.id)"
+              />
+            </div>
           </td>
         </tr>
       </ng-template>
 
       <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="6" class="empty">Nenhum pedido cadastrado.</td>
-        </tr>
+        @if (!loading && !loadFailed) {
+          <tr>
+            <td colspan="7" class="empty desktop-only">Nenhum registro encontrado.</td>
+            <td colspan="6" class="empty mobile-only">Nenhum registro encontrado.</td>
+          </tr>
+        }
       </ng-template>
     </p-table>
   </div>

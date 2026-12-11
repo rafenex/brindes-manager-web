@@ -1,0 +1,89 @@
+<div class="page">
+
+  <div class="form-card">
+
+    <div class="form-header">
+      <h1>{{ userId === null ? 'Novo usuário' : 'Editar usuário' }}</h1>
+      @if (loading) {
+        <p role="status">Carregando usuário…</p>
+      }
+    </div>
+
+    <form
+      [formGroup]="form"
+      (ngSubmit)="save()"
+    >
+
+      <div class="field">
+        <label for="name">Nome</label>
+
+        <input
+          pInputText
+          id="name"
+          formControlName="name"
+          placeholder="Nome do usuário"
+          maxlength="120"
+          [readOnly]="!ready || !authService.isAdmin()"
+        />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <small role="alert">Informe um nome com até 120 caracteres.</small>
+        }
+      </div>
+
+      <div class="field">
+        <label for="email">E-mail</label>
+
+        <input
+          pInputText
+          id="email"
+          type="email"
+          formControlName="email"
+          placeholder="usuario@empresa.com"
+          maxlength="160"
+          [readOnly]="!ready || !authService.isAdmin()"
+        />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <small role="alert">Informe um e-mail válido com até 160 caracteres.</small>
+        }
+      </div>
+
+      @if (userId === null) {
+        <div class="field">
+          <label for="password">Senha</label>
+          <p-password
+            inputId="password"
+            formControlName="password"
+            placeholder="Senha inicial"
+            [feedback]="false"
+            [toggleMask]="true"
+            styleClass="password"
+          />
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <small role="alert">Informe uma senha com pelo menos 6 caracteres.</small>
+          }
+        </div>
+      }
+
+      <div class="actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="cancel()"
+        />
+
+        <p-button
+          type="submit"
+          label="Salvar"
+          icon="pi pi-check"
+          [loading]="saving"
+          [disabled]="!ready || saving || !authService.isAdmin()"
+        />
+      </div>
+
+    </form>
+
+  </div>
+
+</div>

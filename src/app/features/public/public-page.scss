@@ -1,0 +1,163 @@
+.public-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-bg);
+  color: var(--app-text);
+  padding: var(--app-page-padding);
+}
+
+.public-container {
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.public-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+}
+
+.brand-link {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--app-text);
+  text-decoration: none;
+}
+
+.public-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.public-nav a,
+.public-footer a {
+  color: var(--app-active-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.public-nav a:hover,
+.public-footer a:hover {
+  text-decoration: underline;
+}
+
+.public-card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  padding: var(--app-card-padding);
+  display: grid;
+  gap: 1.25rem;
+}
+
+.hero {
+  display: grid;
+  gap: 1rem;
+}
+
+.hero h1,
+.public-card h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+}
+
+.subtitle,
+.updated-at {
+  margin: 0;
+  color: var(--app-muted);
+  line-height: 1.5;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: .25rem;
+}
+
+.features-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.feature-item {
+  background: var(--app-surface-secondary);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  padding: 1rem 1.125rem;
+  display: grid;
+  gap: .375rem;
+}
+
+.feature-item h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.feature-item p {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: .925rem;
+  line-height: 1.45;
+}
+
+.doc-section {
+  display: grid;
+  gap: .5rem;
+}
+
+.doc-section h2 {
+  margin: .5rem 0 0;
+  font-size: 1.125rem;
+}
+
+.doc-section p,
+.doc-section li {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--app-text);
+}
+
+.doc-section ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: .4rem;
+}
+
+.doc-section a {
+  color: var(--app-active-text);
+}
+
+.public-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  padding: 1rem 1.5rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  color: var(--app-muted);
+  font-size: .9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}

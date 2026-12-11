@@ -1,13 +1,22 @@
-<div class="page">
+<div class="page" [class.embedded]="draft">
   <div class="form-card">
+    @if (!draft) {
     <div class="header">
       <h1>{{ productId ? 'Editar produto' : 'Novo produto' }}</h1>
-
-      <p>
-        {{ productId ? 'Atualize os dados do produto.' : 'Cadastre um novo
-        produto.' }}
-      </p>
+      @if (productId) {
+        <p-button
+          type="button"
+          label="Criar post"
+          icon="pi pi-instagram"
+          [outlined]="true"
+          (onClick)="instagramPostOpen = true"
+        />
+      }
     </div>
+    }
+    @if (loading) {
+      <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando produto…</p>
+    }
 
     <form [formGroup]="form" (ngSubmit)="save()">
       <div class="field">
@@ -32,20 +41,33 @@
         />
       </div>
 
-      <div class="field">
-        <label for="description">Descrição</label>
+      @if (!draft) {
+        <div class="field">
+          <label for="description">Descrição</label>
 
-        <textarea
-          pTextarea
-          id="description"
-          formControlName="description"
-          rows="4"
-          placeholder="Descrição do produto"
-        ></textarea>
-      </div>
+          <textarea
+            pTextarea
+            id="description"
+            formControlName="description"
+            rows="4"
+            placeholder="Descrição do produto"
+          ></textarea>
+        </div>
+      }
 
+      @if (!draft) {
+        <div class="field">
+          <label for="sourcePrice">Preço de origem</label>
+          <p-inputnumber inputId="sourcePrice" formControlName="sourcePrice"
+            mode="currency" currency="BRL" locale="pt-BR" [min]="0"
+            [minFractionDigits]="2" [maxFractionDigits]="2" />
+          @if (integrated) {
+            <small>Atualizado pelo fornecedor. Exibe o maior preço de origem entre as variações visíveis.</small>
+          }
+        </div>
+      }
       <div class="field">
-        <label for="basePrice">Preço base *</label>
+        <label for="basePrice">Preço de venda{{ integrated ? '' : ' *' }}</label>
 
         <p-inputnumber
           inputId="basePrice"
@@ -57,12 +79,29 @@
           [minFractionDigits]="2"
           [maxFractionDigits]="2"
         />
+        @if (!draft) {
+          <label for="product-markup">Acréscimo (%)</label>
+          <p-inputnumber inputId="product-markup" locale="pt-BR" [min]="0" [maxFractionDigits]="4"
+            [disabled]="loading || integrated || (form.controls.sourcePrice.value ?? 0) <= 0"
+            [ngModel]="markupPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="applyMarkup($event)" />
+        }
       </div>
 
       <div class="field">
-        <label for="categoryId">Categoria *</label>
+        @if (integrated) {
+          <p>Fornecedor {{ supplierName }}</p>
+        } @else {
+          <label for="product-supplier">Fornecedor *</label>
+          <p-select inputId="product-supplier" formControlName="supplierId" [loading]="suppliersLoading" [options]="activeSuppliers"
+            optionLabel="name" optionValue="id" placeholder="Selecione o fornecedor" />
+          @if (supplierLoadFailed) {
+            <p role="alert">Não foi possível carregar os fornecedores.</p>
+          }
+        }
+        <label for="categoryId">Categoria{{ integrated ? '' : ' *' }}</label>
 
         <p-select
+          #categorySelect
           inputId="categoryId"
           formControlName="categoryId"
           [options]="categoryOptions"
@@ -72,8 +111,153 @@
           placeholder="Selecione uma categoria"
           [loading]="loadingCategories"
           [showClear]="true"
-        />
+          [filter]="true"
+          filterPlaceholder="Buscar categoria"
+          [resetFilterOnHide]="true"
+          (onFilter)="categoryFilter = $event.filter ?? ''"
+          (onHide)="categoryFilter = ''"
+          (onChange)="updateCategoryOptions()"
+        >
+          <ng-template #footer>
+            @if (canCreateCategory) {
+              <p-button type="button" [text]="true" icon="pi pi-plus"
+                [label]="'Criar categoria: ' + categoryName"
+                (onClick)="confirmCategory() && categorySelect.hide(true)" />
+            } @else if (!productId && categoryName && matchingCategory?.active === false) {
+              <small role="status">Já existe uma categoria inativa com esse nome.</small>
+            } @else if (!productId && categoryName.length > 100) {
+              <small role="status">O nome da categoria deve ter no máximo 100 caracteres.</small>
+            }
+          </ng-template>
+        </p-select>
+        @if (categoriesError) {
+          <small role="alert">{{ categoriesError }}</small>
+          <p-button type="button" [text]="true" label="Tentar novamente" (onClick)="loadCategories()" />
+        }
       </div>
+
+      @if (!draft) {
+        <app-product-images label="Imagens do produto" prefix="product-image" [(urls)]="imageUrls" />
+        <section class="product-variations" aria-label="Variações do produto">
+          @if (!variants.length) {
+            <div class="field">
+              <label for="simple-stock">Estoque</label>
+              <p-inputnumber inputId="simple-stock" [min]="0" [maxFractionDigits]="0"
+                [(ngModel)]="simpleStock" [ngModelOptions]="{ standalone: true }"
+                [disabled]="simpleVariant?.integrated === true" />
+            </div>
+          }
+          <p-button type="button" label="Editar variações" icon="pi pi-list" [outlined]="true"
+            (onClick)="variationsOpen = true" [disabled]="loading || (productId !== null && !productLoaded)" />
+        </section>
+
+        <section class="seo-section" aria-label="Otimização SEO">
+          <div class="seo-header">
+            <div>
+              <h2>Otimização SEO</h2>
+              <p>Melhore o título, a descrição e a URL amigável para os buscadores e para a Loja Integrada.</p>
+            </div>
+            <p-button
+              type="button"
+              label="Gerar SEO automaticamente"
+              icon="pi pi-sparkles"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [loading]="generatingSeo"
+              [disabled]="loading || saving || generatingSeo"
+              (onClick)="generateSeo()"
+            />
+          </div>
+
+          @if (seoError) {
+            <p class="seo-alert" role="alert">{{ seoError }}</p>
+          }
+
+          <div class="field">
+            <div class="label-row">
+              <label for="seoTitle">Título SEO</label>
+              <span class="char-counter" [class.over]="seoTitleLength > 70">
+                {{ seoTitleLength }} / 70
+              </span>
+            </div>
+            <input
+              pInputText
+              id="seoTitle"
+              formControlName="seoTitle"
+              maxlength="70"
+              placeholder="Gerado automaticamente com a referência principal no final"
+              (input)="onSeoFieldEdited('title')"
+            />
+            <small>Limite de 70 caracteres. A referência principal é incluída no final para diferenciar produtos semelhantes.</small>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="seoDescription">Meta Description</label>
+              <span class="char-counter" [class.warn]="seoDescriptionOverRecommended" [class.over]="seoDescriptionLength > 320">
+                {{ seoDescriptionLength }} / 160
+              </span>
+            </div>
+            <textarea
+              pTextarea
+              id="seoDescription"
+              formControlName="seoDescription"
+              rows="3"
+              maxlength="320"
+              placeholder="Descrição comercial objetiva para mecanismos de busca"
+              (input)="onSeoFieldEdited('description')"
+            ></textarea>
+            @if (seoDescriptionOverRecommended) {
+              <small class="seo-warn">Recomendado até 160 caracteres para evitar cortes nos resultados de busca (máximo técnico: 320).</small>
+            } @else {
+              <small>Priorize até 160 caracteres destacando diferenciais e chamada para orçamento.</small>
+            }
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="seoSlug">URL amigável (slug)</label>
+              @if (seoSlugLocked) {
+                <span class="slug-locked-badge"><i class="pi pi-lock" aria-hidden="true"></i> Protegida</span>
+              }
+            </div>
+            <input
+              pInputText
+              id="seoSlug"
+              formControlName="seoSlug"
+              maxlength="200"
+              placeholder="ex: caneca-termica-inox-450ml-cn-450"
+              (input)="onSeoFieldEdited('slug')"
+            />
+            @if (seoSlugLocked) {
+              @if (form.controls.seoSlug.value) {
+                <small>URL real publicada na Loja Integrada, bloqueada para edição para preservar a indexação.</small>
+              } @else {
+                <small>URL real preservada na Loja Integrada (bloqueada para edição; será exibida após a próxima atualização na loja).</small>
+              }
+            } @else if (form.controls.seoSlug.invalid && form.controls.seoSlug.touched) {
+              <small class="seo-alert" role="alert">Use apenas letras minúsculas sem acento, números e hífens.</small>
+            } @else {
+              <small>Use apenas letras minúsculas sem acento, números e hífens (sem espaços ou barras).</small>
+            }
+          </div>
+
+          <div class="seo-preview" aria-label="Prévia do resultado de busca">
+            <span class="preview-label">Prévia do resultado de busca</span>
+            <div class="preview-url">sualoja.com.br/{{ seoPreviewSlug }}</div>
+            <div class="preview-title">{{ seoPreviewTitle }}</div>
+            <p class="preview-description">{{ seoPreviewDescription }}</p>
+          </div>
+        </section>
+      }
+
+      @if (saveError) {
+        <p role="alert">{{ saveError }}</p>
+      }
+      @if (draft && form.invalid && form.touched) {
+        <p role="alert">Confira a referência, o nome, o preço base e a categoria do produto.</p>
+      }
 
       <div class="actions">
         <p-button
@@ -86,12 +270,131 @@
 
         <p-button
           type="submit"
-          label="Salvar"
+          [label]="draft ? 'Confirmar produto' : 'Salvar'"
           icon="pi pi-check"
-          [loading]="loading"
-          [disabled]="form.invalid"
+          [loading]="saving"
+          [disabled]="saving || loading || form.invalid || (productId !== null && !productLoaded)"
         />
       </div>
     </form>
+
+    @if (!draft && productId) {
+      <app-product-saved-posts
+        [productId]="productId"
+        [canEdit]="true"
+        [refreshTrigger]="savedPostsRefresh"
+      />
+    }
   </div>
 </div>
+
+@if (!draft && productId && instagramPostOpen) {
+  <app-instagram-post-modal
+    [productId]="productId"
+    (closed)="instagramPostOpen = false"
+    (postSaved)="savedPostsRefresh = savedPostsRefresh + 1"
+  />
+}
+
+@if (variationsOpen) {
+  <p-dialog [header]="variantDraft ? (isNewVariant ? 'Nova variação' : 'Editar variação') : 'Editar variações'"
+    [visible]="true" [modal]="true" appendTo="body" [draggable]="false" [resizable]="false"
+    [style]="{ width: 'min(56rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
+    [contentStyle]="{ overflowY: 'auto' }"
+    (visibleChange)="!$event && closeVariations()">
+    @if (variantDraft; as variant) {
+      <div class="variant-editor">
+        <div class="variant-fields">
+          <div class="field">
+            <label for="variant-reference-draft">Referência da variação</label>
+            <input pInputText id="variant-reference-draft" maxlength="150"
+              [(ngModel)]="variant.reference" [ngModelOptions]="{ standalone: true }" />
+          </div>
+          <div class="field">
+            <label for="variant-commercial-name-draft">Nome comercial</label>
+            <input pInputText id="variant-commercial-name-draft" maxlength="100"
+              placeholder="Gerado automaticamente quando vazio"
+              [(ngModel)]="variant.commercialName" [ngModelOptions]="{ standalone: true }" />
+          </div>
+          <div class="field">
+            <label for="variant-color-draft">Cor</label>
+            <input pInputText id="variant-color-draft" maxlength="100"
+              [(ngModel)]="variant.color" [ngModelOptions]="{ standalone: true }" />
+          </div>
+          <div class="field">
+            <label for="variant-size-draft">Tamanho</label>
+            <input pInputText id="variant-size-draft" maxlength="100"
+              [(ngModel)]="variant.size" [ngModelOptions]="{ standalone: true }" />
+          </div>
+          <div class="field">
+            <label for="variant-stock-draft">Estoque</label>
+            <p-inputnumber inputId="variant-stock-draft" [min]="0" [maxFractionDigits]="0"
+              [(ngModel)]="variant.stock" [ngModelOptions]="{ standalone: true }" [disabled]="variant.integrated === true" />
+            @if (variant.integrated) {
+              <small>Preço de origem {{ (variant.sourcePrice | currency:'BRL') ?? 'não informado' }}</small>
+            }
+          </div>
+        </div>
+        <app-product-images label="Imagens da variação" prefix="variant-image-draft"
+          [(urls)]="variant.imageUrls" />
+      </div>
+      <ng-template #footer>
+        <div class="variant-actions">
+          @if (!isNewVariant && editingVariantIndex !== null) {
+            <p-button type="button" label="Remover variação" icon="pi pi-trash" severity="danger" [text]="true"
+              (onClick)="removeVariant(editingVariantIndex)" [disabled]="loading" />
+          }
+          <span class="variant-spacer"></span>
+          <p-button type="button" label="Cancelar" severity="secondary" [outlined]="true"
+            (onClick)="cancelVariantEdit()" />
+          <p-button type="button" [label]="isNewVariant ? 'Adicionar variação' : 'Salvar alteração'"
+            icon="pi pi-check" (onClick)="saveVariantDraft()" />
+        </div>
+      </ng-template>
+    } @else {
+      <div class="variant-table-scroll">
+        <p-table [value]="variants" size="small" [scrollable]="true" scrollHeight="50vh" [tableStyle]="{ 'min-width': '40rem' }">
+          <ng-template #header>
+            <tr><th>Referência</th><th>Imagem</th><th>Cor</th><th>Tamanho</th><th>Estoque</th><th class="center">Ações</th></tr>
+          </ng-template>
+          <ng-template #body let-variant let-index="rowIndex">
+            <tr>
+              <td>{{ variant.reference || '—' }}</td>
+              <td>
+                <span class="variant-thumbnail">
+                  <i class="pi pi-image" aria-hidden="true"></i>
+                  @if (variant.imageUrls[0]; as url) {
+                    <img [src]="url" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
+                  }
+                </span>
+              </td>
+              <td>{{ variant.color || '—' }}</td>
+              <td>{{ variant.size || '—' }}</td>
+              <td>{{ variant.stock ?? '—' }}</td>
+              <td class="center">
+                <div class="row-actions">
+                  <p-button type="button" icon="pi pi-pencil" severity="secondary" [text]="true" [rounded]="true"
+                    [ariaLabel]="'Editar variação ' + (index + 1)"
+                    (onClick)="editVariant(index)" />
+                  <p-button type="button" icon="pi pi-trash" severity="danger" [text]="true" [rounded]="true"
+                    [ariaLabel]="'Remover variação ' + (index + 1)"
+                    (onClick)="removeVariant(index)" [disabled]="loading" />
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="6">Nenhuma variação cadastrada.</td></tr>
+          </ng-template>
+        </p-table>
+      </div>
+      <ng-template #footer>
+        <div class="variant-actions">
+          <p-button type="button" label="Adicionar variação" icon="pi pi-plus" [outlined]="true"
+            (onClick)="addVariant()" />
+          <p-button type="button" label="Concluir" (onClick)="closeVariations()" />
+        </div>
+      </ng-template>
+    }
+  </p-dialog>
+}

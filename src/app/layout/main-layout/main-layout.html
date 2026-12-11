@@ -1,51 +1,118 @@
 <p-toast />
 <p-confirmdialog />
 <div class="layout">
-  <aside class="sidebar">
+  <aside class="sidebar" (keydown.escape)="closeMenu(menuButton)">
     <div class="logo">
-      <i class="pi pi-gift"></i>
+      @if (logoUrl) {
+        <img [src]="logoUrl" [alt]="company?.name || 'Brindes Manager'" />
+      } @else {
+        <i class="pi pi-gift"></i>
+      }
 
-      <span> Brindes Manager </span>
+      <span>{{ company?.name || 'Brindes Manager' }}</span>
     </div>
 
-    <nav class="menu">
-      <a routerLink="/dashboard" routerLinkActive="active">
+    <button #menuButton type="button" class="menu-toggle" aria-controls="main-menu"
+      [attr.aria-expanded]="menuOpen" (click)="menuOpen = !menuOpen">
+      <i class="pi" [class.pi-bars]="!menuOpen" [class.pi-times]="menuOpen" aria-hidden="true"></i>
+      Menu
+    </button>
+
+    <nav id="main-menu" class="menu" aria-label="Navegação principal" [class.expanded]="menuOpen">
+      @if (authService.isSuperAdmin()) {
+      <a routerLink="/system-admin" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
+        <i class="pi pi-shield"></i>
+        Administração do Sistema
+      </a>
+      }
+
+      @if (authService.isAdmin()) {
+      <a routerLink="/users" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
+        <i class="pi pi-user"></i>
+        Usuários
+      </a>
+
+      <a routerLink="/company" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
+        <i class="pi pi-building"></i>
+        Empresa
+      </a>
+      }
+
+      <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-home"></i>
         Dashboard
       </a>
 
-      <a routerLink="/customers" routerLinkActive="active">
+      <a routerLink="/customers" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-users"></i>
         Clientes
       </a>
 
-      <a routerLink="/categories" routerLinkActive="active">
+      <a routerLink="/suppliers" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
+        <i class="pi pi-truck"></i>
+        Fornecedores
+      </a>
+
+      @if (authService.isAdmin()) {
+        <a routerLink="/integrations" routerLinkActive="active" ariaCurrentWhenActive="page"
+          (click)="closeMenu(menuButton)">
+          <i class="pi pi-link"></i>
+          Integrações
+        </a>
+      }
+
+      <a routerLink="/categories" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-tags"></i>
         Categorias
       </a>
-      <a routerLink="/products" routerLinkActive="active">
+      <a routerLink="/products" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-box"></i>
         Produtos
       </a>
 
-      <a routerLink="/orders" routerLinkActive="active">
+      <a routerLink="/quotes" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
+        <i class="pi pi-file"></i>
+        Orçamentos
+      </a>
+
+      <a routerLink="/orders" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(menuButton)">
         <i class="pi pi-shopping-cart"></i>
         Pedidos
       </a>
     </nav>
-
-    <div class="sidebar-footer">
-      <p-button
-        label="Sair"
-        icon="pi pi-sign-out"
-        severity="secondary"
-        [text]="true"
-        (onClick)="logout()"
-      />
-    </div>
   </aside>
 
   <main class="content">
+    <header class="topbar">
+      <div class="topbar-user">
+        <h2>Olá, {{ authService.getUserName() }} 👋</h2>
+
+        <span>
+          {{ company?.name || authService.getCompanyName() }} • {{ authService.getRoleLabel() }}
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <app-notification-bell />
+
+        <p-button
+          [label]="themeService.isDark() ? 'Tema claro' : 'Tema escuro'"
+          [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+          severity="secondary"
+          [text]="true"
+          (onClick)="themeService.toggle()"
+        />
+
+        <p-button
+          label="Sair"
+          icon="pi pi-sign-out"
+          severity="secondary"
+          [text]="true"
+          (onClick)="logout()"
+        />
+      </div>
+    </header>
+
     <router-outlet />
   </main>
 </div>

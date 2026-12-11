@@ -1,0 +1,68 @@
+.register-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+.register-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--app-surface);
+  padding: var(--app-card-padding);
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.register-header {
+  text-align: center;
+  margin-bottom: 2rem;
+
+  h1 {
+    margin: 0 0 0.5rem;
+    color: var(--app-text);
+  }
+
+  p {
+    margin: 0;
+    color: var(--app-muted);
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+
+  label {
+    font-weight: 500;
+    color: var(--app-text);
+  }
+
+  input {
+    width: 100%;
+  }
+}
+
+:host ::ng-deep {
+  .password {
+    width: 100%;
+  }
+
+  .password input {
+    width: 100%;
+  }
+
+  .register-button {
+    width: 100%;
+  }
+
+  .register-button button {
+    width: 100%;
+  }
+}

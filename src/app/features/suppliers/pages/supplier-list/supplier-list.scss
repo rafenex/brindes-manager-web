@@ -1,0 +1,35 @@
+.page {
+  padding: var(--app-page-padding);
+  color: var(--app-text);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  h1 { margin: 0; }
+}
+
+.table-card {
+  background: var(--app-surface);
+  padding: 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  overflow-x: auto;
+}
+
+.empty {
+  text-align: center;
+  padding: 2rem;
+  color: var(--app-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}

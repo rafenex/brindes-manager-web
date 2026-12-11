@@ -1,0 +1,179 @@
+<p-dialog
+  [header]="context() ? 'Criar post para Instagram · ' + context()!.productName : 'Criar post para Instagram'"
+  [visible]="productId() !== null"
+  (visibleChange)="onVisibleChange($event)"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(64rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '92vh' }"
+  [contentStyle]="{ overflowY: 'auto' }"
+>
+  @if (loadingContext()) {
+    <p class="status-banner" role="status">
+      <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando fotos do catálogo e informações do produto…
+    </p>
+  } @else if (contextError()) {
+    <div class="alert error" role="alert">
+      <span>{{ contextError() }}</span>
+      @if (productId(); as id) {
+        <p-button type="button" label="Tentar novamente" [text]="true" size="small" (onClick)="loadContext(id)" />
+      }
+    </div>
+  } @else if (context(); as ctx) {
+    <div class="studio-layout">
+      @if (quota(); as q) {
+        <div class="quota-bar" [class.exhausted]="quotaExhausted()" role="status">
+          @if (quotaUnlimited()) {
+            <div>
+              <strong>Gerações hoje: {{ q.usedToday }}</strong>
+              <span class="quota-sub">
+                · Limite diário desativado temporariamente
+              </span>
+            </div>
+          } @else {
+            <div>
+              <strong>Saldo hoje: {{ q.remainingToday }} de {{ q.dailyLimit }} gerações restantes</strong>
+              <span class="quota-sub">
+                · Compartilhado por toda a empresa · Renova à meia-noite (horário de Brasília)
+              </span>
+            </div>
+            @if (quotaExhausted()) {
+              <p class="quota-limit-msg">
+                Limite diário de {{ q.dailyLimit }} imagens da empresa atingido. Você ainda pode editar legendas, baixar, copiar e salvar posts já gerados.
+              </p>
+            }
+          }
+        </div>
+      }
+
+      <div class="studio-grid">
+        <div class="config-column">
+          <div class="field-group">
+            <label class="field-label">1. Escolha uma foto do catálogo</label>
+            @if (!ctx.catalogPhotos.length) {
+              <div class="alert warn" role="alert">
+                Este produto ainda não possui fotos cadastradas. Adicione ao menos uma foto na galeria ou nas variações antes de gerar um post.
+              </div>
+            } @else {
+              <div class="photo-grid" role="radiogroup" aria-label="Fotos do catálogo do produto">
+                @for (photo of ctx.catalogPhotos; track photo.url) {
+                  <button
+                    type="button"
+                    class="photo-option"
+                    [class.selected]="selectedPhotoUrl() === photo.url"
+                    [attr.aria-checked]="selectedPhotoUrl() === photo.url"
+                    role="radio"
+                    (click)="selectedPhotoUrl.set(photo.url)"
+                  >
+                    <img [src]="photo.url" [alt]="photo.label" loading="lazy" />
+                    <span class="photo-label">{{ photo.label }}</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="instagram-post-description">2. Descreva o post</label>
+            <textarea
+              pTextarea
+              id="instagram-post-description"
+              rows="4"
+              [ngModel]="postDescription()"
+              (ngModelChange)="postDescription.set($event)"
+              maxlength="500"
+              placeholder="Ex.: Caneta azul em um estojo aberto, com chaves e contrato ao lado, sobre uma mesa clara."
+            ></textarea>
+            <small class="field-hint">
+              A cena 4:5 é gerada em uma única imagem preservando o produto da foto escolhida e aplicando a personalização solicitada.
+            </small>
+          </div>
+
+          @if (generationError()) {
+            <div class="alert error" role="alert">{{ generationError() }}</div>
+          }
+
+          <div class="generate-action">
+            <p-button
+              type="button"
+              [label]="generating() ? 'Gerando imagem 4:5 e legenda…' : 'Gerar post'"
+              icon="pi pi-sparkles"
+              [loading]="generating()"
+              [disabled]="!canGenerate()"
+              (onClick)="generate()"
+            />
+          </div>
+        </div>
+
+        <div class="preview-column">
+          <h3 class="preview-title">Prévia do post (4:5)</h3>
+          @if (!preview()) {
+            <div class="preview-placeholder">
+              <i class="pi pi-image" aria-hidden="true"></i>
+              <p>Escolha uma foto do catálogo, preencha <strong>Descreva o post</strong> e clique em <strong>Gerar post</strong>.</p>
+              <small>A imagem só é enviada ao R2 se você clicar em <strong>Salvar post</strong>.</small>
+            </div>
+          } @else {
+            <div class="preview-image-frame">
+              <img [src]="previewDataUrl()" alt="Prévia da imagem 4:5 gerada para Instagram" />
+            </div>
+
+            @if (preview()!.captionWarning) {
+              <div class="alert warn" role="alert">{{ preview()!.captionWarning }}</div>
+            }
+
+            <div class="field-group">
+              <label class="field-label" for="instagram-caption-editor">Legenda em português</label>
+              <textarea
+                pTextarea
+                id="instagram-caption-editor"
+                rows="6"
+                [ngModel]="captionDraft()"
+                (ngModelChange)="captionDraft.set($event)"
+                placeholder="Escreva ou ajuste a legenda do post aqui…"
+              ></textarea>
+            </div>
+
+            <div class="preview-actions">
+              <p-button
+                type="button"
+                [label]="regeneratingImage() ? 'Gerando outra imagem…' : 'Gerar outra imagem'"
+                icon="pi pi-refresh"
+                severity="secondary"
+                [outlined]="true"
+                [loading]="regeneratingImage()"
+                [disabled]="quotaExhausted() || generating() || regeneratingImage() || savingPost() || !postDescription().trim()"
+                (onClick)="regenerateImage()"
+              />
+              <p-button
+                type="button"
+                label="Baixar imagem"
+                icon="pi pi-download"
+                severity="secondary"
+                [outlined]="true"
+                [disabled]="generating() || regeneratingImage()"
+                (onClick)="downloadPreviewImage()"
+              />
+              <p-button
+                type="button"
+                label="Copiar legenda"
+                icon="pi pi-copy"
+                severity="secondary"
+                [outlined]="true"
+                (onClick)="copyCaption()"
+              />
+              <p-button
+                type="button"
+                [label]="preview()!.saved ? 'Post salvo' : 'Salvar post'"
+                [icon]="preview()!.saved ? 'pi pi-check' : 'pi pi-save'"
+                [loading]="savingPost()"
+                [disabled]="savingPost() || generating() || regeneratingImage() || preview()!.saved"
+                (onClick)="savePost()"
+              />
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</p-dialog>
