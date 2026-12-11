@@ -30,6 +30,7 @@ import { CatalogList } from '../../../catalog/pages/catalog-list/catalog-list';
 import { CatalogProduct, CatalogVariant } from '../../../catalog/services/catalog.service';
 
 import {
+  OrderItemLogoPersonalization,
   OrderItemRequest,
   CreateOrderRequest,
   OrderProductDraft,
@@ -37,6 +38,7 @@ import {
   OrderService,
   saveOrderPdf,
 } from '../../services/order.service';
+import { OrderItemLogoEditor } from '../../components/order-item-logo-editor/order-item-logo-editor';
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 
@@ -46,6 +48,8 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
   key: number;
   productId: number | string;
   productLabel: string;
+  variantImageUrl?: string | null;
+  logoPersonalization?: OrderItemLogoPersonalization | null;
   saved?: boolean;
 }
 
@@ -64,6 +68,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
     TooltipModule,
     CurrencyPipe,
     DatePipe,
+    OrderItemLogoEditor,
   ],
   templateUrl: './order-form.html',
   styleUrl: './order-form.scss',
@@ -116,7 +121,13 @@ export class OrderForm implements OnInit {
   itemEditorVisible = false;
   catalogVisible = false;
   catalogReplacement: OrderItemRow | null = null;
-  selectedProduct: { id: number; label: string } | null = null;
+  selectedProduct: { id: number; label: string; imageUrl: string | null } | null = null;
+  editorLogoPersonalization: OrderItemLogoPersonalization | null = null;
+  logoEditorVisible = false;
+  logoEditorVariantId: number | null = null;
+  logoEditorProductLabel = '';
+  logoEditorInitial: OrderItemLogoPersonalization | null = null;
+  logoEditorTargetRow: OrderItemRow | null = null;
   productLookupFailed = false;
   saveError = '';
   draftForm: Partial<CreateProductRequest> | null = null;
@@ -188,8 +199,11 @@ export class OrderForm implements OnInit {
   private hasUnconfirmedChanges(): boolean {
     const current = this.itemForm.getRawValue();
     const initial = this.editingItem ?? this.emptyItem;
+    const initialLogo = this.editingItem?.logoPersonalization ?? null;
+    const logoChanged = JSON.stringify(this.editorLogoPersonalization) !== JSON.stringify(initialLogo);
     return current.productId !== initial.productId || current.quantity !== initial.quantity ||
-      current.unitPrice !== initial.unitPrice || current.customDescription !== initial.customDescription;
+      current.unitPrice !== initial.unitPrice || current.customDescription !== initial.customDescription ||
+      logoChanged;
   }
 
   private canLeaveEditor(): boolean {
@@ -210,6 +224,7 @@ export class OrderForm implements OnInit {
     this.itemEditorVisible = false;
     this.editingItem = null;
     this.selectedProduct = null;
+    this.editorLogoPersonalization = null;
     this.itemForm.reset(this.emptyItem);
     this.editorMessage = '';
     this.discardUnusedDrafts();
@@ -225,7 +240,12 @@ export class OrderForm implements OnInit {
       return;
     }
 
-    const values = { quantity, unitPrice, customDescription };
+    const values = {
+      quantity,
+      unitPrice,
+      customDescription,
+      logoPersonalization: this.editorLogoPersonalization,
+    };
     const editing = this.editingItem;
     if (editing) {
       this.items = this.items.map((item) => item.key === editing.key ? { ...item, ...values } : item);
@@ -239,6 +259,7 @@ export class OrderForm implements OnInit {
         key: this.nextItemKey++,
         productId,
         productLabel: label,
+        variantImageUrl: this.selectedProduct?.id === productId ? this.selectedProduct.imageUrl : null,
         ...values,
       }];
     }
@@ -250,6 +271,7 @@ export class OrderForm implements OnInit {
       return;
     }
     this.editingItem = item;
+    this.editorLogoPersonalization = item.logoPersonalization ? { ...item.logoPersonalization } : null;
     this.itemEditorVisible = true;
     const { productId, quantity, unitPrice, customDescription } = item;
     this.itemForm.reset({ productId, quantity, unitPrice, customDescription });
@@ -290,17 +312,90 @@ export class OrderForm implements OnInit {
     if (!product.active || !variant.active) return;
     const name = variant.name ?? product.name ?? product.reference;
     const label = this.productLabel(variant.reference, name);
+    const imageUrl = variant.imageUrl ?? variant.imageUrls?.[0] ?? product.imageUrls?.[0] ?? null;
     const replacement = this.catalogReplacement;
     if (replacement) {
       if (this.editingItem?.key === replacement.key) this.resetItemEditor();
       this.items = this.items.map(row => row.key === replacement.key
-        ? { ...row, productId: variant.id, productLabel: label } : row);
+        ? { ...row, productId: variant.id, productLabel: label, variantImageUrl: imageUrl, logoPersonalization: null } : row);
     } else {
-      this.selectedProduct = { id: variant.id, label };
+      this.selectedProduct = { id: variant.id, label, imageUrl };
+      this.editorLogoPersonalization = null;
       this.itemForm.patchValue({ productId: variant.id, unitPrice: variant.salePrice });
       this.discardUnusedDrafts();
     }
     this.catalogVisible = false;
+  }
+
+  canApplyLogo(item: OrderItemRow): boolean {
+    return typeof item.productId === 'number' && !!item.variantImageUrl;
+  }
+
+  get currentEditorVariantId(): number | null {
+    const id = this.editingItem ? this.editingItem.productId : this.itemForm.controls.productId.value;
+    return typeof id === 'number' ? id : null;
+  }
+
+  get currentEditorVariantImageUrl(): string | null {
+    if (this.editingItem) {
+      return this.editingItem.variantImageUrl ?? null;
+    }
+    const id = this.itemForm.controls.productId.value;
+    return this.selectedProduct?.id === id ? this.selectedProduct.imageUrl : null;
+  }
+
+  get currentEditorPreviewUrl(): string | null {
+    return this.editorLogoPersonalization?.composedImageUrl ?? this.currentEditorVariantImageUrl;
+  }
+
+  openLogoEditorForEditorItem(): void {
+    const variantId = this.currentEditorVariantId;
+    if (this.loading || this.saving || variantId === null || !this.currentEditorVariantImageUrl) {
+      return;
+    }
+    this.logoEditorTargetRow = null;
+    this.logoEditorVariantId = variantId;
+    this.logoEditorProductLabel = this.editingItem?.productLabel ?? this.selectedProductLabel ?? '';
+    this.logoEditorInitial = this.editorLogoPersonalization ? { ...this.editorLogoPersonalization } : null;
+    this.logoEditorVisible = true;
+  }
+
+  openLogoEditorForRow(item: OrderItemRow): void {
+    if (this.loading || this.saving || !this.canApplyLogo(item)) {
+      return;
+    }
+    this.logoEditorTargetRow = item;
+    this.logoEditorVariantId = item.productId as number;
+    this.logoEditorProductLabel = item.productLabel;
+    this.logoEditorInitial = item.logoPersonalization ? { ...item.logoPersonalization } : null;
+    this.logoEditorVisible = true;
+  }
+
+  onLogoEditorConfirmed(personalization: OrderItemLogoPersonalization | null): void {
+    const targetRow = this.logoEditorTargetRow;
+    if (targetRow) {
+      this.items = this.items.map(row =>
+        row.key === targetRow.key ? { ...row, logoPersonalization: personalization } : row,
+      );
+      if (this.editingItem?.key === targetRow.key) {
+        this.editorLogoPersonalization = personalization ? { ...personalization } : null;
+      }
+    } else {
+      this.editorLogoPersonalization = personalization ? { ...personalization } : null;
+    }
+    this.closeLogoEditor();
+  }
+
+  closeLogoEditor(): void {
+    this.logoEditorVisible = false;
+    this.logoEditorVariantId = null;
+    this.logoEditorProductLabel = '';
+    this.logoEditorInitial = null;
+    this.logoEditorTargetRow = null;
+  }
+
+  clearEditorLogo(): void {
+    this.editorLogoPersonalization = null;
   }
 
   private productLabel(reference: string | null, name: string): string {
@@ -424,6 +519,18 @@ export class OrderForm implements OnInit {
           quantity: item.quantity,
           unitPrice: item.unitPrice,
           customDescription: item.customDescription ?? '',
+          variantImageUrl: item.variantImageUrl ?? null,
+          logoPersonalization: item.composedImageUrl && item.logoImageUrl
+            ? {
+                composedImageUrl: item.composedImageUrl,
+                logoImageUrl: item.logoImageUrl,
+                logoPosX: item.logoPosX ?? 0.5,
+                logoPosY: item.logoPosY ?? 0.5,
+                logoScale: item.logoScale ?? 0.35,
+                logoRotation: item.logoRotation ?? 0,
+                logoRemoveWhiteBg: !!item.logoRemoveWhiteBg,
+              }
+            : null,
         }));
         this.resetItemEditor();
 
@@ -438,7 +545,7 @@ export class OrderForm implements OnInit {
   }
 
   save(): void {
-    if (this.saving || this.loadFailed || this.loading || this.catalogVisible || this.draftVisible || this.customerDialogVisible || !this.canLeaveEditor() ||
+    if (this.saving || this.loadFailed || this.loading || this.catalogVisible || this.draftVisible || this.customerDialogVisible || this.logoEditorVisible || !this.canLeaveEditor() ||
       this.form.invalid || this.items.length === 0) {
       return;
     }
@@ -452,9 +559,20 @@ export class OrderForm implements OnInit {
     }
 
     const items: CreateOrderRequest['items'] = this.items.map(
-      ({ productId, quantity, unitPrice, customDescription }) => ({
+      ({ productId, quantity, unitPrice, customDescription, logoPersonalization }) => ({
         ...(typeof productId === 'number' ? { productId } : { productDraftKey: productId }),
-        quantity, unitPrice, customDescription,
+        quantity,
+        unitPrice,
+        customDescription,
+        ...(logoPersonalization ? {
+          composedImageUrl: logoPersonalization.composedImageUrl,
+          logoImageUrl: logoPersonalization.logoImageUrl,
+          logoPosX: logoPersonalization.logoPosX,
+          logoPosY: logoPersonalization.logoPosY,
+          logoScale: logoPersonalization.logoScale,
+          logoRotation: logoPersonalization.logoRotation,
+          logoRemoveWhiteBg: logoPersonalization.logoRemoveWhiteBg,
+        } : {}),
       }),
     );
     const customer = typeof customerId === 'number' ? { customerId } : { customerDraft: this.customerDraft! };

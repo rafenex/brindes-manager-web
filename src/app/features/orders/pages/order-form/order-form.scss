@@ -178,3 +178,65 @@
 }
 
 .order-notes { margin-block-start: 1.25rem; }
+
+.product-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.product-cell-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.item-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.logo-applied-badge {
+  color: #1d4ed8;
+  font-weight: 500;
+  font-size: 0.72rem;
+}
+
+.logo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface-secondary);
+}
+
+.logo-section-body {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.editor-thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.logo-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

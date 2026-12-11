@@ -40,4 +40,17 @@ export class ImageService {
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
+
+  fetchVariantPhoto(variantId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/variant-photo/${variantId}`, {
+      responseType: 'blob',
+    });
+  }
+
+  fetchManagedContent(url: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/managed-content`, {
+      params: { url },
+      responseType: 'blob',
+    });
+  }
 }

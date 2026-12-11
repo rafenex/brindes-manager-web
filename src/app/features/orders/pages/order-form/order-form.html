@@ -97,13 +97,41 @@
         <tbody>
           @for (item of items; track item.key) {
             <tr>
-              <th scope="row">{{ item.productLabel }}</th>
+              <th scope="row">
+                <div class="product-cell">
+                  @if (item.logoPersonalization?.composedImageUrl || item.variantImageUrl; as thumbUrl) {
+                    <img
+                      class="item-thumb"
+                      [src]="thumbUrl"
+                      [alt]="item.productLabel"
+                    />
+                  }
+                  <div class="product-cell-text">
+                    <span>{{ item.productLabel }}</span>
+                    @if (item.logoPersonalization) {
+                      <small class="logo-applied-badge">Logo aplicada</small>
+                    }
+                  </div>
+                </div>
+              </th>
               <td>{{ item.quantity }}</td>
               <td>{{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
               <td>{{ item.customDescription }}</td>
               <td>{{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
               <td>
                 <div class="row-actions">
+                  @if (canApplyLogo(item)) {
+                    <p-button
+                      type="button"
+                      [ariaLabel]="item.logoPersonalization ? 'Editar logo' : 'Aplicar logo'"
+                      [pTooltip]="item.logoPersonalization ? 'Editar logo' : 'Aplicar logo'"
+                      tooltipEvent="both"
+                      icon="pi pi-image"
+                      [text]="true"
+                      [disabled]="loading || saving"
+                      (onClick)="openLogoEditorForRow(item)"
+                    />
+                  }
                   <p-button type="button" ariaLabel="Editar item" pTooltip="Editar" tooltipEvent="both" icon="pi pi-pencil" [text]="true"
                     [disabled]="loading || saving" (onClick)="editItem(item)" />
                   @if (canReplaceProduct(item)) {
@@ -232,6 +260,38 @@
           }
         </div>
 
+        @if (currentEditorVariantId !== null && currentEditorVariantImageUrl) {
+          <div class="logo-section">
+            <span class="field-label">Personalização com logo</span>
+            <div class="logo-section-body">
+              @if (currentEditorPreviewUrl; as previewUrl) {
+                <img class="editor-thumb" [src]="previewUrl" alt="Prévia do item" />
+              }
+              <div class="logo-section-actions">
+                <p-button
+                  type="button"
+                  [label]="editorLogoPersonalization ? 'Editar logo' : 'Aplicar logo'"
+                  icon="pi pi-image"
+                  [outlined]="true"
+                  [disabled]="loading || saving"
+                  (onClick)="openLogoEditorForEditorItem()"
+                />
+                @if (editorLogoPersonalization) {
+                  <p-button
+                    type="button"
+                    label="Remover logo"
+                    icon="pi pi-trash"
+                    severity="danger"
+                    [text]="true"
+                    [disabled]="loading || saving"
+                    (onClick)="clearEditorLogo()"
+                  />
+                }
+              </div>
+            </div>
+          </div>
+        }
+
         @if (editorMessage) {
           <p class="field-error" role="status">{{ editorMessage }}</p>
         }
@@ -273,6 +333,19 @@
       @if (draftVisible && draftForm) {
         <app-product-form [draft]="draftForm" [draftCategories]="draftCategories"
           (draftConfirmed)="confirmProductDraft($event)" (draftCancelled)="draftVisible = false" />
+      }
+    </p-dialog>
+    <p-dialog header="Aplicar logo" [visible]="logoEditorVisible" [modal]="true"
+      [draggable]="false" [resizable]="false"
+      [style]="{ width: 'min(96vw, 56rem)' }" (visibleChange)="!$event && closeLogoEditor()">
+      @if (logoEditorVisible && logoEditorVariantId !== null) {
+        <app-order-item-logo-editor
+          [variantId]="logoEditorVariantId"
+          [productLabel]="logoEditorProductLabel"
+          [initialPersonalization]="logoEditorInitial"
+          (confirmed)="onLogoEditorConfirmed($event)"
+          (cancelled)="closeLogoEditor()"
+        />
       }
     </p-dialog>
   </div>
