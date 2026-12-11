@@ -22,6 +22,20 @@ export interface OrderItemLogoPersonalization {
   logoRemoveWhiteBg: boolean;
 }
 
+export interface OrderItemOptionRequest {
+  quantity: number;
+  unitPrice: number | null;
+  selected?: boolean;
+}
+
+export interface OrderItemOption {
+  id?: number;
+  quantity: number;
+  unitPrice: number | null;
+  totalPrice: number | null;
+  selected: boolean;
+}
+
 export interface OrderItemRequest {
   productId: number;
   quantity: number;
@@ -34,6 +48,7 @@ export interface OrderItemRequest {
   logoScale?: number | null;
   logoRotation?: number | null;
   logoRemoveWhiteBg?: boolean | null;
+  quantityOptions?: OrderItemOptionRequest[] | null;
 }
 
 export interface OrderRequest {
@@ -68,6 +83,7 @@ export interface OrderItem {
   logoScale?: number | null;
   logoRotation?: number | null;
   logoRemoveWhiteBg?: boolean | null;
+  quantityOptions?: OrderItemOption[] | null;
 }
 
 export interface Order {

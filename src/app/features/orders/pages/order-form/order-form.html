@@ -114,10 +114,55 @@
                   </div>
                 </div>
               </th>
-              <td>{{ item.quantity }}</td>
-              <td>{{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td>
+                @if (item.quantityOptions && item.quantityOptions.length > 1) {
+                  <div class="option-stack">
+                    @for (opt of item.quantityOptions; track opt.quantity; let idx = $index) {
+                      <div class="option-stack-row" [class.option-chosen]="opt.selected">
+                        <span>{{ opt.quantity }}</span>
+                        <button
+                          type="button"
+                          class="choose-option-btn"
+                          [class.chosen]="opt.selected"
+                          [disabled]="loading || saving"
+                          (click)="selectRowQuantityOption(item, idx)"
+                        >
+                          {{ opt.selected ? 'Escolhida' : 'Escolher' }}
+                        </button>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  {{ item.quantity }}
+                }
+              </td>
+              <td>
+                @if (item.quantityOptions && item.quantityOptions.length > 1) {
+                  <div class="option-stack">
+                    @for (opt of item.quantityOptions; track opt.quantity) {
+                      <div class="option-stack-row" [class.option-chosen]="opt.selected">
+                        {{ opt.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  {{ item.unitPrice | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                }
+              </td>
               <td>{{ item.customDescription }}</td>
-              <td>{{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td>
+                @if (item.quantityOptions && item.quantityOptions.length > 1) {
+                  <div class="option-stack">
+                    @for (opt of item.quantityOptions; track opt.quantity) {
+                      <div class="option-stack-row" [class.option-chosen]="opt.selected">
+                        {{ getOptionTotal(opt.quantity, opt.unitPrice) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  {{ getItemTotal(item) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                }
+              </td>
               <td>
                 <div class="row-actions">
                   @if (canApplyLogo(item)) {
@@ -228,28 +273,103 @@
             }
           </div>
 
-          <div class="field">
-            <label for="item-quantity">Quantidade *</label>
-            <p-inputnumber inputId="item-quantity" formControlName="quantity" [useGrouping]="false" />
-            @if (itemForm.controls.quantity.touched && itemForm.controls.quantity.invalid) {
-              <small class="field-error">Informe uma quantidade inteira a partir de 1.</small>
-            }
+          @if (!hasMultipleEditorOptions) {
+            <div class="field">
+              <label for="item-quantity">Quantidade *</label>
+              <p-inputnumber inputId="item-quantity" formControlName="quantity" [useGrouping]="false" />
+              @if (itemForm.controls.quantity.touched && itemForm.controls.quantity.invalid) {
+                <small class="field-error">Informe uma quantidade inteira a partir de 1.</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="item-price">Preço unitário</label>
+              <p-inputnumber
+                inputId="item-price"
+                formControlName="unitPrice"
+                mode="currency"
+                currency="BRL"
+                locale="pt-BR"
+                [allowEmpty]="true"
+              />
+              @if (itemForm.controls.unitPrice.hasError('min')) {
+                <small class="field-error">O preço unitário deve ser de pelo menos R$ 0,01.</small>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="alt-options-section">
+          <div class="alt-options-header">
+            <span class="field-label">Quantidades alternativas</span>
+            <p-button
+              type="button"
+              label="Adicionar opção de quantidade"
+              icon="pi pi-plus"
+              [text]="true"
+              [disabled]="loading || saving"
+              (onClick)="addQuantityOption()"
+            />
           </div>
 
-          <div class="field">
-            <label for="item-price">Preço unitário</label>
-            <p-inputnumber
-              inputId="item-price"
-              formControlName="unitPrice"
-              mode="currency"
-              currency="BRL"
-              locale="pt-BR"
-              [allowEmpty]="true"
-            />
-            @if (itemForm.controls.unitPrice.hasError('min')) {
-              <small class="field-error">O preço unitário deve ser de pelo menos R$ 0,01.</small>
-            }
-          </div>
+          @if (hasMultipleEditorOptions) {
+            <small class="alt-options-hint">
+              As opções são alternativas de compra e não são somadas entre si. Marque "Escolhida" quando o cliente definir a quantidade.
+            </small>
+            <div class="alt-options-list">
+              @for (opt of editorQuantityOptions; track opt.key; let idx = $index) {
+                <div class="alt-option-row" [class.option-chosen]="opt.selected">
+                  <div class="alt-option-field">
+                    <label [attr.for]="'opt-qty-' + opt.key">Qtd {{ idx + 1 }} *</label>
+                    <p-inputnumber
+                      [inputId]="'opt-qty-' + opt.key"
+                      [(ngModel)]="opt.quantity"
+                      [ngModelOptions]="{ standalone: true }"
+                      [useGrouping]="false"
+                      [min]="1"
+                    />
+                  </div>
+                  <div class="alt-option-field">
+                    <label [attr.for]="'opt-price-' + opt.key">Preço unitário</label>
+                    <p-inputnumber
+                      [inputId]="'opt-price-' + opt.key"
+                      [(ngModel)]="opt.unitPrice"
+                      [ngModelOptions]="{ standalone: true }"
+                      mode="currency"
+                      currency="BRL"
+                      locale="pt-BR"
+                      [allowEmpty]="true"
+                    />
+                  </div>
+                  <div class="alt-option-total">
+                    <span class="alt-option-total-label">Total</span>
+                    <strong>{{ getOptionTotal(opt.quantity, opt.unitPrice) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
+                  </div>
+                  <div class="alt-option-actions">
+                    <p-button
+                      type="button"
+                      [label]="opt.selected ? 'Escolhida' : 'Escolher'"
+                      [icon]="opt.selected ? 'pi pi-check-circle' : 'pi pi-circle'"
+                      [severity]="opt.selected ? 'success' : 'secondary'"
+                      [outlined]="!opt.selected"
+                      size="small"
+                      [disabled]="loading || saving"
+                      (onClick)="toggleEditorOptionSelected(opt.key)"
+                    />
+                    <p-button
+                      type="button"
+                      ariaLabel="Remover opção"
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      [disabled]="loading || saving"
+                      (onClick)="removeQuantityOption(opt.key)"
+                    />
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </div>
 
         <div class="field">
