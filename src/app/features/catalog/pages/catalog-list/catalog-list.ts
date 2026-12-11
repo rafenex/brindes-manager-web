@@ -87,6 +87,7 @@ export class CatalogList implements OnInit {
   readonly instagramPostProductId = signal<number | null>(null);
   readonly savedPostsRefresh = signal(0);
   readonly publishing = signal<number | null>(null);
+  readonly ownSitePublishing = signal<number | null>(null);
   readonly batchSelection = signal<ReadonlySet<number>>(new Set());
   readonly batchItems = signal<CatalogProduct[]>([]);
   readonly batchModalVisible = signal(false);
@@ -592,6 +593,33 @@ export class CatalogList implements OnInit {
         error: error => {
           this.messages.add({ severity: 'error', summary: 'Loja Integrada',
             detail: error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.' });
+          this.load(this.currentPage);
+        },
+      });
+  }
+
+  publishOnOwnSite(product: CatalogProduct): void {
+    const withdraw = Boolean(product.ownSitePublished);
+    if (!this.isAdmin() || this.orderSelection() || this.ownSitePublishing() !== null) return;
+    if (!withdraw && !product.active) return;
+
+    this.ownSitePublishing.set(product.id);
+    this.service.publishOnOwnSite(product.id, withdraw)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.ownSitePublishing.set(null)))
+      .subscribe({
+        next: () => {
+          this.messages.add({
+            severity: 'success',
+            summary: withdraw ? 'Retirado do site próprio' : 'Publicado no site próprio',
+          });
+          this.load(this.currentPage);
+        },
+        error: error => {
+          this.messages.add({
+            severity: 'error',
+            summary: 'Site próprio',
+            detail: error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.',
+          });
           this.load(this.currentPage);
         },
       });

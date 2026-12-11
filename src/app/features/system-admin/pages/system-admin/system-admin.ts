@@ -48,6 +48,7 @@ export class SystemAdmin implements OnInit {
   ) {
     this.companyForm = this.fb.nonNullable.group({
       companyName: ['', [Validators.required, Validators.maxLength(150)]],
+      companyCode: ['', [Validators.maxLength(32)]],
       adminEmail: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
     });
 
@@ -101,11 +102,12 @@ export class SystemAdmin implements OnInit {
       return;
     }
 
-    const { companyName, adminEmail } = this.companyForm.getRawValue();
+    const { companyName, companyCode, adminEmail } = this.companyForm.getRawValue();
     this.creatingCompany = true;
     this.systemAdminService
       .createCompanyAndInviteAdmin({
         companyName: companyName.trim(),
+        companyCode: companyCode.trim() || null,
         adminEmail: adminEmail.trim(),
       })
       .pipe(finalize(() => (this.creatingCompany = false)))

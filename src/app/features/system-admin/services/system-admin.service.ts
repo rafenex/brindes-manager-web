@@ -7,6 +7,7 @@ import { Invitation } from '../../users/services/user.service';
 export interface SystemCompany {
   id: number;
   name: string;
+  code?: string | null;
   userCount: number;
   pendingAdminInvites: number;
   createdAt: string;
@@ -15,6 +16,7 @@ export interface SystemCompany {
 export interface CreateCompanyWithAdminInviteRequest {
   companyName: string;
   adminEmail: string;
+  companyCode?: string | null;
 }
 
 export interface CompanyWithInviteResponse {
@@ -38,6 +40,10 @@ export class SystemAdminService {
     request: CreateCompanyWithAdminInviteRequest
   ): Observable<CompanyWithInviteResponse> {
     return this.http.post<CompanyWithInviteResponse>(`${this.apiUrl}/companies`, request);
+  }
+
+  updateCompanyCode(companyId: number, code: string | null): Observable<SystemCompany> {
+    return this.http.patch<SystemCompany>(`${this.apiUrl}/companies/${companyId}/code`, { code });
   }
 
   inviteAdminForCompany(companyId: number, email: string): Observable<Invitation> {

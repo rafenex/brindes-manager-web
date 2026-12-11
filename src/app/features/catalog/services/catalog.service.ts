@@ -72,6 +72,7 @@ export interface CatalogProduct {
   publicationError?: string | null;
   publicationBlockReason?: string | null;
   canWithdraw?: boolean;
+  ownSitePublished?: boolean;
 }
 
 export type CatalogSortField = 'product' | 'originPrice' | 'salePrice' | 'stock';
@@ -158,6 +159,12 @@ export class CatalogService {
   publishInStore(id: number, withdraw: boolean) {
     const action = withdraw ? 'retirar' : 'publicar';
     return this.http.post<{ warnings?: string[] } | null>(`/api/catalog/${id}/loja-integrada/${action}`, null);
+  }
+
+  publishOnOwnSite(id: number, withdraw: boolean) {
+    const action = withdraw ? 'retirar' : 'publicar';
+    return this.http.post<{ productId: number; ownSitePublished: boolean; ownSitePublishedAt: string | null }>(
+      `/api/catalog/${id}/site-proprio/${action}`, null);
   }
 
   batchSelection(q: string, source: CatalogSource, priced: CatalogPricingFilter,

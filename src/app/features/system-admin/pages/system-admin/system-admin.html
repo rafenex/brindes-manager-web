@@ -21,6 +21,17 @@
       </div>
 
       <div class="field">
+        <label for="companyCode">Código (.env, opcional)</label>
+        <input
+          pInputText
+          id="companyCode"
+          type="text"
+          formControlName="companyCode"
+          placeholder="Ex.: DVR"
+        />
+      </div>
+
+      <div class="field">
         <label for="adminEmail">E-mail do primeiro administrador</label>
         <input
           pInputText
@@ -47,6 +58,7 @@
       <ng-template pTemplate="header">
         <tr>
           <th>Empresa</th>
+          <th>Código (.env)</th>
           <th>Usuários ativos</th>
           <th>Convites ADMIN pendentes</th>
           <th>Criada em</th>
@@ -57,6 +69,7 @@
       <ng-template pTemplate="body" let-company>
         <tr>
           <td>{{ company.name }}</td>
+          <td>{{ company.code || '—' }}</td>
           <td>{{ company.userCount }}</td>
           <td>{{ company.pendingAdminInvites }}</td>
           <td>{{ company.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
@@ -73,7 +86,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="5">Nenhuma empresa cadastrada.</td>
+          <td colspan="6">Nenhuma empresa cadastrada.</td>
         </tr>
       </ng-template>
     </p-table>

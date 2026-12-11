@@ -185,7 +185,7 @@
                     }
                     @if (!item.active) { <span class="status-note">Inativo</span> }
                     @if (!orderSelection()) {
-                      <span class="status-note">{{ publicationLabel(item) }}</span>
+                      <span class="status-note">Loja Integrada: {{ publicationLabel(item) }}</span>
                       @if (item.publicationBlockReason || item.publicationError) {
                         <p-button type="button" icon="pi pi-info-circle" [text]="true" [rounded]="true" size="small"
                           class="meta-info-btn" pTooltip="Ver detalhes da publicação" tooltipEvent="both" tooltipPosition="top"
@@ -193,6 +193,7 @@
                           (onClick)="publicationDetail.set((item.publicationBlockReason || '') +
                             (item.publicationError && item.publicationError !== item.publicationBlockReason ? ' ' + item.publicationError : ''))" />
                       }
+                      <span class="status-note">Site próprio: {{ item.ownSitePublished ? 'Publicado' : 'Não publicado' }}</span>
                     }
                   </div>
                 </td>
@@ -274,6 +275,13 @@
                             [loading]="publishing() === item.id && withdrawing()"
                             [disabled]="publishing() !== null" (onClick)="publishInStore(item, true)" />
                         }
+                        <p-button type="button" icon="pi pi-globe" [severity]="item.ownSitePublished ? 'success' : 'secondary'" [text]="true" [rounded]="true"
+                          [pTooltip]="item.ownSitePublished ? 'Retirar do site próprio' : 'Publicar no site próprio'"
+                          tooltipEvent="both" tooltipPosition="top"
+                          [ariaLabel]="item.ownSitePublished ? 'Retirar do site próprio' : 'Publicar no site próprio'"
+                          [loading]="ownSitePublishing() === item.id"
+                          [disabled]="ownSitePublishing() !== null || (!item.ownSitePublished && !item.active)"
+                          (onClick)="publishOnOwnSite(item)" />
                       }
                       @if (canManage(item)) {
                         <p-button type="button" icon="pi pi-ban" severity="danger" [text]="true" [rounded]="true"

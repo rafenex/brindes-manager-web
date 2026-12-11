@@ -29,7 +29,7 @@ export class LojaIntegrada implements OnInit {
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly suppliersLoading = signal(false);
   protected readonly suppliersError = signal(false);
-  protected readonly action = signal<'load' | 'save' | 'remove' | 'import' | null>(null);
+  protected readonly action = signal<'load' | 'save' | 'remove' | 'import' | 'test' | null>(null);
   protected readonly busy = computed(() => this.action() !== null);
   protected editing = false;
   protected importing = false;
@@ -72,6 +72,15 @@ export class LojaIntegrada implements OnInit {
   protected open(): void {
     this.resetForm();
     this.editing = true;
+  }
+
+  protected testConnection(): void {
+    if (!this.status()?.configured || this.busy()) return;
+    this.run('test', this.service.testConnection(), updated => {
+      this.status.set(updated);
+      const outcome = updated.lastTest ? this.outcomes[updated.lastTest] : 'Teste concluído';
+      this.feedback.set(`${outcome}.`);
+    });
   }
 
   protected openImport(): void {
@@ -130,7 +139,7 @@ export class LojaIntegrada implements OnInit {
     });
   }
 
-  private run<T>(action: 'load' | 'save' | 'remove' | 'import', operation: Observable<T>, success: (value: T) => void) {
+  private run<T>(action: 'load' | 'save' | 'remove' | 'import' | 'test', operation: Observable<T>, success: (value: T) => void) {
     if (this.busy()) return;
     this.action.set(action);
     this.error.set('');

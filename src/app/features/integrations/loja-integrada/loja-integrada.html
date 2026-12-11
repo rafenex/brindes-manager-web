@@ -3,8 +3,18 @@
     <dl class="summary">
       <div>
         <dt>Status</dt>
-        <dd><p-tag [severity]="configuration.validity === 'EXPIRED' ? 'danger' : configuration.configured ? 'success' : 'secondary'"
-          [value]="configuration.validity === 'EXPIRED' ? 'Credencial expirada' : configuration.configured ? 'Configurada' : 'Sem configuração'" /></dd>
+        <dd>
+          @if (configuration.managedByServer) {
+            <p-tag [severity]="configuration.configurationIncomplete ? 'warn' : configuration.validity === 'EXPIRED' ? 'danger' : 'info'"
+              [value]="configuration.configurationIncomplete ? 'Configuração incompleta' : configuration.validity === 'EXPIRED' ? 'Credencial expirada (servidor)' : 'Configurada pelo servidor'" />
+          } @else {
+            <p-tag [severity]="configuration.validity === 'EXPIRED' ? 'danger' : configuration.configured ? 'success' : 'secondary'"
+              [value]="configuration.validity === 'EXPIRED' ? 'Credencial expirada' : configuration.configured ? 'Configurada' : 'Sem configuração'" />
+          }
+          @if (configuration.configurationIncomplete && configuration.configurationMessage) {
+            <p class="feedback" role="alert">{{ configuration.configurationMessage }}</p>
+          }
+        </dd>
       </div>
       <div>
         <dt>Última operação</dt>
@@ -39,8 +49,12 @@
       </div>
     </dl>
     <div class="actions">
-      <p-button type="button" [label]="configuration.configured ? 'Editar credenciais' : 'Configurar'"
-        [disabled]="busy()" (onClick)="open()" />
+      @if (!configuration.managedByServer) {
+        <p-button type="button" [label]="configuration.configured ? 'Editar credenciais' : 'Configurar'"
+          [disabled]="busy()" (onClick)="open()" />
+      }
+      <p-button type="button" label="Testar conexão" severity="secondary"
+        [loading]="action() === 'test'" [disabled]="busy() || !configuration.configured" (onClick)="testConnection()" />
       <p-button type="button" label="Importar produtos" severity="secondary"
         [disabled]="busy() || !configuration.configured" (onClick)="openImport()" />
     </div>
