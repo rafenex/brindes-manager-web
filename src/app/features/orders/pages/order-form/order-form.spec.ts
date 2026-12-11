@@ -316,4 +316,84 @@ describe('OrderForm HU003 address', () => {
     component.onCustomerChange(7); expect(component.selectedCustomerAddress).toBe('Atual');
     component.onCustomerChange(null); expect(component.selectedCustomerAddress).toBeNull();
   });
+
+  it('restores logo personalization on reopen, allows editing it, and keeps catalog photo untouched', () => {
+    const updateSpy = jasmine.createSpy('update').and.returnValue(of(order));
+    const routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    const form = new OrderForm(
+      new FormBuilder(),
+      { findById: () => orders, update: updateSpy } as unknown as OrderService,
+      { findAllDropdown: () => customers } as unknown as CustomerService,
+      routerSpy,
+      { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } as ActivatedRoute,
+    );
+
+    form.loadCustomers();
+    form.loadOrder();
+    customers.next([customer()]);
+    orders.next({
+      ...order,
+      items: [{
+        id: 10,
+        productId: 55,
+        productReference: 'PEN-AZ',
+        productName: 'Caneta Azul',
+        quantity: 100,
+        unitPrice: 5,
+        totalPrice: 500,
+        customDescription: 'Laser',
+        variantImageUrl: 'https://cdn.example.test/caneta-azul.png',
+        composedImageUrl: 'https://r2.example.test/composed-v1.png',
+        logoImageUrl: 'https://r2.example.test/logo-original.png',
+        logoPosX: 0.45,
+        logoPosY: 0.55,
+        logoScale: 0.32,
+        logoRotation: 10,
+        logoRemoveWhiteBg: true,
+      }],
+    });
+
+    expect(form.items.length).toBe(1);
+    expect(form.items[0].variantImageUrl).toBe('https://cdn.example.test/caneta-azul.png');
+    expect(form.items[0].logoPersonalization).toEqual({
+      composedImageUrl: 'https://r2.example.test/composed-v1.png',
+      logoImageUrl: 'https://r2.example.test/logo-original.png',
+      logoPosX: 0.45,
+      logoPosY: 0.55,
+      logoScale: 0.32,
+      logoRotation: 10,
+      logoRemoveWhiteBg: true,
+    });
+
+    form.openLogoEditorForRow(form.items[0]);
+    expect(form.logoEditorVisible).toBeTrue();
+    expect(form.logoEditorVariantId).toBe(55);
+    form.onLogoEditorConfirmed({
+      composedImageUrl: 'https://r2.example.test/composed-v2.png',
+      logoImageUrl: 'https://r2.example.test/logo-original.png',
+      logoPosX: 0.5,
+      logoPosY: 0.5,
+      logoScale: 0.4,
+      logoRotation: -12,
+      logoRemoveWhiteBg: false,
+    });
+
+    expect(form.logoEditorVisible).toBeFalse();
+    expect(form.items[0].variantImageUrl).toBe('https://cdn.example.test/caneta-azul.png');
+    form.save();
+
+    expect(updateSpy).toHaveBeenCalledWith(3, jasmine.objectContaining({
+      customerId: 7,
+      items: [jasmine.objectContaining({
+        productId: 55,
+        composedImageUrl: 'https://r2.example.test/composed-v2.png',
+        logoImageUrl: 'https://r2.example.test/logo-original.png',
+        logoPosX: 0.5,
+        logoPosY: 0.5,
+        logoScale: 0.4,
+        logoRotation: -12,
+        logoRemoveWhiteBg: false,
+      })],
+    }));
+  });
 });

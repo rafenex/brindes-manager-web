@@ -12,11 +12,28 @@ export type OrderStatus =
   | 'CANCELED'
   | 'PAID';
 
+export interface OrderItemLogoPersonalization {
+  composedImageUrl: string;
+  logoImageUrl: string;
+  logoPosX: number;
+  logoPosY: number;
+  logoScale: number;
+  logoRotation: number;
+  logoRemoveWhiteBg: boolean;
+}
+
 export interface OrderItemRequest {
   productId: number;
   quantity: number;
   unitPrice: number | null;
   customDescription: string;
+  composedImageUrl?: string | null;
+  logoImageUrl?: string | null;
+  logoPosX?: number | null;
+  logoPosY?: number | null;
+  logoScale?: number | null;
+  logoRotation?: number | null;
+  logoRemoveWhiteBg?: boolean | null;
 }
 
 export interface OrderRequest {
@@ -43,6 +60,14 @@ export interface OrderItem {
   unitPrice: number | null;
   totalPrice: number | null;
   customDescription: string | null;
+  variantImageUrl?: string | null;
+  composedImageUrl?: string | null;
+  logoImageUrl?: string | null;
+  logoPosX?: number | null;
+  logoPosY?: number | null;
+  logoScale?: number | null;
+  logoRotation?: number | null;
+  logoRemoveWhiteBg?: boolean | null;
 }
 
 export interface Order {
