@@ -17,10 +17,13 @@ describe('Dashboard', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: CatalogService, useValue: { query } },
         { provide: CustomerService, useValue: { findAll: () => of([]) } },
-        { provide: OrderService, useValue: { findAll: () => of([
-          { status: 'BUDGET', origin: 'MANUAL' },
-          { status: 'DELIVERED', origin: 'MANUAL' },
-        ]) } },
+        { provide: OrderService, useValue: {
+          findAll: () => of([
+            { status: 'BUDGET', origin: 'MANUAL' },
+            { status: 'DELIVERED', origin: 'MANUAL' },
+          ]),
+          listFollowUps: () => of({ overdue: [], today: [], overdueCount: 0, todayCount: 0 }),
+        } },
         { provide: QuoteService, useValue: { unreadCount: () => of({ unreadCount: 3, totalCount: 5 }) } }],
     });
     const fixture = TestBed.createComponent(Dashboard);

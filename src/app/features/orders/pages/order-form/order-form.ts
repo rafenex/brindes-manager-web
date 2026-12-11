@@ -4,6 +4,7 @@ import { MessageService } from 'primeng/api';
 import {
   FormBuilder,
   FormGroup,
+  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
@@ -36,8 +37,10 @@ import {
   OrderProductDraft,
   OrderRequest,
   OrderService,
+  OrderStatus,
   saveOrderPdf,
 } from '../../services/order.service';
+import { buildWhatsAppUrl } from '../../utils/whatsapp.util';
 import { OrderItemLogoEditor } from '../../components/order-item-logo-editor/order-item-logo-editor';
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
@@ -56,6 +59,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
 @Component({
   selector: 'app-order-form',
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     ButtonModule,
     DialogModule,
@@ -79,6 +83,15 @@ export class OrderForm implements OnInit {
   createdAt: string | null = null;
   original = '';
   orderCode: string | null = null;
+  orderStatus: OrderStatus = 'BUDGET';
+  customerPhone: string | null = null;
+  customerDisplayName: string | null = null;
+  sentAt: string | null = null;
+  followUpDate: string | null = null;
+  followUpCompletedAt: string | null = null;
+  followUpDateInput = '';
+  followUpBusy = false;
+  followUpError = '';
   customerMessage: string | null = null;
   originalVisible = false;
   originalLoading = false;
@@ -504,6 +517,13 @@ export class OrderForm implements OnInit {
       next: (order) => {
         this.origin = order.origin ?? 'MANUAL';
         this.orderCode = order.code ?? null;
+        this.orderStatus = order.status;
+        this.customerPhone = order.customerPhone ?? null;
+        this.customerDisplayName = order.customerName || order.customerCompanyName || null;
+        this.sentAt = order.sentAt ?? null;
+        this.followUpDate = order.followUpDate ?? null;
+        this.followUpCompletedAt = order.followUpCompletedAt ?? null;
+        this.followUpDateInput = order.followUpDate ?? '';
         this.customerMessage = order.customerMessage?.trim() || null;
         this.createdAt = order.createdAt;
         this.form.patchValue({
@@ -620,6 +640,71 @@ export class OrderForm implements OnInit {
       }
     }
     return productDrafts.length ? { productDrafts, categoryDrafts: [...categories.values()] } : {};
+  }
+
+  get orderWhatsAppUrl(): string | null {
+    return buildWhatsAppUrl(this.customerPhone, this.customerDisplayName, this.orderCode);
+  }
+
+  get orderStatusLabel(): string {
+    const labels: Record<OrderStatus, string> = {
+      BUDGET: 'Orçamento',
+      SENT: 'Enviado',
+      APPROVED: 'Aprovado',
+      IN_PRODUCTION: 'Em produção',
+      DELIVERED: 'Entregue',
+      CANCELED: 'Cancelado',
+      PAID: 'Pago',
+    };
+    return labels[this.orderStatus] ?? this.orderStatus;
+  }
+
+  saveFollowUp(markAsSent: boolean): void {
+    const id = this.orderId;
+    if (id === null || this.followUpBusy) return;
+    if (!markAsSent && !this.followUpDateInput) {
+      this.followUpError = 'Selecione uma data de retorno.';
+      return;
+    }
+    this.followUpBusy = true;
+    this.followUpError = '';
+    this.orderService.updateFollowUp(id, {
+      ...(markAsSent ? { markAsSent: true } : {}),
+      ...(this.followUpDateInput ? { followUpDate: this.followUpDateInput } : {}),
+    }).pipe(finalize(() => this.followUpBusy = false)).subscribe({
+      next: (updated) => {
+        this.orderStatus = updated.status;
+        this.sentAt = updated.sentAt ?? null;
+        this.followUpDate = updated.followUpDate ?? null;
+        this.followUpCompletedAt = updated.followUpCompletedAt ?? null;
+        this.followUpDateInput = updated.followUpDate ?? '';
+        this.messages?.add({
+          severity: 'success',
+          summary: markAsSent ? 'Orçamento marcado como enviado' : 'Data de retorno atualizada',
+        });
+      },
+      error: () => {
+        this.followUpError = 'Não foi possível atualizar o acompanhamento do orçamento.';
+      },
+    });
+  }
+
+  completeOrderFollowUp(): void {
+    const id = this.orderId;
+    if (id === null || this.followUpBusy || !this.followUpDate) return;
+    this.followUpBusy = true;
+    this.followUpError = '';
+    this.orderService.completeFollowUp(id)
+      .pipe(finalize(() => this.followUpBusy = false))
+      .subscribe({
+        next: (updated) => {
+          this.followUpCompletedAt = updated.followUpCompletedAt ?? null;
+          this.messages?.add({ severity: 'success', summary: 'Retorno concluído' });
+        },
+        error: () => {
+          this.followUpError = 'Não foi possível concluir o retorno.';
+        },
+      });
   }
 
   cancel(): void {
