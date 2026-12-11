@@ -6,11 +6,38 @@ import type { CustomerRequest } from '../../customers/services/customer.service'
 
 export type OrderStatus =
   | 'BUDGET'
+  | 'SENT'
   | 'APPROVED'
   | 'IN_PRODUCTION'
   | 'DELIVERED'
   | 'CANCELED'
   | 'PAID';
+
+export interface UpdateOrderFollowUpRequest {
+  markAsSent?: boolean;
+  followUpDate?: string | null;
+}
+
+export interface OrderFollowUpItem {
+  orderId: number;
+  orderCode: string;
+  status: OrderStatus;
+  customerId: number;
+  customerName: string;
+  customerCompanyName?: string | null;
+  customerPhone?: string | null;
+  totalAmount: number | null;
+  sentAt?: string | null;
+  followUpDate: string;
+  overdue: boolean;
+}
+
+export interface OrderFollowUpSummary {
+  overdue: OrderFollowUpItem[];
+  today: OrderFollowUpItem[];
+  overdueCount: number;
+  todayCount: number;
+}
 
 export interface OrderItemLogoPersonalization {
   composedImageUrl: string;
@@ -76,6 +103,7 @@ export interface Order {
   customerId: number;
   customerName: string;
   customerCompanyName?: string | null;
+  customerPhone?: string | null;
   userId: number;
   status: OrderStatus;
   origin?: 'MANUAL' | 'LOJA_INTEGRADA';
@@ -86,6 +114,9 @@ export interface Order {
   active: boolean;
   createdAt: string;
   updatedAt: string;
+  sentAt?: string | null;
+  followUpDate?: string | null;
+  followUpCompletedAt?: string | null;
   items: OrderItem[];
 }
 
@@ -132,6 +163,18 @@ export class OrderService {
       `${this.apiUrl}/${id}/status`,
       { status }
     );
+  }
+
+  listFollowUps(): Observable<OrderFollowUpSummary> {
+    return this.http.get<OrderFollowUpSummary>(`${this.apiUrl}/follow-ups`);
+  }
+
+  updateFollowUp(id: number, request: UpdateOrderFollowUpRequest): Observable<Order> {
+    return this.http.patch<Order>(`${this.apiUrl}/${id}/follow-up`, request);
+  }
+
+  completeFollowUp(id: number): Observable<Order> {
+    return this.http.post<Order>(`${this.apiUrl}/${id}/follow-up/complete`, null);
   }
 
   delete(id: number): Observable<void> {

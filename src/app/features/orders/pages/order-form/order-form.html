@@ -13,6 +13,78 @@
       <p>Origem: {{ origin === 'LOJA_INTEGRADA' ? 'Loja Integrada' : 'Manual' }}
         @if (createdAt) { · {{ createdAt | date:'dd/MM/yyyy HH:mm' }} }
       </p>
+
+      <section class="follow-up-box" aria-label="Acompanhamento do orçamento">
+        <div class="follow-up-meta">
+          <span>Status: <strong>{{ orderStatusLabel }}</strong></span>
+          @if (sentAt) {
+            <span>· Enviado em {{ sentAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+          @if (followUpCompletedAt) {
+            <span class="follow-up-done">· Retorno concluído em {{ followUpCompletedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+        </div>
+        <div class="follow-up-controls">
+          <label for="follow-up-date-input">Data de retorno</label>
+          <input
+            id="follow-up-date-input"
+            type="date"
+            [(ngModel)]="followUpDateInput"
+            [disabled]="followUpBusy || loading || saving"
+            class="follow-up-date-input"
+          />
+          @if (orderStatus === 'BUDGET') {
+            <p-button
+              type="button"
+              label="Marcar como Enviado"
+              icon="pi pi-send"
+              size="small"
+              [loading]="followUpBusy"
+              [disabled]="loading || saving"
+              (onClick)="saveFollowUp(true)"
+            />
+          } @else {
+            <p-button
+              type="button"
+              label="Salvar retorno"
+              icon="pi pi-calendar"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [loading]="followUpBusy"
+              [disabled]="loading || saving || !followUpDateInput"
+              (onClick)="saveFollowUp(false)"
+            />
+          }
+          @if (followUpDate && !followUpCompletedAt) {
+            <p-button
+              type="button"
+              label="Concluir retorno"
+              icon="pi pi-check"
+              severity="success"
+              [outlined]="true"
+              size="small"
+              [loading]="followUpBusy"
+              [disabled]="loading || saving"
+              (onClick)="completeOrderFollowUp()"
+            />
+          }
+          @if (orderWhatsAppUrl; as waUrl) {
+            <a
+              class="whatsapp-btn-link"
+              [href]="waUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <i class="pi pi-whatsapp" aria-hidden="true"></i>
+              Abrir no WhatsApp
+            </a>
+          }
+        </div>
+        @if (followUpError) {
+          <small class="field-error" role="alert">{{ followUpError }}</small>
+        }
+      </section>
     }
 
     @if (origin === 'LOJA_INTEGRADA' && customerMessage; as message) {
