@@ -29,11 +29,11 @@
             (pointermove)="onPointerMove($event)"
             (pointerup)="onPointerUp($event)"
             (pointercancel)="onPointerUp($event)"
-            aria-label="Prévia da logo aplicada sobre a foto da variação"
+            aria-label="Prévia da personalização aplicada sobre a foto da variação"
           ></canvas>
         </div>
         <small class="stage-hint">
-          Arraste a logo para mover, use os cantos para redimensionar proporcionalmente e a alça superior para girar.
+          Clique em um elemento para selecionar. Arraste para mover, use os cantos para redimensionar e a alça superior para girar.
         </small>
       } @else {
         <div class="stage-placeholder" role="alert">
@@ -45,16 +45,79 @@
 
     <div class="controls-column">
       <div class="control-group">
+        <div class="label-row">
+          <span>Orientação do produto: <strong>{{ productRotation }}°</strong></span>
+          @if (productRotation !== 0) {
+            <button
+              type="button"
+              class="reset-link"
+              [disabled]="loadingBase || saving"
+              (click)="resetProductOrientation()"
+            >Restaurar</button>
+          }
+        </div>
+        <div class="product-rotate-row">
+          <p-button
+            type="button"
+            label="Girar 90° esq."
+            icon="pi pi-undo"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            [disabled]="loadingBase || saving"
+            (onClick)="rotateProductLeft()"
+          />
+          <p-button
+            type="button"
+            label="Girar 90° dir."
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            [disabled]="loadingBase || saving"
+            (onClick)="rotateProductRight()"
+          />
+        </div>
+      </div>
+
+      <div class="control-group add-element-wrapper">
         <p-button
           type="button"
-          [label]="hasLogo ? 'Trocar arte (PNG/JPG)' : 'Escolher arte (PNG/JPG)'"
-          icon="pi pi-upload"
-          [outlined]="hasLogo"
+          label="Adicionar elemento"
+          icon="pi pi-plus"
           [disabled]="loadingBase || loadingLogo || saving"
-          (onClick)="triggerFilePicker()"
+          (onClick)="toggleAddMenu()"
           styleClass="w-full"
         />
-        <small class="control-help">Aceita PNG (com transparência) e JPG.</small>
+
+        @if (addMenuOpen) {
+          <div class="add-element-menu" role="menu">
+            <button
+              type="button"
+              class="add-element-option"
+              role="menuitem"
+              [disabled]="imageCount >= maxImages || saving"
+              (click)="chooseAddImage()"
+            >
+              <i class="pi pi-image" aria-hidden="true"></i>
+              <span>Logo / Imagem</span>
+              <small>{{ imageCount }}/{{ maxImages }}</small>
+            </button>
+            <button
+              type="button"
+              class="add-element-option"
+              role="menuitem"
+              [disabled]="textCount >= maxTexts || saving"
+              (click)="chooseAddText()"
+            >
+              <i class="pi pi-font" aria-hidden="true"></i>
+              <span>Texto</span>
+              <small>{{ textCount }}/{{ maxTexts }}</small>
+            </button>
+          </div>
+        }
+
+        <small class="control-help">Adicione múltiplas imagens (PNG/JPG) e textos sobre o produto.</small>
       </div>
 
       @if (loadingLogo) {
@@ -63,76 +126,154 @@
         </p>
       }
 
-      @if (hasLogo) {
-        <div class="control-group">
-          <p-button
-            type="button"
-            [label]="removeWhiteBg ? 'Desfazer remoção' : 'Remover fundo branco'"
-            [icon]="removeWhiteBg ? 'pi pi-undo' : 'pi pi-eraser'"
-            [severity]="removeWhiteBg ? 'warn' : 'secondary'"
-            [outlined]="true"
-            [disabled]="saving"
-            (onClick)="toggleRemoveWhiteBackground()"
-            styleClass="w-full"
-          />
-          <small class="control-help">
-            @if (removeWhiteBg) {
-              Fundo branco conectado às bordas removido no navegador. A arte original continua salva.
-            } @else {
-              Remove o fundo branco externo preservando detalhes brancos internos da logo.
-            }
-          </small>
-        </div>
-
-        <div class="control-group">
-          <label for="logo-scale-range">Tamanho: <strong>{{ scalePercent }}%</strong></label>
-          <input
-            id="logo-scale-range"
-            type="range"
-            min="5"
-            max="200"
-            step="1"
-            [ngModel]="scalePercent"
-            (ngModelChange)="onScaleSliderChange($event)"
-            [disabled]="saving"
-          />
-        </div>
-
+      @if (elements.length > 0) {
         <div class="control-group">
           <div class="label-row">
-            <label for="logo-rotation-range">Rotação: <strong>{{ rotationDegrees }}°</strong></label>
-            <button
-              type="button"
-              class="reset-link"
-              [disabled]="saving || rotationDegrees === 0"
-              (click)="resetRotation()"
-            >
-              Zerar
-            </button>
+            <span>Elementos ({{ elements.length }})</span>
           </div>
-          <input
-            id="logo-rotation-range"
-            type="range"
-            min="-180"
-            max="180"
-            step="1"
-            [ngModel]="rotationDegrees"
-            (ngModelChange)="onRotationSliderChange($event)"
-            [disabled]="saving"
-          />
+          <div class="element-list">
+            @for (el of elements; track el.id; let idx = $index) {
+              <div class="element-item" [class.active]="selectedElementId === el.id">
+                <button
+                  type="button"
+                  class="element-item-select"
+                  (click)="selectElement(el.id)"
+                  [title]="getElementLabel(el, idx)"
+                >
+                  <i [class]="el.type === 'IMAGE' ? 'pi pi-image' : 'pi pi-font'" aria-hidden="true"></i>
+                  <span class="element-item-label">{{ getElementLabel(el, idx) }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="element-item-remove"
+                  [attr.aria-label]="'Remover ' + getElementLabel(el, idx)"
+                  (click)="removeElement(el.id)"
+                >×</button>
+              </div>
+            }
+          </div>
         </div>
+      }
 
-        <div class="control-group">
-          <p-button
-            type="button"
-            label="Remover arte"
-            icon="pi pi-trash"
-            severity="danger"
-            [text]="true"
-            [disabled]="saving"
-            (onClick)="removeArtwork()"
-            styleClass="w-full"
-          />
+      @if (selectedElement; as sel) {
+        <div class="selected-text-controls">
+          <div class="label-row">
+            <strong>{{ sel.type === 'IMAGE' ? 'Imagem selecionada' : 'Texto selecionado' }}</strong>
+          </div>
+
+          @if (sel.type === 'TEXT') {
+            <div class="control-group">
+              <label for="manager-text-content">Texto</label>
+              <input
+                id="manager-text-content"
+                type="text"
+                maxlength="120"
+                class="text-input"
+                placeholder="Ex.: (11) 99999-9999, site ou slogan"
+                [ngModel]="sel.text || ''"
+                (ngModelChange)="updateSelectedTextContent($event)"
+                [disabled]="saving"
+              />
+            </div>
+
+            <div class="control-group">
+              <label for="manager-text-color">Cor</label>
+              <div class="color-row">
+                <input
+                  id="manager-text-color"
+                  type="color"
+                  class="color-picker"
+                  [ngModel]="sel.color || '#111827'"
+                  (ngModelChange)="updateSelectedTextColor($event)"
+                  [disabled]="saving"
+                />
+                @for (swatch of colorSwatches; track swatch) {
+                  <button
+                    type="button"
+                    class="color-swatch"
+                    [style.background]="swatch"
+                    [class.active]="(sel.color || '#111827').toUpperCase() === swatch"
+                    [attr.aria-label]="'Cor ' + swatch"
+                    (click)="updateSelectedTextColor(swatch)"
+                  ></button>
+                }
+              </div>
+            </div>
+          }
+
+          @if (sel.type === 'IMAGE') {
+            <div class="control-group">
+              <p-button
+                type="button"
+                [label]="selectedImageWhiteBgMode !== 'NONE' ? 'Desfazer remoção' : 'Remover branco'"
+                [icon]="selectedImageWhiteBgMode !== 'NONE' ? 'pi pi-undo' : 'pi pi-eraser'"
+                [severity]="selectedImageWhiteBgMode !== 'NONE' ? 'warn' : 'secondary'"
+                [outlined]="true"
+                [disabled]="saving"
+                (onClick)="toggleRemoveWhite()"
+                styleClass="w-full"
+              />
+            </div>
+          }
+
+          <div class="control-group">
+            <label for="selected-size-range">Tamanho: <strong>{{ selectedSizeValue }}%</strong></label>
+            <input
+              id="selected-size-range"
+              type="range"
+              [min]="selectedSizeMin"
+              [max]="selectedSizeMax"
+              [step]="selectedSizeStep"
+              [ngModel]="selectedSizeValue"
+              (ngModelChange)="onSelectedSizeChange($event)"
+              [disabled]="saving"
+            />
+          </div>
+
+          <div class="control-group">
+            <div class="label-row">
+              <label for="selected-rotation-range">Rotação: <strong>{{ selectedRotationValue }}°</strong></label>
+              <button
+                type="button"
+                class="reset-link"
+                [disabled]="saving || selectedRotationValue === 0"
+                (click)="resetSelectedRotation()"
+              >Zerar</button>
+            </div>
+            <input
+              id="selected-rotation-range"
+              type="range"
+              min="-180"
+              max="180"
+              step="1"
+              [ngModel]="selectedRotationValue"
+              (ngModelChange)="onSelectedRotationChange($event)"
+              [disabled]="saving"
+            />
+          </div>
+
+          <div class="product-rotate-row">
+            <p-button
+              type="button"
+              label="Centralizar"
+              icon="pi pi-align-center"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [disabled]="saving"
+              (onClick)="centerSelectedElement()"
+            />
+            <p-button
+              type="button"
+              label="Remover"
+              icon="pi pi-trash"
+              severity="danger"
+              [outlined]="true"
+              size="small"
+              [disabled]="saving"
+              (onClick)="removeSelectedElement()"
+            />
+          </div>
         </div>
       }
     </div>

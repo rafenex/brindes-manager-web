@@ -17,20 +17,44 @@ import { ButtonModule } from 'primeng/button';
 import { ImageService } from '../../../../shared/services/image.service';
 import { OrderItemLogoPersonalization } from '../../services/order.service';
 import {
-  createWhiteBackgroundRemovedCanvas,
+  buildCustomizationElementsFromLegacy,
+  createProcessedLogoCanvas,
+  CustomizationElement,
   DEFAULT_LOGO_TRANSFORM,
-  exportComposedImageFile,
+  exportMultiElementComposedFile,
+  getCustomizationElementBox,
+  hitTestTopmostElement,
   isAcceptedLogoFile,
+  LogoTextItem,
   LogoTransform,
-  renderLogoComposition,
+  MAX_CUSTOMIZATION_IMAGES,
+  MAX_CUSTOMIZATION_TEXTS,
+  normalizeProductRotation,
+  ProductRotation,
+  RenderableImageSource,
+  renderMultiElementComposition,
+  resolveWhiteBgMode,
+  rotateCustomizationElementsByStep90,
+  rotatedDimensions,
+  TEXT_COLOR_SWATCHES,
+  WhiteBgRemovalMode,
 } from '../../utils/logo-canvas.util';
 
 type DragMode = 'move' | 'scale' | 'rotate' | null;
+
+interface ImageElementAsset {
+  originalImage: HTMLImageElement;
+  backgroundCutoutCanvas: HTMLCanvasElement | null;
+  allWhiteCutoutCanvas: HTMLCanvasElement | null;
+  file: File | null;
+  persistedUrl: string | null;
+}
 
 const HANDLE_RADIUS = 8;
 const ROTATE_HANDLE_OFFSET = 28;
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 2.0;
+const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 
 @Component({
   selector: 'app-order-item-logo-editor',
@@ -54,25 +78,30 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
   loadingLogo = false;
   saving = false;
   errorMessage = '';
+  addMenuOpen = false;
 
   baseImage: HTMLImageElement | null = null;
-  originalLogoImage: HTMLImageElement | null = null;
-  cutoutLogoCanvas: HTMLCanvasElement | null = null;
+  elements: CustomizationElement[] = [];
+  selectedElementId: string | null = null;
+  productRotation: ProductRotation = 0;
 
-  selectedLogoFile: File | null = null;
-  persistedLogoUrl: string | null = null;
-  removeWhiteBg = false;
-
-  transform: LogoTransform = { ...DEFAULT_LOGO_TRANSFORM };
+  readonly colorSwatches = TEXT_COLOR_SWATCHES;
+  readonly maxImages = MAX_CUSTOMIZATION_IMAGES;
+  readonly maxTexts = MAX_CUSTOMIZATION_TEXTS;
   canvasWidth = 520;
   canvasHeight = 420;
 
+  private readonly imageAssets = new Map<string, ImageElementAsset>();
   private readonly objectUrls: string[] = [];
   private dragMode: DragMode = null;
   private activePointerId: number | null = null;
   private dragStartX = 0;
   private dragStartY = 0;
-  private dragStartTransform: LogoTransform = { ...DEFAULT_LOGO_TRANSFORM };
+  private dragStartPosX = 0.5;
+  private dragStartPosY = 0.5;
+  private dragStartScale = 0.35;
+  private dragStartFontSize = 0.055;
+  private dragStartRotation = 0;
   private dragStartDistance = 1;
   private dragStartAngle = 0;
 
@@ -80,14 +109,11 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     if (this.initialPersonalization) {
-      this.persistedLogoUrl = this.initialPersonalization.logoImageUrl;
-      this.removeWhiteBg = !!this.initialPersonalization.logoRemoveWhiteBg;
-      this.transform = {
-        posX: this.initialPersonalization.logoPosX ?? DEFAULT_LOGO_TRANSFORM.posX,
-        posY: this.initialPersonalization.logoPosY ?? DEFAULT_LOGO_TRANSFORM.posY,
-        scale: this.initialPersonalization.logoScale ?? DEFAULT_LOGO_TRANSFORM.scale,
-        rotation: this.initialPersonalization.logoRotation ?? DEFAULT_LOGO_TRANSFORM.rotation,
-      };
+      this.productRotation = normalizeProductRotation(this.initialPersonalization.productRotation);
+      this.elements = buildCustomizationElementsFromLegacy(this.initialPersonalization);
+      if (this.elements.length > 0) {
+        this.selectedElementId = this.elements[this.elements.length - 1].id;
+      }
     }
     void this.loadInitialImages();
   }
@@ -103,29 +129,349 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
     this.objectUrls.length = 0;
   }
 
+  get imageCount(): number {
+    return this.elements.filter((el) => el.type === 'IMAGE').length;
+  }
+
+  get textCount(): number {
+    return this.elements.filter((el) => el.type === 'TEXT').length;
+  }
+
   get hasLogo(): boolean {
-    return this.originalLogoImage !== null;
+    return this.elements.some((el) => el.type === 'IMAGE' && this.imageAssets.has(el.id));
   }
 
-  get scalePercent(): number {
-    return Math.round(this.transform.scale * 100);
+  get hasTexts(): boolean {
+    return this.elements.some((el) => el.type === 'TEXT' && (el.text || '').trim().length > 0);
   }
 
-  get rotationDegrees(): number {
-    return Math.round(this.transform.rotation);
+  get selectedElement(): CustomizationElement | null {
+    if (!this.selectedElementId) {
+      return null;
+    }
+    return this.elements.find((el) => el.id === this.selectedElementId) ?? null;
+  }
+
+  get isImageSelected(): boolean {
+    return this.selectedElement?.type === 'IMAGE';
+  }
+
+  get isTextSelected(): boolean {
+    return this.selectedElement?.type === 'TEXT';
+  }
+
+  get hasSelection(): boolean {
+    return this.selectedElement !== null;
+  }
+
+  /** Compatibility helpers for existing tests and consumers */
+  get selectedImageWhiteBgMode(): WhiteBgRemovalMode {
+    const sel = this.selectedElement;
+    if (!sel || sel.type !== 'IMAGE') {
+      return 'NONE';
+    }
+    return resolveWhiteBgMode(sel.whiteBgMode, sel.removeWhiteBg);
+  }
+
+  get removeWhiteBg(): boolean {
+    const target = this.getActiveImageElement();
+    if (!target) {
+      return false;
+    }
+    return resolveWhiteBgMode(target.whiteBgMode, target.removeWhiteBg) !== 'NONE';
+  }
+
+  get cutoutLogoCanvas(): HTMLCanvasElement | null {
+    const target = this.getActiveImageElement();
+    if (!target) {
+      return null;
+    }
+    const asset = this.imageAssets.get(target.id);
+    if (!asset) {
+      return null;
+    }
+    const mode = resolveWhiteBgMode(target.whiteBgMode, target.removeWhiteBg);
+    if (mode === 'BACKGROUND') {
+      return asset.backgroundCutoutCanvas;
+    }
+    if (mode === 'ALL_WHITE') {
+      return asset.allWhiteCutoutCanvas;
+    }
+    return null;
+  }
+
+  get transform(): LogoTransform {
+    const target = this.getActiveImageElement();
+    if (!target) {
+      return { ...DEFAULT_LOGO_TRANSFORM };
+    }
+    return {
+      posX: target.posX,
+      posY: target.posY,
+      scale: target.scale ?? DEFAULT_LOGO_TRANSFORM.scale,
+      rotation: target.rotation ?? 0,
+    };
+  }
+
+  get selectedSizeMin(): number {
+    return this.isImageSelected ? 5 : 2;
+  }
+
+  get selectedSizeMax(): number {
+    return this.isImageSelected ? 200 : 20;
+  }
+
+  get selectedSizeStep(): number {
+    return this.isImageSelected ? 1 : 0.5;
+  }
+
+  get selectedSizeValue(): number {
+    const sel = this.selectedElement;
+    if (!sel) {
+      return 0;
+    }
+    if (sel.type === 'IMAGE') {
+      return Math.round((sel.scale ?? DEFAULT_LOGO_TRANSFORM.scale) * 100);
+    }
+    return Math.round((sel.fontSize ?? 0.055) * 1000) / 10;
+  }
+
+  get selectedRotationValue(): number {
+    return Math.round(this.selectedElement?.rotation ?? 0);
   }
 
   get canConfirm(): boolean {
-    if (this.loadingBase || this.loadingLogo || this.saving || !this.baseImage) {
-      return false;
-    }
-    // Allow confirming either a positioned logo or confirming removal when an initial personalization existed
-    return this.hasLogo || this.initialPersonalization !== null;
+    return !this.loadingBase && !this.loadingLogo && !this.saving && this.baseImage !== null;
   }
 
-  triggerFilePicker(): void {
-    if (this.saving) return;
+  getElementLabel(el: CustomizationElement, index: number): string {
+    if (el.type === 'IMAGE') {
+      if (el.fileName?.trim()) {
+        return el.fileName.trim();
+      }
+      const imgIndex = this.elements
+        .slice(0, index + 1)
+        .filter((item) => item.type === 'IMAGE').length;
+      return `Imagem ${imgIndex}`;
+    }
+    const text = (el.text || '').trim();
+    return text.length > 0 ? text : 'Texto vazio';
+  }
+
+  toggleAddMenu(): void {
+    if (this.loadingBase || this.loadingLogo || this.saving) {
+      return;
+    }
+    this.addMenuOpen = !this.addMenuOpen;
+  }
+
+  chooseAddImage(): void {
+    this.addMenuOpen = false;
+    if (this.imageCount >= this.maxImages) {
+      this.errorMessage = `Limite máximo de ${this.maxImages} imagens por personalização.`;
+      return;
+    }
+    this.errorMessage = '';
     this.fileInputRef?.nativeElement.click();
+  }
+
+  chooseAddText(): void {
+    this.addMenuOpen = false;
+    this.addCustomText();
+  }
+
+  selectElement(id: string): void {
+    if (this.elements.some((el) => el.id === id)) {
+      this.selectedElementId = id;
+      this.redraw();
+    }
+  }
+
+  removeElement(id: string): void {
+    const idx = this.elements.findIndex((el) => el.id === id);
+    if (idx < 0) {
+      return;
+    }
+    this.elements.splice(idx, 1);
+    this.imageAssets.delete(id);
+    if (this.selectedElementId === id) {
+      this.selectedElementId = this.elements.length > 0
+        ? this.elements[Math.min(idx, this.elements.length - 1)].id
+        : null;
+    }
+    this.errorMessage = '';
+    this.redraw();
+  }
+
+  removeSelectedElement(): void {
+    if (this.selectedElementId) {
+      this.removeElement(this.selectedElementId);
+    }
+  }
+
+  /** Compatibility helper: removes all artwork elements */
+  removeArtwork(): void {
+    this.elements = [];
+    this.imageAssets.clear();
+    this.selectedElementId = null;
+    this.errorMessage = '';
+    this.redraw();
+  }
+
+  addCustomText(): void {
+    if (this.textCount >= this.maxTexts) {
+      this.errorMessage = `Limite máximo de ${this.maxTexts} textos por personalização.`;
+      return;
+    }
+    const offset = (this.textCount % 5) * 0.06;
+    const id = `txt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const next: CustomizationElement = {
+      id,
+      type: 'TEXT',
+      text: 'Seu texto',
+      posX: 0.5,
+      posY: Math.min(0.88, 0.72 + offset),
+      fontSize: 0.055,
+      color: '#111827',
+      rotation: 0,
+    };
+    this.elements.push(next);
+    this.selectedElementId = id;
+    this.errorMessage = '';
+    this.redraw();
+  }
+
+  updateSelectedTextContent(value: string): void {
+    const sel = this.selectedElement;
+    if (!sel || sel.type !== 'TEXT') {
+      return;
+    }
+    sel.text = (value ?? '').slice(0, 120);
+    this.redraw();
+  }
+
+  updateSelectedTextColor(color: string): void {
+    const sel = this.selectedElement;
+    if (!sel || sel.type !== 'TEXT') {
+      return;
+    }
+    sel.color = color || '#111827';
+    this.redraw();
+  }
+
+  toggleRemoveWhite(): void {
+    const target = this.getActiveImageElement();
+    if (!target) {
+      return;
+    }
+    const current = resolveWhiteBgMode(target.whiteBgMode, target.removeWhiteBg);
+    const nextMode: WhiteBgRemovalMode = current === 'NONE' ? 'BACKGROUND' : 'NONE';
+    this.setImageWhiteBgMode(target, nextMode);
+  }
+
+  toggleRemoveWhiteBackground(): void {
+    this.toggleRemoveWhite();
+  }
+
+  onScaleSliderChange(percent: number): void {
+    const target = this.getActiveImageElement();
+    if (!target) {
+      return;
+    }
+    const clamped = Math.max(5, Math.min(200, Number(percent) || 35));
+    target.scale = clamped / 100;
+    this.redraw();
+  }
+
+  onRotationSliderChange(deg: number): void {
+    const target = this.getActiveImageElement();
+    if (!target) {
+      return;
+    }
+    const clamped = Math.max(-180, Math.min(180, Number(deg) || 0));
+    target.rotation = clamped;
+    this.redraw();
+  }
+
+  onSelectedSizeChange(value: number): void {
+    const sel = this.selectedElement;
+    if (!sel) {
+      return;
+    }
+    if (sel.type === 'IMAGE') {
+      const clamped = Math.max(5, Math.min(200, Number(value) || 35));
+      sel.scale = clamped / 100;
+    } else {
+      const clamped = Math.max(2, Math.min(20, Number(value) || 5.5));
+      sel.fontSize = clamped / 100;
+    }
+    this.redraw();
+  }
+
+  onSelectedRotationChange(value: number): void {
+    const sel = this.selectedElement;
+    if (!sel) {
+      return;
+    }
+    sel.rotation = Math.max(-180, Math.min(180, Number(value) || 0));
+    this.redraw();
+  }
+
+  resetSelectedRotation(): void {
+    const sel = this.selectedElement;
+    if (!sel) {
+      return;
+    }
+    sel.rotation = 0;
+    this.redraw();
+  }
+
+  centerSelectedElement(): void {
+    const sel = this.selectedElement;
+    if (!sel) {
+      return;
+    }
+    sel.posX = 0.5;
+    sel.posY = 0.5;
+    this.redraw();
+  }
+
+  rotateProductLeft(): void {
+    this.rotateProductBy(-1);
+  }
+
+  rotateProductRight(): void {
+    this.rotateProductBy(1);
+  }
+
+  resetProductOrientation(): void {
+    if (this.productRotation === 0) {
+      return;
+    }
+    const stepsClockwise = ((360 - this.productRotation) / 90) % 4;
+    for (let i = 0; i < stepsClockwise; i++) {
+      this.rotateProductBy(1);
+    }
+  }
+
+  private rotateProductBy(direction: 1 | -1): void {
+    if (!this.baseImage) {
+      return;
+    }
+    const oldDims = rotatedDimensions(
+      this.baseImage.naturalWidth || 800,
+      this.baseImage.naturalHeight || 800,
+      this.productRotation,
+    );
+    this.elements = rotateCustomizationElementsByStep90(
+      direction,
+      oldDims.width,
+      oldDims.height,
+      this.elements,
+    );
+    this.productRotation = normalizeProductRotation(this.productRotation + (direction === 1 ? 90 : -90));
+    this.syncCanvasDimensions();
+    this.redraw();
   }
 
   async onFileSelected(event: Event): Promise<void> {
@@ -135,91 +481,185 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
     if (!file) {
       return;
     }
+    if (this.imageCount >= this.maxImages) {
+      this.errorMessage = `Limite máximo de ${this.maxImages} imagens por personalização.`;
+      return;
+    }
     if (!isAcceptedLogoFile(file)) {
-      this.errorMessage = 'Selecione uma imagem PNG ou JPG válida.';
+      this.errorMessage = 'Formato inválido. Selecione uma imagem PNG ou JPG/JPEG.';
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      this.errorMessage = 'A imagem deve ter no máximo 10 MB.';
       return;
     }
 
     this.errorMessage = '';
     this.loadingLogo = true;
     try {
-      const img = await this.loadImageFromBlob(file);
-      this.originalLogoImage = img;
-      this.selectedLogoFile = file;
-      this.persistedLogoUrl = null;
-      this.cutoutLogoCanvas = null;
-      this.removeWhiteBg = false;
-      this.transform = { ...DEFAULT_LOGO_TRANSFORM };
+      const img = await this.loadBlobAsImage(file);
+      const id = `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const offset = (this.imageCount % 4) * 0.04;
+      const newElement: CustomizationElement = {
+        id,
+        type: 'IMAGE',
+        imageUrl: null,
+        fileName: file.name || `imagem-${this.imageCount + 1}.png`,
+        posX: Math.min(0.75, DEFAULT_LOGO_TRANSFORM.posX + offset),
+        posY: Math.min(0.75, DEFAULT_LOGO_TRANSFORM.posY + offset),
+        scale: DEFAULT_LOGO_TRANSFORM.scale,
+        rotation: 0,
+        removeWhiteBg: false,
+        whiteBgMode: 'NONE',
+      };
+      this.imageAssets.set(id, {
+        originalImage: img,
+        backgroundCutoutCanvas: null,
+        allWhiteCutoutCanvas: null,
+        file,
+        persistedUrl: null,
+      });
+      this.elements.push(newElement);
+      this.selectedElementId = id;
       this.redraw();
     } catch {
-      this.errorMessage = 'Não foi possível ler a imagem selecionada. Verifique o arquivo.';
+      this.errorMessage = 'Não foi possível ler a imagem selecionada.';
     } finally {
       this.loadingLogo = false;
     }
   }
 
-  toggleRemoveWhiteBackground(): void {
-    if (!this.originalLogoImage || this.saving) {
+  onPointerDown(event: PointerEvent): void {
+    const canvas = this.canvasRef?.nativeElement;
+    if (!canvas || !this.baseImage) {
       return;
     }
-    this.errorMessage = '';
-    if (this.removeWhiteBg) {
-      this.removeWhiteBg = false;
-      this.redraw();
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
       return;
     }
 
-    try {
-      if (!this.cutoutLogoCanvas) {
-        this.cutoutLogoCanvas = createWhiteBackgroundRemovedCanvas(this.originalLogoImage);
+    const pt = this.getCanvasPoint(event, canvas);
+    const imageSources = this.buildImageSourcesMap();
+
+    // 1. Check handles of currently selected element first
+    const selected = this.selectedElement;
+    if (selected) {
+      const selBox = getCustomizationElementBox(ctx, selected, canvas.width, canvas.height, imageSources);
+      if (selBox) {
+        const local = this.toLocalCoords(pt.x, pt.y, selBox.cx, selBox.cy, selBox.rotationRad);
+        const halfW = selBox.width / 2;
+        const halfH = selBox.height / 2;
+
+        const rotHandleY = -(halfH + ROTATE_HANDLE_OFFSET);
+        if (Math.hypot(local.x, local.y - rotHandleY) <= HANDLE_RADIUS + 5) {
+          this.beginDrag(event, canvas, 'rotate', pt, selected, selBox);
+          return;
+        }
+
+        const corners = [
+          { x: -halfW, y: -halfH },
+          { x: halfW, y: -halfH },
+          { x: halfW, y: halfH },
+          { x: -halfW, y: halfH },
+        ];
+        if (corners.some((c) => Math.hypot(local.x - c.x, local.y - c.y) <= HANDLE_RADIUS + 5)) {
+          this.beginDrag(event, canvas, 'scale', pt, selected, selBox);
+          return;
+        }
       }
-      this.removeWhiteBg = true;
+    }
+
+    // 2. Hit-test all elements from top layer down to bottom
+    const hit = hitTestTopmostElement(ctx, pt.x, pt.y, canvas.width, canvas.height, this.elements, imageSources);
+    if (hit) {
+      this.selectedElementId = hit.id;
+      const box = getCustomizationElementBox(ctx, hit, canvas.width, canvas.height, imageSources);
+      if (box) {
+        this.beginDrag(event, canvas, 'move', pt, hit, box);
+      }
       this.redraw();
-    } catch {
-      this.errorMessage = 'Não foi possível remover o fundo branco desta imagem.';
+      return;
+    }
+
+    // 3. Clicked empty space -> deselect
+    if (this.selectedElementId !== null) {
+      this.selectedElementId = null;
+      this.redraw();
     }
   }
 
-  removeArtwork(): void {
-    if (this.saving) return;
-    this.originalLogoImage = null;
-    this.cutoutLogoCanvas = null;
-    this.selectedLogoFile = null;
-    this.persistedLogoUrl = null;
-    this.removeWhiteBg = false;
-    this.transform = { ...DEFAULT_LOGO_TRANSFORM };
-    this.errorMessage = '';
-    this.redraw();
+  onPointerMove(event: PointerEvent): void {
+    if (!this.dragMode || this.activePointerId !== event.pointerId) {
+      return;
+    }
+    const canvas = this.canvasRef?.nativeElement;
+    const sel = this.selectedElement;
+    if (!canvas || !sel) {
+      return;
+    }
+
+    const pt = this.getCanvasPoint(event, canvas);
+    if (this.dragMode === 'move') {
+      const dx = (pt.x - this.dragStartX) / canvas.width;
+      const dy = (pt.y - this.dragStartY) / canvas.height;
+      sel.posX = Math.max(0.02, Math.min(0.98, this.dragStartPosX + dx));
+      sel.posY = Math.max(0.02, Math.min(0.98, this.dragStartPosY + dy));
+      this.redraw();
+      return;
+    }
+
+    const centerX = canvas.width * sel.posX;
+    const centerY = canvas.height * sel.posY;
+
+    if (this.dragMode === 'scale') {
+      const dist = Math.max(8, Math.hypot(pt.x - centerX, pt.y - centerY));
+      const ratio = dist / Math.max(8, this.dragStartDistance);
+      if (sel.type === 'IMAGE') {
+        sel.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, this.dragStartScale * ratio));
+      } else {
+        sel.fontSize = Math.max(0.02, Math.min(0.20, this.dragStartFontSize * ratio));
+      }
+      this.redraw();
+      return;
+    }
+
+    if (this.dragMode === 'rotate') {
+      const angle = Math.atan2(pt.y - centerY, pt.x - centerX);
+      const deltaDeg = ((angle - this.dragStartAngle) * 180) / Math.PI;
+      let nextDeg = this.dragStartRotation + deltaDeg;
+      while (nextDeg > 180) nextDeg -= 360;
+      while (nextDeg < -180) nextDeg += 360;
+      sel.rotation = Math.round(nextDeg);
+      this.redraw();
+    }
   }
 
-  onScaleSliderChange(percent: number): void {
-    const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, percent / 100));
-    this.transform = { ...this.transform, scale: next };
-    this.redraw();
-  }
-
-  onRotationSliderChange(degrees: number): void {
-    const next = Math.max(-180, Math.min(180, degrees));
-    this.transform = { ...this.transform, rotation: next };
-    this.redraw();
-  }
-
-  resetRotation(): void {
-    this.transform = { ...this.transform, rotation: 0 };
-    this.redraw();
-  }
-
-  cancel(): void {
-    if (this.saving) return;
-    this.cancelled.emit();
+  onPointerUp(event: PointerEvent): void {
+    if (this.activePointerId !== event.pointerId) {
+      return;
+    }
+    const canvas = this.canvasRef?.nativeElement;
+    if (canvas && canvas.hasPointerCapture?.(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+    this.dragMode = null;
+    this.activePointerId = null;
   }
 
   async confirm(): Promise<void> {
-    if (!this.canConfirm || !this.baseImage) {
+    if (!this.baseImage || this.saving) {
       return;
     }
 
-    if (!this.originalLogoImage) {
+    const validElements = this.elements.filter((el) => {
+      if (el.type === 'IMAGE') {
+        return this.imageAssets.has(el.id);
+      }
+      return (el.text || '').trim().length > 0;
+    });
+
+    if (validElements.length === 0) {
       this.confirmed.emit(null);
       return;
     }
@@ -227,171 +667,202 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
     this.saving = true;
     this.errorMessage = '';
     try {
-      let logoUrl = this.persistedLogoUrl;
-      if (this.selectedLogoFile) {
-        const uploadedLogo = await firstValueFrom(this.imageService.upload(this.selectedLogoFile));
-        logoUrl = uploadedLogo.url;
-      }
-      if (!logoUrl) {
-        throw new Error('URL da arte original não disponível.');
+      const persistedElements: CustomizationElement[] = [];
+
+      for (const el of validElements) {
+        if (el.type === 'IMAGE') {
+          const asset = this.imageAssets.get(el.id)!;
+          let url = asset.persistedUrl;
+          if (!url && asset.file) {
+            const uploaded = await firstValueFrom(this.imageService.upload(asset.file));
+            url = uploaded.url;
+            asset.persistedUrl = url;
+          }
+          if (!url) {
+            throw new Error('Falha ao enviar uma das imagens da personalização.');
+          }
+          const mode = resolveWhiteBgMode(el.whiteBgMode, el.removeWhiteBg);
+          persistedElements.push({
+            id: el.id,
+            type: 'IMAGE',
+            imageUrl: url,
+            fileName: el.fileName ?? asset.file?.name ?? null,
+            posX: Number(el.posX.toFixed(4)),
+            posY: Number(el.posY.toFixed(4)),
+            scale: Number((el.scale ?? DEFAULT_LOGO_TRANSFORM.scale).toFixed(4)),
+            rotation: Number((el.rotation ?? 0).toFixed(2)),
+            removeWhiteBg: mode !== 'NONE',
+            whiteBgMode: mode,
+          });
+        } else {
+          persistedElements.push({
+            id: el.id,
+            type: 'TEXT',
+            text: (el.text || '').trim().slice(0, 120),
+            posX: Number(el.posX.toFixed(4)),
+            posY: Number(el.posY.toFixed(4)),
+            fontSize: Number((el.fontSize ?? 0.055).toFixed(4)),
+            color: el.color || '#111827',
+            rotation: Number((el.rotation ?? 0).toFixed(2)),
+          });
+        }
       }
 
-      const activeLogo = this.activeLogoSource!;
-      const composedFile = await exportComposedImageFile(
+      const imageSources = this.buildImageSourcesMap();
+      const composedFile = await exportMultiElementComposedFile(
         this.baseImage,
-        activeLogo,
-        this.originalLogoImage.naturalWidth,
-        this.originalLogoImage.naturalHeight,
-        this.transform,
+        persistedElements,
+        imageSources,
+        'item-logo-composto.png',
+        this.productRotation,
       );
       const uploadedComposed = await firstValueFrom(this.imageService.upload(composedFile));
 
+      const firstImage = persistedElements.find((el) => el.type === 'IMAGE') ?? null;
+      const derivedTexts: LogoTextItem[] = persistedElements
+        .filter((el) => el.type === 'TEXT')
+        .map((el) => ({
+          id: el.id,
+          text: el.text || '',
+          posX: el.posX,
+          posY: el.posY,
+          fontSize: el.fontSize ?? 0.055,
+          color: el.color || '#111827',
+          rotation: el.rotation ?? 0,
+        }));
+
+      const firstMode = firstImage
+        ? resolveWhiteBgMode(firstImage.whiteBgMode, firstImage.removeWhiteBg)
+        : 'NONE';
+
       this.confirmed.emit({
         composedImageUrl: uploadedComposed.url,
-        logoImageUrl: logoUrl,
-        logoPosX: roundMetric(this.transform.posX),
-        logoPosY: roundMetric(this.transform.posY),
-        logoScale: roundMetric(this.transform.scale),
-        logoRotation: roundMetric(this.transform.rotation),
-        logoRemoveWhiteBg: this.removeWhiteBg,
+        logoImageUrl: firstImage?.imageUrl ?? null,
+        logoPosX: firstImage ? firstImage.posX : 0.5,
+        logoPosY: firstImage ? firstImage.posY : 0.5,
+        logoScale: firstImage ? (firstImage.scale ?? 0.35) : 0.35,
+        logoRotation: firstImage ? firstImage.rotation : 0,
+        logoRemoveWhiteBg: firstMode !== 'NONE',
+        logoWhiteBgMode: firstMode,
+        customTexts: derivedTexts,
+        productRotation: this.productRotation,
+        customizationElements: persistedElements,
       });
     } catch {
-      this.errorMessage = 'Não foi possível salvar a personalização da logo. Tente novamente.';
+      this.errorMessage = 'Não foi possível salvar a personalização. Tente novamente.';
     } finally {
       this.saving = false;
     }
   }
 
-  onPointerDown(event: PointerEvent): void {
-    if (!this.originalLogoImage || !this.baseImage || this.saving) {
-      return;
-    }
-    const point = this.canvasPoint(event);
-    const hit = this.hitTestLogo(point.x, point.y);
-    if (!hit) {
-      return;
-    }
-
-    this.dragMode = hit;
-    this.activePointerId = event.pointerId;
-    this.dragStartX = point.x;
-    this.dragStartY = point.y;
-    this.dragStartTransform = { ...this.transform };
-
-    const center = this.logoCenter();
-    this.dragStartDistance = Math.max(8, Math.hypot(point.x - center.x, point.y - center.y));
-    this.dragStartAngle = Math.atan2(point.y - center.y, point.x - center.x);
-
-    const canvas = this.canvasRef?.nativeElement;
-    canvas?.setPointerCapture?.(event.pointerId);
-    event.preventDefault();
+  cancel(): void {
+    this.cancelled.emit();
   }
 
-  onPointerMove(event: PointerEvent): void {
-    if (!this.dragMode || event.pointerId !== this.activePointerId) {
+  private getActiveImageElement(): CustomizationElement | null {
+    if (this.selectedElement?.type === 'IMAGE') {
+      return this.selectedElement;
+    }
+    return this.elements.find((el) => el.type === 'IMAGE') ?? null;
+  }
+
+  private setImageWhiteBgMode(el: CustomizationElement, mode: WhiteBgRemovalMode): void {
+    const asset = this.imageAssets.get(el.id);
+    if (!asset) {
       return;
     }
-    const point = this.canvasPoint(event);
-    const center = this.logoCenter();
-
-    if (this.dragMode === 'move') {
-      const dx = (point.x - this.dragStartX) / this.canvasWidth;
-      const dy = (point.y - this.dragStartY) / this.canvasHeight;
-      this.transform = {
-        ...this.transform,
-        posX: clamp(this.dragStartTransform.posX + dx, -0.25, 1.25),
-        posY: clamp(this.dragStartTransform.posY + dy, -0.25, 1.25),
-      };
-    } else if (this.dragMode === 'scale') {
-      const currentDistance = Math.max(8, Math.hypot(point.x - center.x, point.y - center.y));
-      const ratio = currentDistance / this.dragStartDistance;
-      this.transform = {
-        ...this.transform,
-        scale: clamp(this.dragStartTransform.scale * ratio, MIN_SCALE, MAX_SCALE),
-      };
-    } else if (this.dragMode === 'rotate') {
-      const currentAngle = Math.atan2(point.y - center.y, point.x - center.x);
-      const deltaDeg = ((currentAngle - this.dragStartAngle) * 180) / Math.PI;
-      let next = this.dragStartTransform.rotation + deltaDeg;
-      while (next > 180) next -= 360;
-      while (next < -180) next += 360;
-      this.transform = { ...this.transform, rotation: next };
+    el.whiteBgMode = mode;
+    el.removeWhiteBg = mode !== 'NONE';
+    if (mode === 'BACKGROUND' && !asset.backgroundCutoutCanvas) {
+      asset.backgroundCutoutCanvas = createProcessedLogoCanvas(asset.originalImage, 'BACKGROUND');
+    } else if (mode === 'ALL_WHITE' && !asset.allWhiteCutoutCanvas) {
+      asset.allWhiteCutoutCanvas = createProcessedLogoCanvas(asset.originalImage, 'ALL_WHITE');
     }
-
     this.redraw();
-  }
-
-  onPointerUp(event: PointerEvent): void {
-    if (event.pointerId !== this.activePointerId) {
-      return;
-    }
-    const canvas = this.canvasRef?.nativeElement;
-    canvas?.releasePointerCapture?.(event.pointerId);
-    this.dragMode = null;
-    this.activePointerId = null;
-  }
-
-  private get activeLogoSource(): HTMLImageElement | HTMLCanvasElement | null {
-    if (!this.originalLogoImage) {
-      return null;
-    }
-    return this.removeWhiteBg && this.cutoutLogoCanvas
-      ? this.cutoutLogoCanvas
-      : this.originalLogoImage;
   }
 
   private async loadInitialImages(): Promise<void> {
     this.loadingBase = true;
     this.errorMessage = '';
     try {
-      const photoBlob = await firstValueFrom(this.imageService.fetchVariantPhoto(this.variantId));
-      const baseImg = await this.loadImageFromBlob(photoBlob);
-      this.baseImage = baseImg;
-      this.computeStageDimensions(baseImg.naturalWidth, baseImg.naturalHeight);
+      const baseBlob = await firstValueFrom(this.imageService.fetchVariantPhoto(this.variantId));
+      this.baseImage = await this.loadBlobAsImage(baseBlob);
+      this.syncCanvasDimensions();
     } catch {
-      this.errorMessage = 'Não foi possível carregar a foto da variação para edição.';
+      this.errorMessage = 'Não foi possível carregar a foto da variação para personalização.';
       this.loadingBase = false;
       return;
-    } finally {
-      this.loadingBase = false;
     }
+    this.loadingBase = false;
+    this.redraw();
 
-    if (this.persistedLogoUrl) {
+    const imageElements = this.elements.filter((el) => el.type === 'IMAGE' && !!el.imageUrl);
+    if (imageElements.length > 0) {
       this.loadingLogo = true;
       try {
-        const logoBlob = await firstValueFrom(this.imageService.fetchManagedContent(this.persistedLogoUrl));
-        const logoImg = await this.loadImageFromBlob(logoBlob);
-        this.originalLogoImage = logoImg;
-        if (this.removeWhiteBg) {
-          this.cutoutLogoCanvas = createWhiteBackgroundRemovedCanvas(logoImg);
+        for (const el of imageElements) {
+          const logoBlob = await firstValueFrom(this.imageService.fetchManagedContent(el.imageUrl!));
+          const img = await this.loadBlobAsImage(logoBlob);
+          const mode = resolveWhiteBgMode(el.whiteBgMode, el.removeWhiteBg);
+          const asset: ImageElementAsset = {
+            originalImage: img,
+            backgroundCutoutCanvas: mode === 'BACKGROUND' ? createProcessedLogoCanvas(img, 'BACKGROUND') : null,
+            allWhiteCutoutCanvas: mode === 'ALL_WHITE' ? createProcessedLogoCanvas(img, 'ALL_WHITE') : null,
+            file: null,
+            persistedUrl: el.imageUrl!,
+          };
+          this.imageAssets.set(el.id, asset);
         }
       } catch {
-        this.errorMessage = 'Não foi possível restaurar a arte original salva. Você pode enviar uma nova logo.';
+        this.errorMessage = 'Não foi possível restaurar todas as imagens originais. Você pode enviá-las novamente.';
       } finally {
         this.loadingLogo = false;
       }
     }
 
-    setTimeout(() => this.redraw());
+    this.redraw();
   }
 
-  private computeStageDimensions(naturalWidth: number, naturalHeight: number): void {
-    const maxWidth = 540;
-    const maxHeight = 420;
-    const ratio = Math.min(maxWidth / Math.max(1, naturalWidth), maxHeight / Math.max(1, naturalHeight));
-    this.canvasWidth = Math.max(220, Math.round(naturalWidth * ratio));
-    this.canvasHeight = Math.max(220, Math.round(naturalHeight * ratio));
+  private syncCanvasDimensions(): void {
+    if (!this.baseImage) {
+      return;
+    }
+    const maxW = 540;
+    const maxH = 440;
+    const dims = rotatedDimensions(
+      this.baseImage.naturalWidth || 800,
+      this.baseImage.naturalHeight || 800,
+      this.productRotation,
+    );
+    const ratio = Math.min(maxW / dims.width, maxH / dims.height);
+    this.canvasWidth = Math.max(200, Math.round(dims.width * ratio));
+    this.canvasHeight = Math.max(200, Math.round(dims.height * ratio));
   }
 
-  private loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
-    return new Promise<HTMLImageElement>((resolve, reject) => {
-      const url = URL.createObjectURL(blob);
-      this.objectUrls.push(url);
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('Falha ao decodificar imagem'));
-      img.src = url;
-    });
+  private buildImageSourcesMap(): Map<string, RenderableImageSource> {
+    const map = new Map<string, RenderableImageSource>();
+    for (const el of this.elements) {
+      if (el.type !== 'IMAGE') {
+        continue;
+      }
+      const asset = this.imageAssets.get(el.id);
+      if (!asset) {
+        continue;
+      }
+      const mode = resolveWhiteBgMode(el.whiteBgMode, el.removeWhiteBg);
+      const source =
+        mode === 'BACKGROUND' && asset.backgroundCutoutCanvas
+          ? asset.backgroundCutoutCanvas
+          : mode === 'ALL_WHITE' && asset.allWhiteCutoutCanvas
+            ? asset.allWhiteCutoutCanvas
+            : asset.originalImage;
+      map.set(el.id, {
+        source,
+        width: asset.originalImage.naturalWidth,
+        height: asset.originalImage.naturalHeight,
+      });
+    }
+    return map;
   }
 
   private redraw(): void {
@@ -408,120 +879,102 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const activeLogo = this.activeLogoSource;
-    const logoW = this.originalLogoImage?.naturalWidth ?? 0;
-    const logoH = this.originalLogoImage?.naturalHeight ?? 0;
-
-    renderLogoComposition(
+    const imageSources = this.buildImageSourcesMap();
+    renderMultiElementComposition(
       ctx,
       this.baseImage,
-      this.canvasWidth,
-      this.canvasHeight,
-      activeLogo,
-      logoW,
-      logoH,
-      this.transform,
+      canvas.width,
+      canvas.height,
+      this.elements,
+      imageSources,
+      this.productRotation,
     );
 
-    if (activeLogo && logoW > 0 && logoH > 0) {
-      this.drawSelectionOverlay(ctx, logoW, logoH);
+    const sel = this.selectedElement;
+    if (sel) {
+      const box = getCustomizationElementBox(ctx, sel, canvas.width, canvas.height, imageSources);
+      if (box) {
+        this.drawSelectionHandles(ctx, box.cx, box.cy, box.width, box.height, box.rotationRad);
+      }
     }
   }
 
-  private drawSelectionOverlay(ctx: CanvasRenderingContext2D, logoW: number, logoH: number): void {
-    const drawW = this.canvasWidth * this.transform.scale;
-    const drawH = drawW * (logoH / logoW);
-    const center = this.logoCenter();
-
+  private drawSelectionHandles(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    width: number,
+    height: number,
+    rotationRad: number,
+  ): void {
+    const halfW = width / 2;
+    const halfH = height / 2;
     ctx.save();
-    ctx.translate(center.x, center.y);
-    ctx.rotate((this.transform.rotation * Math.PI) / 180);
+    ctx.translate(cx, cy);
+    ctx.rotate(rotationRad);
 
-    // Dashed bounding box
     ctx.strokeStyle = '#2563eb';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
-    ctx.strokeRect(-drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.strokeRect(-halfW, -halfH, width, height);
     ctx.setLineDash([]);
 
-    // Rotation stem & handle
     ctx.beginPath();
-    ctx.moveTo(0, -drawH / 2);
-    ctx.lineTo(0, -drawH / 2 - ROTATE_HANDLE_OFFSET);
+    ctx.moveTo(0, -halfH);
+    ctx.lineTo(0, -(halfH + ROTATE_HANDLE_OFFSET));
     ctx.stroke();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0, -drawH / 2 - ROTATE_HANDLE_OFFSET, HANDLE_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 4 proportional resize corner handles
     const corners = [
-      [-drawW / 2, -drawH / 2],
-      [drawW / 2, -drawH / 2],
-      [drawW / 2, drawH / 2],
-      [-drawW / 2, drawH / 2],
+      { x: -halfW, y: -halfH },
+      { x: halfW, y: -halfH },
+      { x: halfW, y: halfH },
+      { x: -halfW, y: halfH },
     ];
-    for (const [cx, cy] of corners) {
+    for (const c of corners) {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, HANDLE_RADIUS - 1, 0, Math.PI * 2);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - 5, cy - 5, 10, 10);
-      ctx.strokeRect(cx - 5, cy - 5, 10, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
+
+    ctx.beginPath();
+    ctx.arc(0, -(halfH + ROTATE_HANDLE_OFFSET), HANDLE_RADIUS, 0, Math.PI * 2);
+    ctx.fillStyle = '#2563eb';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
     ctx.restore();
   }
 
-  private hitTestLogo(x: number, y: number): DragMode {
-    if (!this.originalLogoImage) {
-      return null;
-    }
-    const drawW = this.canvasWidth * this.transform.scale;
-    const drawH = drawW * (this.originalLogoImage.naturalHeight / this.originalLogoImage.naturalWidth);
-    const center = this.logoCenter();
-
-    // Transform pointer into logo-local coordinates
-    const dx = x - center.x;
-    const dy = y - center.y;
-    const rad = (-this.transform.rotation * Math.PI) / 180;
-    const localX = dx * Math.cos(rad) - dy * Math.sin(rad);
-    const localY = dx * Math.sin(rad) + dy * Math.cos(rad);
-
-    // Rotation handle
-    const rotDist = Math.hypot(localX, localY - (-drawH / 2 - ROTATE_HANDLE_OFFSET));
-    if (rotDist <= HANDLE_RADIUS + 8) {
-      return 'rotate';
-    }
-
-    // Corner resize handles
-    const corners = [
-      [-drawW / 2, -drawH / 2],
-      [drawW / 2, -drawH / 2],
-      [drawW / 2, drawH / 2],
-      [-drawW / 2, drawH / 2],
-    ];
-    for (const [cx, cy] of corners) {
-      if (Math.hypot(localX - cx, localY - cy) <= 14) {
-        return 'scale';
-      }
-    }
-
-    // Inside logo bounding box -> move
-    if (Math.abs(localX) <= drawW / 2 + 6 && Math.abs(localY) <= drawH / 2 + 6) {
-      return 'move';
-    }
-    return null;
+  private beginDrag(
+    event: PointerEvent,
+    canvas: HTMLCanvasElement,
+    mode: Exclude<DragMode, null>,
+    pt: { x: number; y: number },
+    el: CustomizationElement,
+    box: { cx: number; cy: number },
+  ): void {
+    this.dragMode = mode;
+    this.activePointerId = event.pointerId;
+    this.dragStartX = pt.x;
+    this.dragStartY = pt.y;
+    this.dragStartPosX = el.posX;
+    this.dragStartPosY = el.posY;
+    this.dragStartScale = el.scale ?? DEFAULT_LOGO_TRANSFORM.scale;
+    this.dragStartFontSize = el.fontSize ?? 0.055;
+    this.dragStartRotation = el.rotation ?? 0;
+    this.dragStartDistance = Math.hypot(pt.x - box.cx, pt.y - box.cy);
+    this.dragStartAngle = Math.atan2(pt.y - box.cy, pt.x - box.cx);
+    canvas.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
   }
 
-  private logoCenter(): { x: number; y: number } {
-    return {
-      x: this.canvasWidth * this.transform.posX,
-      y: this.canvasHeight * this.transform.posY,
-    };
-  }
-
-  private canvasPoint(event: PointerEvent): { x: number; y: number } {
-    const canvas = this.canvasRef!.nativeElement;
+  private getCanvasPoint(event: PointerEvent, canvas: HTMLCanvasElement): { x: number; y: number } {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / Math.max(1, rect.width);
     const scaleY = canvas.height / Math.max(1, rect.height);
@@ -530,12 +983,26 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
       y: (event.clientY - rect.top) * scaleY,
     };
   }
-}
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
+  private toLocalCoords(x: number, y: number, cx: number, cy: number, rotationRad: number): { x: number; y: number } {
+    const dx = x - cx;
+    const dy = y - cy;
+    const cos = Math.cos(-rotationRad);
+    const sin = Math.sin(-rotationRad);
+    return {
+      x: dx * cos - dy * sin,
+      y: dx * sin + dy * cos,
+    };
+  }
 
-function roundMetric(value: number): number {
-  return Math.round(value * 10000) / 10000;
+  private loadBlobAsImage(blob: Blob): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      this.objectUrls.push(url);
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Image load failed'));
+      img.src = url;
+    });
+  }
 }

@@ -41,8 +41,15 @@ export class OrderList implements OnInit {
   readonly origins = [
     { label: 'Todas', value: '' },
     { label: 'Manual', value: 'MANUAL' },
+    { label: 'Site próprio', value: 'SITE_PROPRIO' },
     { label: 'Loja Integrada', value: 'LOJA_INTEGRADA' },
   ];
+
+  originLabel(origin?: string): string {
+    if (origin === 'SITE_PROPRIO') return 'Site próprio';
+    if (origin === 'LOJA_INTEGRADA') return 'Loja Integrada';
+    return 'Manual';
+  }
 
   get filteredOrders(): Order[] {
     return this.orders.filter(order => {

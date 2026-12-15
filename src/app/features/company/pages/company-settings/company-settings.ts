@@ -34,6 +34,8 @@ export class CompanySettings implements OnInit {
       address: [''],
       email: ['', Validators.email],
       phone: [''],
+      publicPrimaryColor: ['', [Validators.pattern(/^$|^#[0-9A-Fa-f]{6}$/)]],
+      publicTagline: ['', [Validators.maxLength(160)]],
     });
   }
 
@@ -52,6 +54,8 @@ export class CompanySettings implements OnInit {
           address: company.address ?? '',
           email: company.email ?? '',
           phone: company.phone ?? '',
+          publicPrimaryColor: company.publicPrimaryColor ?? '',
+          publicTagline: company.publicTagline ?? '',
         });
       },
       error: () => (this.loadFailed = true),

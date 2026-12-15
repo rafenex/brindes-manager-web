@@ -78,6 +78,7 @@ export class CatalogList implements OnInit {
   readonly priced = signal<CatalogPricingFilter>('');
   readonly pricingProduct = signal<CatalogProduct | null>(null);
   readonly pricingToPublish = signal(false);
+  readonly pricingToOwnSite = signal(false);
   readonly size = signal(20);
   readonly sort = signal<CatalogRequest['sort']>(null);
   readonly results = signal<CatalogPage | null>(null);
@@ -278,18 +279,31 @@ export class CatalogList implements OnInit {
   closePricing(): void {
     this.pricingProduct.set(null);
     this.pricingToPublish.set(false);
+    this.pricingToOwnSite.set(false);
   }
 
   pricingSaved(): void {
     const product = this.pricingProduct();
-    const shouldPublish = this.pricingToPublish();
+    const shouldPublishStore = this.pricingToPublish();
+    const shouldPublishOwnSite = this.pricingToOwnSite();
     this.closePricing();
     this.messages.add({ severity: 'success', summary: 'Precificação salva' });
-    if (shouldPublish && product) {
+    if (shouldPublishOwnSite && product) {
+      this.executePublishOnOwnSite(product, false);
+      return;
+    }
+    if (shouldPublishStore && product) {
       this.executePublishInStore(product, false);
       return;
     }
     this.load(this.currentPage);
+  }
+
+  publishOwnSiteFromModal(options: { updatePrice?: boolean; salePrice?: number | null }): void {
+    const product = this.pricingProduct();
+    this.closePricing();
+    if (!product) return;
+    this.executePublishOnOwnSite(product, false, options);
   }
 
   toggleBatchSelection(ids: number[], selected: boolean): void {
@@ -601,10 +615,24 @@ export class CatalogList implements OnInit {
   publishOnOwnSite(product: CatalogProduct): void {
     const withdraw = Boolean(product.ownSitePublished);
     if (!this.isAdmin() || this.orderSelection() || this.ownSitePublishing() !== null) return;
-    if (!withdraw && !product.active) return;
+    if (!withdraw) {
+      if (!product.active) return;
+      this.pricingToPublish.set(false);
+      this.pricingToOwnSite.set(true);
+      this.pricingProduct.set(product);
+      return;
+    }
+    this.executePublishOnOwnSite(product, true);
+  }
 
+  private executePublishOnOwnSite(
+    product: CatalogProduct,
+    withdraw: boolean,
+    options?: { updatePrice?: boolean; salePrice?: number | null }
+  ): void {
+    if (this.ownSitePublishing() !== null) return;
     this.ownSitePublishing.set(product.id);
-    this.service.publishOnOwnSite(product.id, withdraw)
+    this.service.publishOnOwnSite(product.id, withdraw, options)
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.ownSitePublishing.set(null)))
       .subscribe({
         next: () => {

@@ -13,7 +13,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 
-import { QuoteDetail, QuoteService, QuoteSummary } from '../../services/quote.service';
+import { QuoteDetail, QuoteLine, QuoteService, QuoteSummary } from '../../services/quote.service';
 
 registerLocaleData(localePt, 'pt-BR');
 
@@ -83,6 +83,23 @@ export class QuoteList implements OnInit {
           this.quotes = [];
         },
       });
+  }
+
+  getArtworkLinks(item: QuoteLine): { url: string; label: string }[] {
+    const elements = item.customizationElements ?? [];
+    const imageElements = elements.filter((el) => el.type === 'IMAGE' && !!el.imageUrl);
+    if (imageElements.length > 0) {
+      return imageElements.map((el, idx) => ({
+        url: el.imageUrl!,
+        label: imageElements.length === 1
+          ? (el.fileName?.trim() || 'Logo')
+          : (el.fileName?.trim() || `Logo ${idx + 1}`),
+      }));
+    }
+    if (item.logoImageUrl) {
+      return [{ url: item.logoImageUrl, label: 'Logo' }];
+    }
+    return [];
   }
 
   onFilterChange(): void {

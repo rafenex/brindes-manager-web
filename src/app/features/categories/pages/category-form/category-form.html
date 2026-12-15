@@ -47,6 +47,17 @@
         ></textarea>
       </div>
 
+      <div class="field">
+        <app-image-input
+          label="Imagem da categoria (opcional — usada no catálogo público)"
+          inputId="category-image-url"
+          [(url)]="imageUrl"
+          [disabled]="saving || loading"
+          (removed)="imageUrl = ''"
+        />
+        <small>Se ficar em branco, o catálogo público exibe automaticamente a imagem principal de um produto publicado nesta categoria.</small>
+      </div>
+
       @if (loadFailed) { <p role="alert">Não foi possível carregar a categoria.</p> }
       @if (saveError) { <p role="alert">{{ saveError }}</p> }
       <div class="actions">

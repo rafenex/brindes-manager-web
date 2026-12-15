@@ -10,12 +10,12 @@
     </div>
 
     @if (orderId) {
-      <p>Origem: {{ origin === 'LOJA_INTEGRADA' ? 'Loja Integrada' : 'Manual' }}
+      <p>Origem: {{ originLabel }}
         @if (createdAt) { · {{ createdAt | date:'dd/MM/yyyy HH:mm' }} }
       </p>
     }
 
-    @if (origin === 'LOJA_INTEGRADA' && customerMessage; as message) {
+    @if (hasOriginalRequest && customerMessage; as message) {
       <section class="field" aria-labelledby="customer-message-label">
         <strong id="customer-message-label">Mensagem do cliente</strong>
         <p class="original-message">{{ message }}</p>
@@ -172,8 +172,9 @@
 
     <div class="actions">
       @if (orderId) {
-        @if (origin === 'LOJA_INTEGRADA') {
-          <p-button type="button" label="Ver e-mail original" icon="pi pi-envelope" severity="secondary"
+        @if (hasOriginalRequest) {
+          <p-button type="button" [label]="originalButtonLabel"
+            [icon]="origin === 'SITE_PROPRIO' ? 'pi pi-file' : 'pi pi-envelope'" severity="secondary"
             [outlined]="true" [loading]="originalLoading" [disabled]="originalLoading"
             (onClick)="openOriginal()" />
         }
@@ -351,7 +352,7 @@
   </div>
 </div>
 
-<p-dialog header="E-mail original" [(visible)]="originalVisible" [modal]="true" [draggable]="false"
+<p-dialog [header]="originalDialogHeader" [(visible)]="originalVisible" [modal]="true" [draggable]="false"
   [style]="{ width: '38rem', maxWidth: 'calc(100vw - 2rem)' }">
   @if (originalLoading) { <p role="status">Carregando mensagem…</p> }
   @else if (originalError) { <p role="alert">Não foi possível carregar a mensagem original.</p> }

@@ -13,6 +13,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 
 import { CategoryService } from '../../services/category.service';
+import { ImageInput } from '../../../../shared/components/image-input/image-input';
 
 @Component({
   selector: 'app-category-form',
@@ -20,7 +21,8 @@ import { CategoryService } from '../../services/category.service';
     ReactiveFormsModule,
     ButtonModule,
     InputTextModule,
-    TextareaModule
+    TextareaModule,
+    ImageInput
   ],
   templateUrl: './category-form.html',
   styleUrl: './category-form.scss'
@@ -33,6 +35,7 @@ export class CategoryForm {
   loadFailed = false;
   saveError = '';
   categoryId: number | null = null;
+  imageUrl = '';
 
   constructor(
     private readonly fb: FormBuilder,
@@ -67,6 +70,7 @@ export class CategoryForm {
           name: category.name,
           description: category.description ?? ''
         });
+        this.imageUrl = category.imageUrl ?? '';
 
         this.loading = false;
       },
@@ -84,7 +88,10 @@ export class CategoryForm {
 
     this.saving = true;
 
-    const request = this.form.getRawValue();
+    const request = {
+      ...this.form.getRawValue(),
+      imageUrl: this.imageUrl.trim() || null
+    };
 
     this.saveError = '';
     const operation = this.categoryId ? this.categoryService.update(this.categoryId, request)

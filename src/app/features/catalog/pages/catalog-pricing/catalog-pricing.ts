@@ -91,11 +91,14 @@ export class CatalogPricingDialog implements OnInit {
 
   readonly product = input.required<CatalogProduct>();
   readonly publishAfterSave = input(false);
+  readonly ownSitePublish = input(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
+  readonly publishDirect = output<{ updatePrice?: boolean; salePrice?: number | null }>();
   readonly current = signal<CatalogPricing | null>(null);
   readonly preview = signal<CatalogPricing | null>(null);
   readonly draft = signal<Draft | null>(null);
+  readonly manualSalePrice = signal<number | null>(null);
   readonly previewLoading = signal(false);
   readonly saving = signal(false);
   readonly loading = signal(true);
@@ -152,11 +155,53 @@ export class CatalogPricingDialog implements OnInit {
       });
   }
 
+  isXbz(): boolean {
+    return this.product().source === 'XBZ';
+  }
+
+  hasExistingSalePrice(): boolean {
+    const current = this.current();
+    if (!current) return false;
+    return current.variants.some(v => v.salePrice !== null);
+  }
+
+  publishWithoutPrice(): void {
+    if (this.saving()) return;
+    this.publishDirect.emit({ updatePrice: true, salePrice: null });
+  }
+
+  publishOwnSiteAction(): void {
+    if (this.saving()) return;
+    if (!this.isXbz()) {
+      const price = this.manualSalePrice();
+      if (price !== null && price < 0) {
+        this.message.set('O preço de venda não pode ser negativo.');
+        return;
+      }
+      this.publishDirect.emit({ updatePrice: true, salePrice: price });
+      return;
+    }
+    if (this.preview()) {
+      this.save();
+      return;
+    }
+    if (this.hasExistingSalePrice()) {
+      this.publishDirect.emit({});
+    }
+  }
+
   load(): void {
     this.loading.set(true);
     this.current.set(null);
     this.preview.set(null);
     this.draft.set(null);
+    this.message.set('');
+    if (!this.isXbz()) {
+      const existing = this.product().variants.find(v => v.salePrice !== null)?.salePrice ?? null;
+      this.manualSalePrice.set(existing);
+      this.loading.set(false);
+      return;
+    }
     this.catalog.pricing(this.product().id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: current => {
         this.current.set(current);

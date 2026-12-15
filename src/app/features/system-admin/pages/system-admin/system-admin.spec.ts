@@ -54,11 +54,18 @@ describe('SystemAdmin', () => {
   });
 
   it('creates a company and dispatches the first ADMIN invite in one action', () => {
-    component.companyForm.setValue({ companyName: 'Nova Empresa', adminEmail: 'admin@nova.test' });
+    component.companyForm.setValue({
+      companyName: 'Nova Empresa',
+      companyCode: 'NOVA01',
+      publicDomain: 'nova.brindes.test',
+      adminEmail: 'admin@nova.test',
+    });
     component.createCompanyAndInvite();
 
     expect(service.createCompanyAndInviteAdmin).toHaveBeenCalledOnceWith({
       companyName: 'Nova Empresa',
+      companyCode: 'NOVA01',
+      publicDomain: 'nova.brindes.test',
       adminEmail: 'admin@nova.test',
     });
   });

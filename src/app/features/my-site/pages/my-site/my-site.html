@@ -1,0 +1,273 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Meu site</h1>
+      <p>Personalize a identidade visual, os banners, os destaques e os canais de contato do seu catálogo público.</p>
+    </div>
+    @if (publicDomain) {
+      <p-tag severity="info" [value]="'Domínio: ' + publicDomain" />
+    }
+  </div>
+
+  @if (loading) {
+    <div class="card-section" role="status">Carregando configurações do seu site…</div>
+  } @else if (loadFailed) {
+    <div class="card-section" role="alert">
+      <p>Não foi possível carregar as configurações de Meu site.</p>
+      <p-button label="Tentar novamente" (onClick)="load()" />
+    </div>
+  } @else {
+    <section class="card-section">
+      <div class="section-head">
+        <div>
+          <h2>Identidade visual, contato e redes sociais</h2>
+          <p>Logo, cores da marca, slogan, informações comerciais e canais de atendimento exibidos no site público.</p>
+        </div>
+        <p-button
+          label="Salvar aparência"
+          icon="pi pi-check"
+          [loading]="savingAppearance"
+          (onClick)="saveAppearance()"
+        />
+      </div>
+
+      <div class="appearance-grid">
+        <div class="logo-box">
+          <span class="field-label">Logo da empresa</span>
+          <div class="logo-preview">
+            @if (logoUrl) {
+              <img [src]="logoUrl" [alt]="companyName" />
+            } @else {
+              <span class="muted">Sem logo cadastrada</span>
+            }
+          </div>
+          <div class="logo-actions">
+            <label class="upload-pill">
+              <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onLogoFileSelected($event)" />
+              {{ uploadingLogo ? 'Enviando…' : 'Enviar imagem' }}
+            </label>
+            @if (logoUrl) {
+              <p-button label="Remover" severity="danger" [text]="true" size="small" (onClick)="removeLogo()" />
+            }
+          </div>
+        </div>
+
+        <div class="fields-grid">
+          <div class="field">
+            <label for="site-primary-color">Cor principal</label>
+            <div class="color-input-row">
+              <input id="site-primary-color" type="color" [(ngModel)]="primaryColor" />
+              <input pInputText type="text" [(ngModel)]="primaryColor" maxlength="7" placeholder="#1E3A5F" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="site-secondary-color">Cor secundária</label>
+            <div class="color-input-row">
+              <input id="site-secondary-color" type="color" [(ngModel)]="secondaryColor" />
+              <input pInputText type="text" [(ngModel)]="secondaryColor" maxlength="7" placeholder="#F59E0B" />
+            </div>
+          </div>
+
+          <div class="field field-wide">
+            <label for="site-tagline">Slogan</label>
+            <input pInputText id="site-tagline" type="text" [(ngModel)]="tagline" maxlength="160" placeholder="Ex.: Brindes corporativos personalizados para sua marca" />
+          </div>
+
+          <div class="field">
+            <label for="site-phone">Telefone comercial</label>
+            <input pInputText id="site-phone" type="text" [(ngModel)]="phone" maxlength="30" placeholder="(11) 3333-4444" />
+          </div>
+
+          <div class="field">
+            <label for="site-whatsapp">WhatsApp</label>
+            <input pInputText id="site-whatsapp" type="text" [(ngModel)]="whatsapp" maxlength="30" placeholder="5511999998888" />
+          </div>
+
+          <div class="field">
+            <label for="site-email">E-mail comercial</label>
+            <input pInputText id="site-email" type="email" [(ngModel)]="email" maxlength="160" placeholder="contato@suaempresa.com.br" />
+          </div>
+
+          <div class="field">
+            <label for="site-hours">Horário de atendimento</label>
+            <input pInputText id="site-hours" type="text" [(ngModel)]="businessHours" maxlength="160" placeholder="Seg a Sex, 8h às 18h" />
+          </div>
+
+          <div class="field field-wide">
+            <label for="site-address">Endereço</label>
+            <input pInputText id="site-address" type="text" [(ngModel)]="address" maxlength="255" placeholder="Rua, número, bairro — Cidade/UF" />
+          </div>
+
+          <div class="field">
+            <label for="site-instagram">Instagram (URL)</label>
+            <input pInputText id="site-instagram" type="url" [(ngModel)]="instagramUrl" maxlength="255" placeholder="https://instagram.com/suaempresa" />
+          </div>
+
+          <div class="field">
+            <label for="site-facebook">Facebook (URL)</label>
+            <input pInputText id="site-facebook" type="url" [(ngModel)]="facebookUrl" maxlength="255" placeholder="https://facebook.com/suaempresa" />
+          </div>
+
+          <div class="field">
+            <label for="site-linkedin">LinkedIn (URL)</label>
+            <input pInputText id="site-linkedin" type="url" [(ngModel)]="linkedinUrl" maxlength="255" placeholder="https://linkedin.com/company/suaempresa" />
+          </div>
+
+          <div class="field">
+            <label for="site-website">Site institucional (URL)</label>
+            <input pInputText id="site-website" type="url" [(ngModel)]="websiteUrl" maxlength="255" placeholder="https://suaempresa.com.br" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card-section">
+      <div class="section-head">
+        <div>
+          <h2>Banners da página inicial</h2>
+          <p>Envie banners promocionais, defina links opcionais, reordene e controle quais ficam ativos na home.</p>
+        </div>
+        <p-button
+          label="Salvar banners"
+          icon="pi pi-check"
+          [loading]="savingBanners"
+          (onClick)="saveBanners()"
+        />
+      </div>
+
+      <div class="banner-creator">
+        <div class="field">
+          <label>Imagem do novo banner</label>
+          <div class="banner-upload-row">
+            <label class="upload-pill">
+              <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onBannerFileSelected($event)" />
+              {{ uploadingBanner ? 'Enviando…' : 'Enviar imagem' }}
+            </label>
+            <input pInputText type="url" [(ngModel)]="newBannerImageUrl" placeholder="ou cole a URL da imagem (https://...)" />
+          </div>
+        </div>
+
+        <div class="banner-creator-meta">
+          <div class="field">
+            <label for="new-banner-title">Título / descrição (opcional)</label>
+            <input pInputText id="new-banner-title" type="text" [(ngModel)]="newBannerTitle" maxlength="160" placeholder="Ex.: Linha corporativa 2026" />
+          </div>
+          <div class="field">
+            <label for="new-banner-link">Link ao clicar (opcional)</label>
+            <input pInputText id="new-banner-link" type="text" [(ngModel)]="newBannerLink" maxlength="500" placeholder="/produtos ou https://..." />
+          </div>
+          <div class="banner-add-actions">
+            <label class="inline-check">
+              <p-checkbox [(ngModel)]="newBannerActive" [binary]="true" />
+              <span>Ativo</span>
+            </label>
+            <p-button label="Adicionar banner" icon="pi pi-plus" severity="secondary" [outlined]="true" (onClick)="addBanner()" />
+          </div>
+        </div>
+      </div>
+
+      @if (banners.length === 0) {
+        <p class="muted">Nenhum banner cadastrado. Enquanto estiver vazio, a home exibe o cabeçalho padrão com busca.</p>
+      } @else {
+        <div class="banner-list">
+          @for (banner of banners; track $index) {
+            <div class="banner-row">
+              <img [src]="banner.imageUrl" [alt]="banner.title || 'Banner'" class="banner-thumb" />
+              <div class="banner-fields">
+                <input pInputText type="text" [(ngModel)]="banner.title" placeholder="Título / alt (opcional)" />
+                <input pInputText type="text" [(ngModel)]="banner.linkUrl" placeholder="Link (/produtos ou https://...)" />
+              </div>
+              <label class="inline-check">
+                <p-checkbox [(ngModel)]="banner.active" [binary]="true" />
+                <span>{{ banner.active ? 'Ativo' : 'Inativo' }}</span>
+              </label>
+              <div class="row-actions">
+                <p-button icon="pi pi-arrow-up" severity="secondary" [text]="true" [disabled]="$index === 0" (onClick)="moveBanner($index, -1)" />
+                <p-button icon="pi pi-arrow-down" severity="secondary" [text]="true" [disabled]="$index === banners.length - 1" (onClick)="moveBanner($index, 1)" />
+                <p-button icon="pi pi-trash" severity="danger" [text]="true" (onClick)="removeBanner($index)" />
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="card-section">
+      <div class="section-head">
+        <div>
+          <h2>Categorias e produtos em destaque</h2>
+          <p>Defina quais categorias e produtos aparecem em destaque na página inicial e em qual ordem.</p>
+        </div>
+        <p-button
+          label="Salvar destaques"
+          icon="pi pi-check"
+          [loading]="savingHighlights"
+          (onClick)="saveHighlights()"
+        />
+      </div>
+
+      <div class="highlights-grid">
+        <div class="highlight-col">
+          <h3>Categorias em destaque</h3>
+          <p class="col-hint">Se nenhuma estiver marcada, o site exibe todas as categorias com produtos publicados.</p>
+          @if (categories.length === 0) {
+            <p class="muted">Nenhuma categoria cadastrada.</p>
+          } @else {
+            <div class="highlight-list">
+              @for (cat of categories; track cat.id) {
+                <div class="highlight-row">
+                  <label class="inline-check flex-grow">
+                    <p-checkbox [(ngModel)]="cat.featured" [binary]="true" />
+                    <span class="row-title">{{ cat.name }}</span>
+                    <small class="muted">({{ cat.publishedProductCount }} pub.)</small>
+                  </label>
+                  <div class="row-actions">
+                    <p-button icon="pi pi-arrow-up" severity="secondary" [text]="true" [disabled]="$index === 0" (onClick)="moveCategory($index, -1)" />
+                    <p-button icon="pi pi-arrow-down" severity="secondary" [text]="true" [disabled]="$index === categories.length - 1" (onClick)="moveCategory($index, 1)" />
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="highlight-col">
+          <h3>Produtos em destaque</h3>
+          <p class="col-hint">Apenas produtos publicados no site próprio. Se nenhum estiver marcado, exibe os 8 primeiros.</p>
+          <input
+            pInputText
+            type="search"
+            class="filter-input"
+            [(ngModel)]="productFilter"
+            placeholder="Filtrar por nome, referência ou categoria..."
+          />
+          @if (filteredProducts.length === 0) {
+            <p class="muted">Nenhum produto publicado encontrado.</p>
+          } @else {
+            <div class="highlight-list">
+              @for (prod of filteredProducts; track prod.productId) {
+                <div class="highlight-row">
+                  <label class="inline-check flex-grow">
+                    <p-checkbox [(ngModel)]="prod.featured" [binary]="true" />
+                    @if (prod.imageUrl) {
+                      <img [src]="prod.imageUrl" [alt]="prod.name" class="mini-thumb" />
+                    }
+                    <span class="row-title">
+                      {{ prod.name }}
+                      <small class="muted">· {{ prod.reference }}</small>
+                    </span>
+                  </label>
+                  <div class="row-actions">
+                    <p-button icon="pi pi-arrow-up" severity="secondary" [text]="true" (onClick)="moveProduct(prod, -1)" />
+                    <p-button icon="pi pi-arrow-down" severity="secondary" [text]="true" (onClick)="moveProduct(prod, 1)" />
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+  }
+</div>

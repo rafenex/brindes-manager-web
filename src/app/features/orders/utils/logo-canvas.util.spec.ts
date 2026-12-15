@@ -1,8 +1,13 @@
 import {
+  buildCustomizationElementsFromLegacy,
   createWhiteBackgroundRemovedCanvas,
+  CustomizationElement,
+  hitTestTopmostElement,
   isAcceptedLogoFile,
   removeWhiteBackgroundFromImageData,
+  RenderableImageSource,
   renderLogoComposition,
+  renderMultiElementComposition,
 } from './logo-canvas.util';
 
 describe('logo-canvas.util', () => {
@@ -130,5 +135,70 @@ describe('logo-canvas.util', () => {
     expect(cutoutCtx.getImageData(0, 0, 1, 1).data[3]).toBe(0);
     expect(cutoutCtx.getImageData(5, 5, 1, 1).data[3]).toBe(255);
     expect(ctx.getImageData(0, 0, 1, 1).data[3]).toBe(255);
+  });
+
+  it('selects topmost element when overlapping and renders in layer order', () => {
+    const base = document.createElement('canvas');
+    base.width = 100;
+    base.height = 100;
+    const baseCtx = base.getContext('2d')!;
+    baseCtx.fillStyle = '#000000';
+    baseCtx.fillRect(0, 0, 100, 100);
+
+    const red = document.createElement('canvas');
+    red.width = 20;
+    red.height = 20;
+    red.getContext('2d')!.fillStyle = 'rgb(220, 20, 20)';
+    red.getContext('2d')!.fillRect(0, 0, 20, 20);
+
+    const green = document.createElement('canvas');
+    green.width = 20;
+    green.height = 20;
+    green.getContext('2d')!.fillStyle = 'rgb(20, 200, 40)';
+    green.getContext('2d')!.fillRect(0, 0, 20, 20);
+
+    const elements: CustomizationElement[] = [
+      { id: 'img-bottom', type: 'IMAGE', posX: 0.5, posY: 0.5, scale: 0.4, rotation: 0 },
+      { id: 'img-top', type: 'IMAGE', posX: 0.5, posY: 0.5, scale: 0.4, rotation: 0 },
+    ];
+    const sources = new Map<string, RenderableImageSource>([
+      ['img-bottom', { source: red, width: 20, height: 20 }],
+      ['img-top', { source: green, width: 20, height: 20 }],
+    ]);
+
+    const out = document.createElement('canvas');
+    out.width = 100;
+    out.height = 100;
+    const outCtx = out.getContext('2d')!;
+
+    // Hit test at center must select img-top (later in array)
+    const hit = hitTestTopmostElement(outCtx, 50, 50, 100, 100, elements, sources);
+    expect(hit?.id).toBe('img-top');
+
+    // Composition renders img-top over img-bottom (center pixel is green)
+    renderMultiElementComposition(outCtx, base, 100, 100, elements, sources, 0);
+    const center = outCtx.getImageData(50, 50, 1, 1).data;
+    expect(center[1]).toBeGreaterThan(170);
+    expect(center[0]).toBeLessThan(60);
+  });
+
+  it('reconstructs unified elements from legacy single logo and custom texts', () => {
+    const reconstructed = buildCustomizationElementsFromLegacy({
+      logoImageUrl: 'https://cdn.test/logo.png',
+      logoPosX: 0.4,
+      logoPosY: 0.3,
+      logoScale: 0.5,
+      logoRotation: 10,
+      logoWhiteBgMode: 'BACKGROUND',
+      customTexts: [
+        { id: 't1', text: 'Olá', posX: 0.5, posY: 0.8, fontSize: 0.06, color: '#FFFFFF', rotation: 0 },
+      ],
+    });
+    expect(reconstructed.length).toBe(2);
+    expect(reconstructed[0].type).toBe('IMAGE');
+    expect(reconstructed[0].imageUrl).toBe('https://cdn.test/logo.png');
+    expect(reconstructed[0].whiteBgMode).toBe('BACKGROUND');
+    expect(reconstructed[1].type).toBe('TEXT');
+    expect(reconstructed[1].text).toBe('Olá');
   });
 });

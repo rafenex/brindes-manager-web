@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Order } from '../../orders/services/order.service';
+import { Order, OrderItemCustomizationElement } from '../../orders/services/order.service';
 
 export interface QuoteLine {
   name: string | null;
@@ -11,6 +11,15 @@ export interface QuoteLine {
   unitPrice: number | null;
   total: number | null;
   variantId: number | null;
+  composedImageUrl?: string | null;
+  logoImageUrl?: string | null;
+  logoPosX?: number | null;
+  logoPosY?: number | null;
+  logoScale?: number | null;
+  logoRotation?: number | null;
+  logoRemoveWhiteBg?: boolean | null;
+  logoWhiteBgMode?: 'NONE' | 'BACKGROUND' | 'ALL_WHITE' | null;
+  customizationElements?: OrderItemCustomizationElement[] | null;
 }
 
 export interface QuoteDraft {
@@ -28,6 +37,7 @@ export interface QuoteSummary {
   id: number;
   subject: string;
   sender: string;
+  origin?: 'GMAIL' | 'SITE_PROPRIO' | string;
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
@@ -45,6 +55,7 @@ export interface QuoteDetail {
   id: number;
   subject: string;
   sender: string;
+  origin?: 'GMAIL' | 'SITE_PROPRIO' | string;
   receivedAt: string;
   unread: boolean;
   status: string;

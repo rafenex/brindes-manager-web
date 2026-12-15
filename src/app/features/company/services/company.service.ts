@@ -10,6 +10,9 @@ export interface Company {
   phone: string | null;
   hasLogo: boolean;
   logoUrl?: string | null;
+  publicDomain?: string | null;
+  publicPrimaryColor?: string | null;
+  publicTagline?: string | null;
 }
 
 export interface UpdateCompanyRequest {
@@ -17,6 +20,8 @@ export interface UpdateCompanyRequest {
   address: string;
   email: string;
   phone: string;
+  publicPrimaryColor?: string;
+  publicTagline?: string;
 }
 
 @Injectable({

@@ -75,7 +75,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
 })
 export class OrderForm implements OnInit {
   orderId: number | null = null;
-  origin: 'MANUAL' | 'LOJA_INTEGRADA' = 'MANUAL';
+  origin: 'MANUAL' | 'LOJA_INTEGRADA' | 'SITE_PROPRIO' = 'MANUAL';
   createdAt: string | null = null;
   original = '';
   orderCode: string | null = null;
@@ -84,6 +84,24 @@ export class OrderForm implements OnInit {
   originalLoading = false;
   originalError = false;
   pdfLoading = false;
+
+  get originLabel(): string {
+    if (this.origin === 'SITE_PROPRIO') return 'Site próprio';
+    if (this.origin === 'LOJA_INTEGRADA') return 'Loja Integrada';
+    return 'Manual';
+  }
+
+  get hasOriginalRequest(): boolean {
+    return this.origin === 'LOJA_INTEGRADA' || this.origin === 'SITE_PROPRIO';
+  }
+
+  get originalButtonLabel(): string {
+    return this.origin === 'SITE_PROPRIO' ? 'Ver solicitação original' : 'Ver e-mail original';
+  }
+
+  get originalDialogHeader(): string {
+    return this.origin === 'SITE_PROPRIO' ? 'Solicitação original' : 'E-mail original';
+  }
 
   exportPdf(): void {
     const id = this.orderId;
@@ -520,15 +538,23 @@ export class OrderForm implements OnInit {
           unitPrice: item.unitPrice,
           customDescription: item.customDescription ?? '',
           variantImageUrl: item.variantImageUrl ?? null,
-          logoPersonalization: item.composedImageUrl && item.logoImageUrl
+          logoPersonalization: item.composedImageUrl && (
+            item.logoImageUrl ||
+            (item.customTexts && item.customTexts.length > 0) ||
+            (item.customizationElements && item.customizationElements.length > 0)
+          )
             ? {
                 composedImageUrl: item.composedImageUrl,
-                logoImageUrl: item.logoImageUrl,
+                logoImageUrl: item.logoImageUrl ?? null,
                 logoPosX: item.logoPosX ?? 0.5,
                 logoPosY: item.logoPosY ?? 0.5,
                 logoScale: item.logoScale ?? 0.35,
                 logoRotation: item.logoRotation ?? 0,
                 logoRemoveWhiteBg: !!item.logoRemoveWhiteBg,
+                logoWhiteBgMode: item.logoWhiteBgMode ?? (item.logoRemoveWhiteBg ? 'BACKGROUND' : 'NONE'),
+                customTexts: item.customTexts ?? [],
+                productRotation: item.productRotation ?? 0,
+                customizationElements: item.customizationElements ?? [],
               }
             : null,
         }));
@@ -572,6 +598,10 @@ export class OrderForm implements OnInit {
           logoScale: logoPersonalization.logoScale,
           logoRotation: logoPersonalization.logoRotation,
           logoRemoveWhiteBg: logoPersonalization.logoRemoveWhiteBg,
+          logoWhiteBgMode: logoPersonalization.logoWhiteBgMode ?? (logoPersonalization.logoRemoveWhiteBg ? 'BACKGROUND' : 'NONE'),
+          customTexts: logoPersonalization.customTexts ?? [],
+          productRotation: logoPersonalization.productRotation ?? 0,
+          customizationElements: logoPersonalization.customizationElements ?? [],
         } : {}),
       }),
     );

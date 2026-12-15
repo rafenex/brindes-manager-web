@@ -8,6 +8,7 @@ export interface SystemCompany {
   id: number;
   name: string;
   code?: string | null;
+  publicDomain?: string | null;
   userCount: number;
   pendingAdminInvites: number;
   createdAt: string;
@@ -17,6 +18,7 @@ export interface CreateCompanyWithAdminInviteRequest {
   companyName: string;
   adminEmail: string;
   companyCode?: string | null;
+  publicDomain?: string | null;
 }
 
 export interface CompanyWithInviteResponse {
@@ -44,6 +46,10 @@ export class SystemAdminService {
 
   updateCompanyCode(companyId: number, code: string | null): Observable<SystemCompany> {
     return this.http.patch<SystemCompany>(`${this.apiUrl}/companies/${companyId}/code`, { code });
+  }
+
+  updatePublicDomain(companyId: number, publicDomain: string | null): Observable<SystemCompany> {
+    return this.http.patch<SystemCompany>(`${this.apiUrl}/companies/${companyId}/public-domain`, { publicDomain });
   }
 
   inviteAdminForCompany(companyId: number, email: string): Observable<Invitation> {

@@ -161,10 +161,10 @@ export class CatalogService {
     return this.http.post<{ warnings?: string[] } | null>(`/api/catalog/${id}/loja-integrada/${action}`, null);
   }
 
-  publishOnOwnSite(id: number, withdraw: boolean) {
+  publishOnOwnSite(id: number, withdraw: boolean, options?: { updatePrice?: boolean; salePrice?: number | null }) {
     const action = withdraw ? 'retirar' : 'publicar';
     return this.http.post<{ productId: number; ownSitePublished: boolean; ownSitePublishedAt: string | null }>(
-      `/api/catalog/${id}/site-proprio/${action}`, null);
+      `/api/catalog/${id}/site-proprio/${action}`, withdraw ? null : (options ?? null));
   }
 
   batchSelection(q: string, source: CatalogSource, priced: CatalogPricingFilter,

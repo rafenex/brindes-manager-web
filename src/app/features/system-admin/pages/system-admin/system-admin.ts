@@ -30,6 +30,8 @@ import { SystemAdminService, SystemCompany } from '../../services/system-admin.s
 export class SystemAdmin implements OnInit {
   readonly companyForm;
   readonly inviteAdminForm;
+  readonly domainForm;
+  readonly codeForm;
 
   companies: SystemCompany[] = [];
   invitations: Invitation[] = [];
@@ -37,9 +39,15 @@ export class SystemAdmin implements OnInit {
   loadingInvitations = true;
   creatingCompany = false;
   invitingAdmin = false;
+  savingDomain = false;
+  savingCode = false;
   resendingId: number | null = null;
   inviteDialogVisible = false;
+  domainDialogVisible = false;
+  codeDialogVisible = false;
   selectedCompany: SystemCompany | null = null;
+  latestInviteLink: { email: string; companyName: string; link: string } | null = null;
+  inviteLinksById: Record<number, string> = {};
 
   constructor(
     private readonly fb: FormBuilder,
@@ -49,17 +57,96 @@ export class SystemAdmin implements OnInit {
     this.companyForm = this.fb.nonNullable.group({
       companyName: ['', [Validators.required, Validators.maxLength(150)]],
       companyCode: ['', [Validators.maxLength(32)]],
+      publicDomain: ['', [Validators.maxLength(255)]],
       adminEmail: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
     });
 
     this.inviteAdminForm = this.fb.nonNullable.group({
       email: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
     });
+
+    this.domainForm = this.fb.nonNullable.group({
+      publicDomain: ['', [Validators.maxLength(255)]],
+    });
+
+    this.codeForm = this.fb.nonNullable.group({
+      code: ['', [Validators.maxLength(32)]],
+    });
   }
 
   ngOnInit(): void {
     this.loadCompanies();
     this.loadInvitations();
+  }
+
+  openCodeDialog(company: SystemCompany): void {
+    this.selectedCompany = company;
+    this.codeForm.reset({ code: company.code ?? '' });
+    this.codeDialogVisible = true;
+  }
+
+  saveCompanyCode(): void {
+    if (!this.selectedCompany || this.codeForm.invalid || this.savingCode) return;
+    const rawCode = this.codeForm.getRawValue().code.trim();
+    this.savingCode = true;
+    this.systemAdminService
+      .updateCompanyCode(this.selectedCompany.id, rawCode || null)
+      .pipe(finalize(() => (this.savingCode = false)))
+      .subscribe({
+        next: (updated) => {
+          this.companies = this.companies.map((c) => (c.id === updated.id ? updated : c));
+          this.codeDialogVisible = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Código atualizado',
+            detail: updated.code
+              ? `Código da empresa definido como ${updated.code}.`
+              : 'Código da empresa removido.',
+          });
+        },
+        error: (err) => {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Não foi possível atualizar o código',
+            detail: err?.error?.messages?.[0] ?? 'Verifique o código informado.',
+          });
+        },
+      });
+  }
+
+  openDomainDialog(company: SystemCompany): void {
+    this.selectedCompany = company;
+    this.domainForm.reset({ publicDomain: company.publicDomain ?? '' });
+    this.domainDialogVisible = true;
+  }
+
+  savePublicDomain(): void {
+    if (!this.selectedCompany || this.domainForm.invalid || this.savingDomain) return;
+    const rawDomain = this.domainForm.getRawValue().publicDomain.trim();
+    this.savingDomain = true;
+    this.systemAdminService
+      .updatePublicDomain(this.selectedCompany.id, rawDomain || null)
+      .pipe(finalize(() => (this.savingDomain = false)))
+      .subscribe({
+        next: (updated) => {
+          this.companies = this.companies.map((c) => (c.id === updated.id ? updated : c));
+          this.domainDialogVisible = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Domínio atualizado',
+            detail: updated.publicDomain
+              ? `Domínio público definido como ${updated.publicDomain}.`
+              : 'Domínio público removido.',
+          });
+        },
+        error: (err) => {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Não foi possível atualizar o domínio',
+            detail: err?.error?.messages?.[0] ?? 'Verifique o domínio informado.',
+          });
+        },
+      });
   }
 
   loadCompanies(): void {
@@ -102,22 +189,26 @@ export class SystemAdmin implements OnInit {
       return;
     }
 
-    const { companyName, companyCode, adminEmail } = this.companyForm.getRawValue();
+    const { companyName, companyCode, publicDomain, adminEmail } = this.companyForm.getRawValue();
     this.creatingCompany = true;
     this.systemAdminService
       .createCompanyAndInviteAdmin({
         companyName: companyName.trim(),
         companyCode: companyCode.trim() || null,
+        publicDomain: publicDomain.trim() || null,
         adminEmail: adminEmail.trim(),
       })
       .pipe(finalize(() => (this.creatingCompany = false)))
       .subscribe({
-        next: () => {
+        next: (response) => {
           this.companyForm.reset();
+          this.recordInviteLink(response.invitation);
           this.messageService.add({
             severity: 'success',
             summary: 'Empresa autorizada',
-            detail: 'Empresa criada e convite de administrador enviado por e-mail.',
+            detail: response.invitation.invitationLink
+              ? 'Empresa criada. Copie o link do convite exibido na tela para ativar o administrador.'
+              : 'Empresa criada e convite de administrador enviado por e-mail.',
           });
           this.loadCompanies();
           this.loadInvitations();
@@ -150,13 +241,16 @@ export class SystemAdmin implements OnInit {
       .inviteAdminForCompany(this.selectedCompany.id, email)
       .pipe(finalize(() => (this.invitingAdmin = false)))
       .subscribe({
-        next: () => {
+        next: (invitation) => {
           this.inviteDialogVisible = false;
           this.selectedCompany = null;
+          this.recordInviteLink(invitation);
           this.messageService.add({
             severity: 'success',
-            summary: 'Convite enviado',
-            detail: 'Convite de administrador enviado por e-mail.',
+            summary: 'Convite gerado',
+            detail: invitation.invitationLink
+              ? 'Convite gerado. Copie o link exibido na tela para ativar o administrador.'
+              : 'Convite de administrador enviado por e-mail.',
           });
           this.loadCompanies();
           this.loadInvitations();
@@ -181,11 +275,14 @@ export class SystemAdmin implements OnInit {
       .resendAdminInvitation(invitation.id)
       .pipe(finalize(() => (this.resendingId = null)))
       .subscribe({
-        next: () => {
+        next: (updated) => {
+          this.recordInviteLink(updated);
           this.messageService.add({
             severity: 'success',
             summary: 'Convite reenviado',
-            detail: 'Um novo link de convite válido por 24 horas foi enviado por e-mail.',
+            detail: updated.invitationLink
+              ? 'Novo link de convite gerado. Copie o link exibido na tela.'
+              : 'Um novo link de convite válido por 24 horas foi enviado por e-mail.',
           });
           this.loadCompanies();
           this.loadInvitations();
@@ -198,6 +295,49 @@ export class SystemAdmin implements OnInit {
           });
         },
       });
+  }
+
+  private recordInviteLink(invitation: Invitation): void {
+    if (!invitation.invitationLink) return;
+    this.inviteLinksById[invitation.id] = invitation.invitationLink;
+    this.latestInviteLink = {
+      email: invitation.email,
+      companyName: invitation.companyName,
+      link: invitation.invitationLink,
+    };
+  }
+
+  copyInviteLink(link: string): void {
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(link).then(
+        () => {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Link copiado',
+            detail: 'Link de convite copiado para a área de transferência.',
+          });
+        },
+        () => this.fallbackCopy(link)
+      );
+      return;
+    }
+    this.fallbackCopy(link);
+  }
+
+  private fallbackCopy(link: string): void {
+    const input = document.createElement('textarea');
+    input.value = link;
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Link copiado',
+      detail: 'Link de convite copiado para a área de transferência.',
+    });
   }
 
   statusLabel(invitation: Invitation): string {

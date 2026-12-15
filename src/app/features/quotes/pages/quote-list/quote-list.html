@@ -46,6 +46,9 @@
           <td>
             <div class="quote-title">
               <strong>{{ quote.customerName?.trim() || quote.subject }}</strong>
+              @if (quote.origin === 'SITE_PROPRIO') {
+                <p-tag severity="success" value="Site próprio" />
+              }
               @if (quote.unread) {
                 <p-tag class="unread-tag" severity="info" value="Não lido" />
               }
@@ -141,6 +144,16 @@
     <div class="detail-body">
       <div class="detail-grid">
         <div class="detail-item detail-wide"><span class="detail-label">Assunto:</span><span class="detail-value">{{ selectedQuote.subject }}</span></div>
+        <div class="detail-item">
+          <span class="detail-label">Origem:</span>
+          <span class="detail-value">
+            @if (selectedQuote.origin === 'SITE_PROPRIO') {
+              <p-tag severity="success" value="Site próprio" />
+            } @else {
+              E-mail / Loja
+            }
+          </span>
+        </div>
         <div class="detail-item"><span class="detail-label">Recebido em:</span><span class="detail-value nowrap">{{ selectedQuote.receivedAt | date:'dd/MM/yyyy HH:mm' }}</span></div>
         <div class="detail-item"><span class="detail-label">Cliente:</span><span class="detail-value">{{ selectedQuote.draft.name || '—' }}</span></div>
         <div class="detail-item"><span class="detail-label">E-mail:</span><span class="detail-value">{{ selectedQuote.draft.email || '—' }}</span></div>
@@ -174,6 +187,7 @@
               <th class="col-product">Produto</th>
               <th class="nowrap">SKU</th>
               <th class="col-variation">Variação</th>
+              <th class="nowrap">Personalização</th>
               <th class="nowrap numeric">Qtd.</th>
               <th class="nowrap numeric">Preço unit.</th>
               <th class="nowrap numeric">Subtotal</th>
@@ -184,6 +198,29 @@
               <td class="col-product">{{ item.name || '—' }}</td>
               <td class="nowrap">{{ item.sku || '—' }}</td>
               <td class="col-variation">{{ item.variation || '—' }}</td>
+              <td class="col-customization">
+                @if (item.composedImageUrl || getArtworkLinks(item).length > 0) {
+                  <div class="quote-custom-cell">
+                    @if (item.composedImageUrl) {
+                      <a [href]="item.composedImageUrl" target="_blank" rel="noopener" title="Abrir prévia personalizada">
+                        <img class="quote-custom-thumb" [src]="item.composedImageUrl" [alt]="(item.name || 'Item') + ' personalizado'" />
+                      </a>
+                    }
+                    <div class="quote-custom-links">
+                      @if (item.composedImageUrl) {
+                        <a [href]="item.composedImageUrl" target="_blank" rel="noopener">Ver prévia</a>
+                      }
+                      @for (art of getArtworkLinks(item); track art.url; let idx = $index) {
+                        <a [href]="art.url" target="_blank" rel="noopener" [title]="art.label">
+                          {{ getArtworkLinks(item).length === 1 ? 'Logo' : 'Logo ' + (idx + 1) }}
+                        </a>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <span class="muted">Sem logo</span>
+                }
+              </td>
               <td class="nowrap numeric">{{ item.quantity ?? '—' }}</td>
               <td class="nowrap numeric">
                 @if (item.unitPrice !== null && item.unitPrice !== undefined) {
