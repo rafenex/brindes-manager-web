@@ -58,6 +58,20 @@ export interface OrderItemLogoPersonalization {
   customizationElements?: OrderItemCustomizationElement[];
 }
 
+export interface OrderItemOptionRequest {
+  quantity: number;
+  unitPrice: number | null;
+  selected?: boolean;
+}
+
+export interface OrderItemOption {
+  id?: number;
+  quantity: number;
+  unitPrice: number | null;
+  totalPrice: number | null;
+  selected: boolean;
+}
+
 export interface OrderItemRequest {
   productId: number;
   quantity: number;
@@ -74,6 +88,7 @@ export interface OrderItemRequest {
   customTexts?: OrderItemCustomText[] | null;
   productRotation?: 0 | 90 | 180 | 270 | null;
   customizationElements?: OrderItemCustomizationElement[] | null;
+  quantityOptions?: OrderItemOptionRequest[] | null;
 }
 
 export interface OrderRequest {
@@ -112,6 +127,7 @@ export interface OrderItem {
   customTexts?: OrderItemCustomText[] | null;
   productRotation?: 0 | 90 | 180 | 270 | null;
   customizationElements?: OrderItemCustomizationElement[] | null;
+  quantityOptions?: OrderItemOption[] | null;
 }
 
 export interface Order {
