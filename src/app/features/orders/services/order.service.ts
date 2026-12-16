@@ -37,6 +37,11 @@ export interface OrderItemCustomizationElement {
   fontSize?: number | null;
   color?: string | null;
   fontFamily?: string | null;
+  cropX?: number | null;
+  cropY?: number | null;
+  cropW?: number | null;
+  cropH?: number | null;
+  leadingIcon?: 'NONE' | 'PHONE' | 'MOBILE' | 'WHATSAPP' | null;
 }
 
 export interface OrderItemLogoPersonalization {

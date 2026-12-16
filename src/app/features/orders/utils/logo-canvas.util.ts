@@ -20,6 +20,11 @@ export interface CustomizationElement {
   fontSize?: number | null;
   color?: string | null;
   fontFamily?: string | null;
+  cropX?: number | null;
+  cropY?: number | null;
+  cropW?: number | null;
+  cropH?: number | null;
+  leadingIcon?: 'NONE' | 'PHONE' | 'MOBILE' | 'WHATSAPP' | null;
 }
 
 export interface RenderableImageSource {
@@ -664,8 +669,16 @@ export function renderMultiElementComposition(
         continue;
       }
       const scale = el.scale ?? DEFAULT_LOGO_TRANSFORM.scale;
+      const cx0 = el.cropX != null && el.cropY != null && el.cropW != null && el.cropH != null
+        && el.cropW >= 0.05 && el.cropH >= 0.05
+        ? { x: Math.max(0, Math.min(0.95, el.cropX)), y: Math.max(0, Math.min(0.95, el.cropY)), w: Math.max(0.05, Math.min(1, el.cropW)), h: Math.max(0.05, Math.min(1, el.cropH)) }
+        : null;
+      const sx = cx0 ? Math.round(cx0.x * img.width) : 0;
+      const sy = cx0 ? Math.round(cx0.y * img.height) : 0;
+      const sw = cx0 ? Math.max(1, Math.min(img.width - sx, Math.round(cx0.w * img.width))) : img.width;
+      const sh = cx0 ? Math.max(1, Math.min(img.height - sy, Math.round(cx0.h * img.height))) : img.height;
       const drawWidth = baseWidth * scale;
-      const drawHeight = drawWidth * (img.height / img.width);
+      const drawHeight = drawWidth * (sh / sw);
       const centerX = baseWidth * el.posX;
       const centerY = baseHeight * el.posY;
 
@@ -674,7 +687,11 @@ export function renderMultiElementComposition(
       ctx.rotate(((el.rotation || 0) * Math.PI) / 180);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img.source, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      if (cx0) {
+        ctx.drawImage(img.source, sx, sy, sw, sh, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      } else {
+        ctx.drawImage(img.source, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      }
       ctx.restore();
     } else if (el.type === 'TEXT') {
       const raw = (el.text || '').trim();
@@ -777,6 +794,10 @@ export function buildCustomizationElementsFromLegacy(legacy: {
           rotation: Number.isFinite(el.rotation) ? el.rotation : 0,
           removeWhiteBg: mode !== 'NONE',
           whiteBgMode: mode,
+          cropX: Number.isFinite(el.cropX) ? (el.cropX as number) : null,
+          cropY: Number.isFinite(el.cropY) ? (el.cropY as number) : null,
+          cropW: Number.isFinite(el.cropW) ? (el.cropW as number) : null,
+          cropH: Number.isFinite(el.cropH) ? (el.cropH as number) : null,
         };
       }
       return {
@@ -789,6 +810,7 @@ export function buildCustomizationElementsFromLegacy(legacy: {
         color: el.color || '#111827',
         rotation: Number.isFinite(el.rotation) ? el.rotation : 0,
         fontFamily: el.fontFamily || DEFAULT_TEXT_FONT,
+        leadingIcon: el.leadingIcon ?? 'NONE',
       };
     });
   }
