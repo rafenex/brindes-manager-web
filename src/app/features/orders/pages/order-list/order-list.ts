@@ -68,6 +68,10 @@ export class OrderList implements OnInit {
       value: 'BUDGET',
     },
     {
+      label: 'Enviado',
+      value: 'SENT',
+    },
+    {
       label: 'Aprovado',
       value: 'APPROVED',
     },
@@ -172,6 +176,7 @@ export class OrderList implements OnInit {
   getStatusLabel(status: OrderStatus): string {
     const labels: Record<OrderStatus, string> = {
       BUDGET: 'Orçamento',
+      SENT: 'Enviado',
       APPROVED: 'Aprovado',
       IN_PRODUCTION: 'Em produção',
       DELIVERED: 'Entregue',
@@ -190,6 +195,7 @@ export class OrderList implements OnInit {
       'success' | 'info' | 'warn' | 'danger' | 'secondary'
     > = {
       BUDGET: 'secondary',
+      SENT: 'info',
       APPROVED: 'info',
       IN_PRODUCTION: 'warn',
       DELIVERED: 'success',

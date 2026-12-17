@@ -82,3 +82,199 @@
     border-color: var(--p-primary-color);
   }
 }
+
+.card-overdue > span {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.card-today > span {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.follow-ups-section {
+  margin-top: 2rem;
+}
+
+.follow-ups-header {
+  margin-bottom: 1rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--app-muted);
+  }
+}
+
+.follow-up-error {
+  color: #dc2626;
+  margin-bottom: 0.75rem;
+}
+
+.follow-ups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.25rem;
+}
+
+.follow-up-panel {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  h3 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+}
+
+.count-pill {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+
+  &.overdue {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  &.today {
+    background: #fef3c7;
+    color: #b45309;
+  }
+}
+
+.follow-up-card {
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--app-surface-secondary);
+}
+
+.follow-up-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.order-link {
+  font-weight: 600;
+  color: var(--p-primary-color);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.date-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+
+  &.overdue {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  &.today {
+    background: #fef3c7;
+    color: #b45309;
+  }
+}
+
+.follow-up-customer {
+  font-size: 0.9rem;
+
+  a {
+    color: var(--app-text);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.phone-text,
+.amount-text,
+.empty-state {
+  color: var(--app-muted);
+  font-size: 0.85rem;
+}
+
+.follow-up-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.whatsapp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: #15803d;
+  }
+}
+
+.reschedule-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.reschedule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.date-input {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.reschedule-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
