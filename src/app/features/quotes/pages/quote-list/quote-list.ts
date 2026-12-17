@@ -14,6 +14,8 @@ import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 
 import { QuoteDetail, QuoteLine, QuoteService, QuoteSummary } from '../../services/quote.service';
+import { ImageService } from '../../../../shared/services/image.service';
+import { ManagedImageSrcDirective } from '../../../../shared/directives/managed-image-src.directive';
 
 registerLocaleData(localePt, 'pt-BR');
 
@@ -29,6 +31,7 @@ registerLocaleData(localePt, 'pt-BR');
     TableModule,
     TagModule,
     TooltipModule,
+    ManagedImageSrcDirective,
   ],
   templateUrl: './quote-list.html',
   styleUrl: './quote-list.scss',
@@ -57,6 +60,7 @@ export class QuoteList implements OnInit {
     private readonly router: Router,
     private readonly messageService: MessageService,
     @Optional() private readonly route?: ActivatedRoute,
+    @Optional() private readonly imageService?: ImageService,
   ) {}
 
   ngOnInit(): void {
@@ -100,6 +104,32 @@ export class QuoteList implements OnInit {
       return [{ url: item.logoImageUrl, label: 'Logo' }];
     }
     return [];
+  }
+
+  openArtwork(url: string, event?: Event): void {
+    event?.preventDefault();
+    const targetUrl = url?.trim();
+    if (!targetUrl) {
+      return;
+    }
+    if (!this.imageService) {
+      window.open(targetUrl, '_blank', 'noopener');
+      return;
+    }
+    this.imageService.fetchManagedContent(targetUrl).subscribe({
+      next: (blob) => {
+        const objectUrl = URL.createObjectURL(blob);
+        window.open(objectUrl, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      },
+      error: () => {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Não foi possível abrir o arquivo',
+          detail: 'Verifique se você possui permissão para visualizar esta imagem.',
+        });
+      },
+    });
   }
 
   onFilterChange(): void {

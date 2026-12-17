@@ -3,6 +3,7 @@ import { MessageService } from 'primeng/api';
 import { of } from 'rxjs';
 
 import { Order } from '../../../orders/services/order.service';
+import { ImageService } from '../../../../shared/services/image.service';
 import { QuoteService, QuoteSummary } from '../../services/quote.service';
 import { QuoteList } from './quote-list';
 
@@ -26,15 +27,17 @@ describe('QuoteList', () => {
 
   let service: jasmine.SpyObj<QuoteService>;
   let router: jasmine.SpyObj<Router>;
+  let imageService: jasmine.SpyObj<ImageService>;
   let component: QuoteList;
 
   beforeEach(() => {
     service = jasmine.createSpyObj<QuoteService>('QuoteService', ['list', 'findById', 'setUnread', 'createOrder']);
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    imageService = jasmine.createSpyObj<ImageService>('ImageService', ['fetchManagedContent']);
     service.list.and.returnValue(of([{ ...quote }]));
     service.setUnread.and.returnValue(of(undefined));
     const route = { snapshot: { queryParamMap: convertToParamMap({}) } } as ActivatedRoute;
-    component = new QuoteList(service, router, new MessageService(), route);
+    component = new QuoteList(service, router, new MessageService(), route, imageService);
     component.ngOnInit();
   });
 
@@ -59,5 +62,23 @@ describe('QuoteList', () => {
   it('navigates directly to the linked generated order', () => {
     component.openOrder(77);
     expect(router.navigate).toHaveBeenCalledOnceWith(['/orders', 77, 'edit']);
+  });
+
+  it('opens quote logo and preview via authenticated ImageService', () => {
+    const blob = new Blob(['png'], { type: 'image/png' });
+    imageService.fetchManagedContent.and.returnValue(of(blob));
+    const openSpy = spyOn(window, 'open').and.returnValue(null);
+    const preventDefault = jasmine.createSpy('preventDefault');
+
+    component.openArtwork(
+      'https://api.exemplo.com.br/api/public/storage/companies/1/private/previa.png',
+      { preventDefault } as unknown as Event,
+    );
+
+    expect(preventDefault).toHaveBeenCalled();
+    expect(imageService.fetchManagedContent).toHaveBeenCalledOnceWith(
+      'https://api.exemplo.com.br/api/public/storage/companies/1/private/previa.png',
+    );
+    expect(openSpy).toHaveBeenCalledWith(jasmine.stringMatching(/^blob:/), '_blank', 'noopener');
   });
 });

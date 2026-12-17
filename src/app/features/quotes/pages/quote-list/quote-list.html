@@ -202,16 +202,16 @@
                 @if (item.composedImageUrl || getArtworkLinks(item).length > 0) {
                   <div class="quote-custom-cell">
                     @if (item.composedImageUrl) {
-                      <a [href]="item.composedImageUrl" target="_blank" rel="noopener" title="Abrir prévia personalizada">
-                        <img class="quote-custom-thumb" [src]="item.composedImageUrl" [alt]="(item.name || 'Item') + ' personalizado'" />
+                      <a href="#" (click)="openArtwork(item.composedImageUrl, $event)" title="Abrir prévia personalizada">
+                        <img class="quote-custom-thumb" [appManagedImageSrc]="item.composedImageUrl" [alt]="(item.name || 'Item') + ' personalizado'" />
                       </a>
                     }
                     <div class="quote-custom-links">
                       @if (item.composedImageUrl) {
-                        <a [href]="item.composedImageUrl" target="_blank" rel="noopener">Ver prévia</a>
+                        <a href="#" (click)="openArtwork(item.composedImageUrl, $event)">Ver prévia</a>
                       }
                       @for (art of getArtworkLinks(item); track art.url; let idx = $index) {
-                        <a [href]="art.url" target="_blank" rel="noopener" [title]="art.label">
+                        <a href="#" (click)="openArtwork(art.url, $event)" [title]="art.label">
                           {{ getArtworkLinks(item).length === 1 ? 'Logo' : 'Logo ' + (idx + 1) }}
                         </a>
                       }

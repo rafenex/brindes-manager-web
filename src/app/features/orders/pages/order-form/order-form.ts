@@ -41,6 +41,7 @@ import {
   saveOrderPdf,
 } from '../../services/order.service';
 import { OrderItemLogoEditor } from '../../components/order-item-logo-editor/order-item-logo-editor';
+import { ManagedImageSrcDirective } from '../../../../shared/directives/managed-image-src.directive';
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 
@@ -80,6 +81,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
     CurrencyPipe,
     DatePipe,
     OrderItemLogoEditor,
+    ManagedImageSrcDirective,
   ],
   templateUrl: './order-form.html',
   styleUrl: './order-form.scss',
