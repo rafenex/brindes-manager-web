@@ -674,7 +674,7 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
           const asset = this.imageAssets.get(el.id)!;
           let url = asset.persistedUrl;
           if (!url && asset.file) {
-            const uploaded = await firstValueFrom(this.imageService.upload(asset.file));
+            const uploaded = await firstValueFrom(this.imageService.upload(asset.file, { scope: 'private' }));
             url = uploaded.url;
             asset.persistedUrl = url;
           }
@@ -716,7 +716,7 @@ export class OrderItemLogoEditor implements OnInit, AfterViewInit, OnDestroy {
         'item-logo-composto.png',
         this.productRotation,
       );
-      const uploadedComposed = await firstValueFrom(this.imageService.upload(composedFile));
+      const uploadedComposed = await firstValueFrom(this.imageService.upload(composedFile, { scope: 'private' }));
 
       const firstImage = persistedElements.find((el) => el.type === 'IMAGE') ?? null;
       const derivedTexts: LogoTextItem[] = persistedElements

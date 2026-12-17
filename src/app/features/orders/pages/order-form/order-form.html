@@ -99,10 +99,11 @@
             <tr>
               <th scope="row">
                 <div class="product-cell">
-                  @if (item.logoPersonalization?.composedImageUrl || item.variantImageUrl; as thumbUrl) {
+                  @if (item.logoPersonalization?.composedImageUrl || item.variantImageUrl) {
                     <img
                       class="item-thumb"
-                      [src]="thumbUrl"
+                      [appManagedImageSrc]="item.logoPersonalization?.composedImageUrl"
+                      [fallbackSrc]="item.variantImageUrl"
                       [alt]="item.productLabel"
                     />
                   }
@@ -385,8 +386,13 @@
           <div class="logo-section">
             <span class="field-label">Personalização com logo</span>
             <div class="logo-section-body">
-              @if (currentEditorPreviewUrl; as previewUrl) {
-                <img class="editor-thumb" [src]="previewUrl" alt="Prévia do item" />
+              @if (editorLogoPersonalization?.composedImageUrl || currentEditorVariantImageUrl) {
+                <img
+                  class="editor-thumb"
+                  [appManagedImageSrc]="editorLogoPersonalization?.composedImageUrl"
+                  [fallbackSrc]="currentEditorVariantImageUrl"
+                  alt="Prévia do item"
+                />
               }
               <div class="logo-section-actions">
                 <p-button

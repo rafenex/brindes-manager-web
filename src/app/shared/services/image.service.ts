@@ -27,10 +27,11 @@ export class ImageService {
 
   constructor(private readonly http: HttpClient) {}
 
-  upload(file: File): Observable<StoredImageResponse> {
+  upload(file: File, options?: { scope?: 'public' | 'private' }): Observable<StoredImageResponse> {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<StoredImageResponse>(`${this.apiUrl}/upload`, formData);
+    const params = options?.scope ? { scope: options.scope } : undefined;
+    return this.http.post<StoredImageResponse>(`${this.apiUrl}/upload`, formData, params ? { params } : {});
   }
 
   usage(): Observable<StorageUsageResponse> {
