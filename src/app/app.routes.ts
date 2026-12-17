@@ -48,6 +48,15 @@ export const routes: Routes = [
     component: TermsOfService,
   },
   {
+    path: 'esqueci-senha',
+    loadComponent: () => import('./features/auth/pages/password-reset/password-reset').then(m => m.PasswordReset),
+  },
+  {
+    path: 'redefinir-senha',
+    data: { reset: true },
+    loadComponent: () => import('./features/auth/pages/password-reset/password-reset').then(m => m.PasswordReset),
+  },
+  {
     path: 'login',
     component: Login,
   },

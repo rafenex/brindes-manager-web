@@ -13,6 +13,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
 
   const isAuthRequest =
+    req.url === '/api/auth/forgot-password' ||
+    req.url === '/api/auth/reset-password' ||
     req.url.includes('/api/auth/login') ||
     req.url.includes('/api/auth/register') ||
     req.url.includes('/api/auth/invitations/');
