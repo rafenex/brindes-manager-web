@@ -26,6 +26,9 @@ export interface LojaIntegradaStatus {
   lastTestAt: string | null;
   lastConfiguredAt?: string | null;
   lastImport?: LojaIntegradaImportSummary | null;
+  managedByServer?: boolean;
+  configurationIncomplete?: boolean;
+  configurationMessage?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -43,6 +46,10 @@ export class LojaIntegradaService {
 
   remove() {
     return this.http.delete<void>(this.url);
+  }
+
+  testConnection() {
+    return this.http.post<LojaIntegradaStatus>(`${this.url}/test`, null);
   }
 
   importProducts(supplierId: number) {

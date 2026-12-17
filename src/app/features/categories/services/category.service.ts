@@ -6,6 +6,7 @@ export interface Category {
   id: number;
   name: string;
   description: string | null;
+  imageUrl?: string | null;
   active: boolean;
   source: 'MANUAL' | 'XBZ';
   createdAt: string;
@@ -15,6 +16,7 @@ export interface Category {
 export interface CategoryRequest {
   name: string;
   description: string;
+  imageUrl?: string | null;
 }
 
 export interface CategoryDropdown {

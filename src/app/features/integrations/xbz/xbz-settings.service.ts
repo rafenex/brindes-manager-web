@@ -10,7 +10,15 @@ export interface XbzQuota {
 
 export interface XbzStatus {
   supplierId: number | null;
-  settings: { authenticationCnpj: string | null; hasToken: boolean; updatedAt: string | null; quota: XbzQuota } | null;
+  settings: {
+    authenticationCnpj: string | null;
+    hasToken: boolean;
+    updatedAt: string | null;
+    quota: XbzQuota;
+    managedByServer?: boolean;
+    configurationIncomplete?: boolean;
+    configurationMessage?: string | null;
+  } | null;
   lastSync: CatalogSyncSummary | null;
   lastOperation: { outcome: string; at: string } | null;
 }

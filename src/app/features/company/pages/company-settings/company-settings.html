@@ -28,6 +28,26 @@
         <input pInputText id="phone" formControlName="phone" />
       </div>
 
+      <div class="field">
+        <label for="publicPrimaryColor">Cor principal do catálogo público (opcional)</label>
+        <input pInputText id="publicPrimaryColor" formControlName="publicPrimaryColor" placeholder="#1E3A8A" maxlength="7" />
+        <small>Formato hexadecimal #RRGGBB. Deixe em branco para usar a cor padrão.</small>
+      </div>
+
+      <div class="field">
+        <label for="publicTagline">Slogan do catálogo público (opcional)</label>
+        <input pInputText id="publicTagline" formControlName="publicTagline" placeholder="Ex.: Brindes corporativos sob medida para sua marca" maxlength="160" />
+        <small>Exibido na página inicial do catálogo somente quando preenchido.</small>
+      </div>
+
+      @if (company?.publicDomain) {
+        <div class="field">
+          <label>Domínio do catálogo público</label>
+          <input pInputText [value]="company?.publicDomain" [disabled]="true" />
+          <small>Gerenciado pelo administrador do sistema.</small>
+        </div>
+      }
+
       <div class="actions">
         <p-button
           type="submit"

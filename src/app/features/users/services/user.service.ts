@@ -30,6 +30,7 @@ export interface Invitation {
   createdAt: string;
   expiresAt: string;
   acceptedAt: string | null;
+  invitationLink?: string | null;
 }
 
 @Injectable({

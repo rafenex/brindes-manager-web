@@ -32,6 +32,7 @@ import { CatalogProduct, CatalogVariant } from '../../../catalog/services/catalo
 
 import {
   OrderItemLogoPersonalization,
+  OrderItemOptionRequest,
   OrderItemRequest,
   CreateOrderRequest,
   OrderProductDraft,
@@ -42,10 +43,18 @@ import {
 } from '../../services/order.service';
 import { buildWhatsAppUrl } from '../../utils/whatsapp.util';
 import { OrderItemLogoEditor } from '../../components/order-item-logo-editor/order-item-logo-editor';
+import { ManagedImageSrcDirective } from '../../../../shared/directives/managed-image-src.directive';
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 
 registerLocaleData(localePt, 'pt-BR');
+
+interface EditableQuantityOption {
+  key: number;
+  quantity: number | null;
+  unitPrice: number | null;
+  selected: boolean;
+}
 
 interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
   key: number;
@@ -53,6 +62,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
   productLabel: string;
   variantImageUrl?: string | null;
   logoPersonalization?: OrderItemLogoPersonalization | null;
+  quantityOptions?: OrderItemOptionRequest[] | null;
   saved?: boolean;
 }
 
@@ -73,13 +83,14 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
     CurrencyPipe,
     DatePipe,
     OrderItemLogoEditor,
+    ManagedImageSrcDirective,
   ],
   templateUrl: './order-form.html',
   styleUrl: './order-form.scss',
 })
 export class OrderForm implements OnInit {
   orderId: number | null = null;
-  origin: 'MANUAL' | 'LOJA_INTEGRADA' = 'MANUAL';
+  origin: 'MANUAL' | 'LOJA_INTEGRADA' | 'SITE_PROPRIO' = 'MANUAL';
   createdAt: string | null = null;
   original = '';
   orderCode: string | null = null;
@@ -97,6 +108,24 @@ export class OrderForm implements OnInit {
   originalLoading = false;
   originalError = false;
   pdfLoading = false;
+
+  get originLabel(): string {
+    if (this.origin === 'SITE_PROPRIO') return 'Site próprio';
+    if (this.origin === 'LOJA_INTEGRADA') return 'Loja Integrada';
+    return 'Manual';
+  }
+
+  get hasOriginalRequest(): boolean {
+    return this.origin === 'LOJA_INTEGRADA' || this.origin === 'SITE_PROPRIO';
+  }
+
+  get originalButtonLabel(): string {
+    return this.origin === 'SITE_PROPRIO' ? 'Ver solicitação original' : 'Ver e-mail original';
+  }
+
+  get originalDialogHeader(): string {
+    return this.origin === 'SITE_PROPRIO' ? 'Solicitação original' : 'E-mail original';
+  }
 
   exportPdf(): void {
     const id = this.orderId;
@@ -200,7 +229,9 @@ export class OrderForm implements OnInit {
   editingItem: OrderItemRow | null = null;
   items: OrderItemRow[] = [];
   editorMessage = '';
+  editorQuantityOptions: EditableQuantityOption[] = [];
   private nextItemKey = 1;
+  private nextOptionKey = 1;
 
   private readonly emptyItem = {
     productId: null as number | string | null,
@@ -214,9 +245,14 @@ export class OrderForm implements OnInit {
     const initial = this.editingItem ?? this.emptyItem;
     const initialLogo = this.editingItem?.logoPersonalization ?? null;
     const logoChanged = JSON.stringify(this.editorLogoPersonalization) !== JSON.stringify(initialLogo);
+    const initialOpts = this.editingItem?.quantityOptions ?? [];
+    const currentOpts = this.editorQuantityOptions.map(({ quantity, unitPrice, selected }) => ({
+      quantity, unitPrice, selected,
+    }));
+    const optionsChanged = JSON.stringify(currentOpts) !== JSON.stringify(initialOpts);
     return current.productId !== initial.productId || current.quantity !== initial.quantity ||
       current.unitPrice !== initial.unitPrice || current.customDescription !== initial.customDescription ||
-      logoChanged;
+      logoChanged || optionsChanged;
   }
 
   private canLeaveEditor(): boolean {
@@ -238,9 +274,99 @@ export class OrderForm implements OnInit {
     this.editingItem = null;
     this.selectedProduct = null;
     this.editorLogoPersonalization = null;
+    this.editorQuantityOptions = [];
     this.itemForm.reset(this.emptyItem);
     this.editorMessage = '';
     this.discardUnusedDrafts();
+  }
+
+  get hasMultipleEditorOptions(): boolean {
+    return this.editorQuantityOptions.length > 1;
+  }
+
+  addQuantityOption(): void {
+    if (this.saving || this.loading) return;
+    if (this.editorQuantityOptions.length === 0) {
+      const current = this.itemForm.getRawValue();
+      this.editorQuantityOptions = [
+        {
+          key: this.nextOptionKey++,
+          quantity: current.quantity ?? 1,
+          unitPrice: current.unitPrice ?? null,
+          selected: false,
+        },
+        {
+          key: this.nextOptionKey++,
+          quantity: null,
+          unitPrice: null,
+          selected: false,
+        },
+      ];
+    } else {
+      this.editorQuantityOptions = [
+        ...this.editorQuantityOptions,
+        {
+          key: this.nextOptionKey++,
+          quantity: null,
+          unitPrice: null,
+          selected: false,
+        },
+      ];
+    }
+    this.editorMessage = '';
+  }
+
+  removeQuantityOption(key: number): void {
+    if (this.saving || this.loading) return;
+    const remaining = this.editorQuantityOptions.filter((opt) => opt.key !== key);
+    if (remaining.length <= 1) {
+      const last = remaining[0];
+      this.editorQuantityOptions = [];
+      if (last) {
+        this.itemForm.patchValue({
+          quantity: last.quantity ?? 1,
+          unitPrice: last.unitPrice ?? null,
+        });
+      }
+    } else {
+      this.editorQuantityOptions = remaining;
+    }
+    this.editorMessage = '';
+  }
+
+  toggleEditorOptionSelected(key: number): void {
+    this.editorQuantityOptions = this.editorQuantityOptions.map((opt) => ({
+      ...opt,
+      selected: opt.key === key ? !opt.selected : false,
+    }));
+  }
+
+  selectRowQuantityOption(item: OrderItemRow, optionIndex: number): void {
+    if (this.saving || this.loading || !item.quantityOptions || item.quantityOptions.length <= 1) {
+      return;
+    }
+    const updatedOptions = item.quantityOptions.map((opt, idx) => ({
+      ...opt,
+      selected: idx === optionIndex ? !opt.selected : false,
+    }));
+    const chosen = updatedOptions.find((opt) => opt.selected);
+    this.items = this.items.map((row) =>
+      row.key === item.key
+        ? {
+            ...row,
+            quantityOptions: updatedOptions,
+            quantity: chosen ? chosen.quantity : updatedOptions[0].quantity,
+            unitPrice: chosen ? chosen.unitPrice : null,
+          }
+        : row,
+    );
+  }
+
+  getOptionTotal(quantity: number | null, unitPrice: number | null): number | null {
+    if (quantity === null || quantity < 1 || unitPrice === null) {
+      return null;
+    }
+    return quantity * unitPrice;
   }
 
   confirmItem(): void {
@@ -248,15 +374,56 @@ export class OrderForm implements OnInit {
       return;
     }
     this.itemForm.markAllAsTouched();
-    const { productId, quantity, unitPrice, customDescription } = this.itemForm.getRawValue();
-    if (this.itemForm.invalid || productId === null || quantity === null) {
+    const { productId, customDescription } = this.itemForm.getRawValue();
+    if (productId === null || this.itemForm.controls.productId.invalid || this.itemForm.controls.customDescription.invalid) {
       return;
+    }
+
+    let quantity: number;
+    let unitPrice: number | null;
+    let quantityOptions: OrderItemOptionRequest[] | null = null;
+
+    if (this.editorQuantityOptions.length > 1) {
+      const seen = new Set<number>();
+      const normalized: OrderItemOptionRequest[] = [];
+      for (const opt of this.editorQuantityOptions) {
+        if (opt.quantity === null || !Number.isInteger(opt.quantity) || opt.quantity < 1) {
+          this.editorMessage = 'Informe uma quantidade inteira a partir de 1 em todas as opções.';
+          return;
+        }
+        if (opt.unitPrice !== null && opt.unitPrice < 0.01) {
+          this.editorMessage = 'O preço unitário das opções deve ser de pelo menos R$ 0,01.';
+          return;
+        }
+        if (seen.has(opt.quantity)) {
+          this.editorMessage = 'Não repita a mesma quantidade nas opções alternativas.';
+          return;
+        }
+        seen.add(opt.quantity);
+        normalized.push({
+          quantity: opt.quantity,
+          unitPrice: opt.unitPrice,
+          selected: opt.selected,
+        });
+      }
+      quantityOptions = normalized;
+      const chosen = normalized.find((opt) => opt.selected);
+      quantity = chosen ? chosen.quantity : normalized[0].quantity;
+      unitPrice = chosen ? chosen.unitPrice : null;
+    } else {
+      const raw = this.itemForm.getRawValue();
+      if (this.itemForm.invalid || raw.quantity === null) {
+        return;
+      }
+      quantity = raw.quantity;
+      unitPrice = raw.unitPrice;
     }
 
     const values = {
       quantity,
       unitPrice,
       customDescription,
+      quantityOptions,
       logoPersonalization: this.editorLogoPersonalization,
     };
     const editing = this.editingItem;
@@ -285,6 +452,14 @@ export class OrderForm implements OnInit {
     }
     this.editingItem = item;
     this.editorLogoPersonalization = item.logoPersonalization ? { ...item.logoPersonalization } : null;
+    this.editorQuantityOptions = item.quantityOptions && item.quantityOptions.length > 1
+      ? item.quantityOptions.map((opt) => ({
+          key: this.nextOptionKey++,
+          quantity: opt.quantity,
+          unitPrice: opt.unitPrice,
+          selected: !!opt.selected,
+        }))
+      : [];
     this.itemEditorVisible = true;
     const { productId, quantity, unitPrice, customDescription } = item;
     this.itemForm.reset({ productId, quantity, unitPrice, customDescription });
@@ -539,16 +714,31 @@ export class OrderForm implements OnInit {
           quantity: item.quantity,
           unitPrice: item.unitPrice,
           customDescription: item.customDescription ?? '',
+          quantityOptions: item.quantityOptions && item.quantityOptions.length > 1
+            ? item.quantityOptions.map((opt) => ({
+                quantity: opt.quantity,
+                unitPrice: opt.unitPrice,
+                selected: !!opt.selected,
+              }))
+            : null,
           variantImageUrl: item.variantImageUrl ?? null,
-          logoPersonalization: item.composedImageUrl && item.logoImageUrl
+          logoPersonalization: item.composedImageUrl && (
+            item.logoImageUrl ||
+            (item.customTexts && item.customTexts.length > 0) ||
+            (item.customizationElements && item.customizationElements.length > 0)
+          )
             ? {
                 composedImageUrl: item.composedImageUrl,
-                logoImageUrl: item.logoImageUrl,
+                logoImageUrl: item.logoImageUrl ?? null,
                 logoPosX: item.logoPosX ?? 0.5,
                 logoPosY: item.logoPosY ?? 0.5,
                 logoScale: item.logoScale ?? 0.35,
                 logoRotation: item.logoRotation ?? 0,
                 logoRemoveWhiteBg: !!item.logoRemoveWhiteBg,
+                logoWhiteBgMode: item.logoWhiteBgMode ?? (item.logoRemoveWhiteBg ? 'BACKGROUND' : 'NONE'),
+                customTexts: item.customTexts ?? [],
+                productRotation: item.productRotation ?? 0,
+                customizationElements: item.customizationElements ?? [],
               }
             : null,
         }));
@@ -579,11 +769,12 @@ export class OrderForm implements OnInit {
     }
 
     const items: CreateOrderRequest['items'] = this.items.map(
-      ({ productId, quantity, unitPrice, customDescription, logoPersonalization }) => ({
+      ({ productId, quantity, unitPrice, customDescription, quantityOptions, logoPersonalization }) => ({
         ...(typeof productId === 'number' ? { productId } : { productDraftKey: productId }),
         quantity,
         unitPrice,
         customDescription,
+        ...(quantityOptions && quantityOptions.length > 1 ? { quantityOptions } : {}),
         ...(logoPersonalization ? {
           composedImageUrl: logoPersonalization.composedImageUrl,
           logoImageUrl: logoPersonalization.logoImageUrl,
@@ -592,6 +783,10 @@ export class OrderForm implements OnInit {
           logoScale: logoPersonalization.logoScale,
           logoRotation: logoPersonalization.logoRotation,
           logoRemoveWhiteBg: logoPersonalization.logoRemoveWhiteBg,
+          logoWhiteBgMode: logoPersonalization.logoWhiteBgMode ?? (logoPersonalization.logoRemoveWhiteBg ? 'BACKGROUND' : 'NONE'),
+          customTexts: logoPersonalization.customTexts ?? [],
+          productRotation: logoPersonalization.productRotation ?? 0,
+          customizationElements: logoPersonalization.customizationElements ?? [],
         } : {}),
       }),
     );
@@ -712,6 +907,13 @@ export class OrderForm implements OnInit {
   }
 
   getItemTotal(item: OrderItemRow): number | null {
+    if (item.quantityOptions && item.quantityOptions.length > 1) {
+      const chosen = item.quantityOptions.find((opt) => opt.selected);
+      if (!chosen || chosen.unitPrice === null) {
+        return null;
+      }
+      return chosen.quantity * chosen.unitPrice;
+    }
     return item.unitPrice === null ? null : item.quantity * item.unitPrice;
   }
 

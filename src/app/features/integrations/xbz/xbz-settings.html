@@ -3,8 +3,18 @@
     <dl class="summary">
       <div>
         <dt>Status</dt>
-        <dd><p-tag [severity]="configuration.settings?.hasToken ? 'success' : 'secondary'"
-          [value]="configuration.settings?.hasToken ? 'Configurada' : 'Sem configuração'" /></dd>
+        <dd>
+          @if (configuration.settings?.managedByServer) {
+            <p-tag [severity]="configuration.settings?.configurationIncomplete ? 'warn' : 'info'"
+              [value]="configuration.settings?.configurationIncomplete ? 'Configuração incompleta' : 'Configurada pelo servidor'" />
+          } @else {
+            <p-tag [severity]="configuration.settings?.hasToken ? 'success' : 'secondary'"
+              [value]="configuration.settings?.hasToken ? 'Configurada' : 'Sem configuração'" />
+          }
+          @if (configuration.settings?.configurationIncomplete && configuration.settings?.configurationMessage) {
+            <p class="feedback" role="alert">{{ configuration.settings?.configurationMessage }}</p>
+          }
+        </dd>
       </div>
       <div>
         <dt>Última operação</dt>
@@ -38,9 +48,11 @@
       }
     </dl>
     <div class="actions">
-      <p-button type="button" [label]="configuration.settings?.hasToken ? 'Editar credenciais' : 'Configurar'"
-        [disabled]="busy()" (onClick)="open()" />
-      <p-button type="button" label="Sincronizar catálogo" severity="secondary"
+      @if (!configuration.settings?.managedByServer) {
+        <p-button type="button" [label]="configuration.settings?.hasToken ? 'Editar credenciais' : 'Configurar'"
+          [disabled]="busy()" (onClick)="open()" />
+      }
+      <p-button type="button" label="Sincronizar agora" severity="secondary"
         [loading]="action() === 'sync'" [disabled]="busy() || !configuration.settings?.hasToken" (onClick)="sync()" />
       <a routerLink="/xbz-catalog">Consultar catálogo</a>
     </div>

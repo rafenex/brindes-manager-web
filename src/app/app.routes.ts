@@ -26,6 +26,7 @@ import { SystemAdmin } from './features/system-admin/pages/system-admin/system-a
 import { UserForm } from './features/users/pages/user-form/user-form';
 import { UserList } from './features/users/pages/user-list/user-list';
 import { CompanySettings } from './features/company/pages/company-settings/company-settings';
+import { MySitePage } from './features/my-site/pages/my-site/my-site';
 import { SupplierList } from './features/suppliers/pages/supplier-list/supplier-list';
 import { SupplierForm } from './features/suppliers/pages/supplier-form/supplier-form';
 
@@ -71,6 +72,11 @@ export const routes: Routes = [
       {
         path: 'company',
         component: CompanySettings,
+        canActivate: [adminGuard],
+      },
+      {
+        path: 'my-site',
+        component: MySitePage,
         canActivate: [adminGuard],
       },
       {

@@ -13,6 +13,38 @@ export type OrderStatus =
   | 'CANCELED'
   | 'PAID';
 
+export interface OrderItemCustomText {
+  id: string;
+  text: string;
+  posX: number;
+  posY: number;
+  fontSize: number;
+  color: string;
+  rotation: number;
+}
+
+export interface OrderItemCustomizationElement {
+  id: string;
+  type: 'IMAGE' | 'TEXT';
+  imageUrl?: string | null;
+  fileName?: string | null;
+  posX: number;
+  posY: number;
+  scale?: number | null;
+  rotation: number;
+  removeWhiteBg?: boolean | null;
+  whiteBgMode?: 'NONE' | 'BACKGROUND' | 'ALL_WHITE' | null;
+  text?: string | null;
+  fontSize?: number | null;
+  color?: string | null;
+  fontFamily?: string | null;
+  cropX?: number | null;
+  cropY?: number | null;
+  cropW?: number | null;
+  cropH?: number | null;
+  leadingIcon?: 'NONE' | 'PHONE' | 'MOBILE' | 'WHATSAPP' | null;
+}
+
 export interface UpdateOrderFollowUpRequest {
   markAsSent?: boolean;
   followUpDate?: string | null;
@@ -41,12 +73,30 @@ export interface OrderFollowUpSummary {
 
 export interface OrderItemLogoPersonalization {
   composedImageUrl: string;
-  logoImageUrl: string;
+  logoImageUrl: string | null;
   logoPosX: number;
   logoPosY: number;
   logoScale: number;
   logoRotation: number;
   logoRemoveWhiteBg: boolean;
+  logoWhiteBgMode?: 'NONE' | 'BACKGROUND' | 'ALL_WHITE' | null;
+  customTexts?: OrderItemCustomText[];
+  productRotation?: 0 | 90 | 180 | 270 | null;
+  customizationElements?: OrderItemCustomizationElement[];
+}
+
+export interface OrderItemOptionRequest {
+  quantity: number;
+  unitPrice: number | null;
+  selected?: boolean;
+}
+
+export interface OrderItemOption {
+  id?: number;
+  quantity: number;
+  unitPrice: number | null;
+  totalPrice: number | null;
+  selected: boolean;
 }
 
 export interface OrderItemRequest {
@@ -61,6 +111,11 @@ export interface OrderItemRequest {
   logoScale?: number | null;
   logoRotation?: number | null;
   logoRemoveWhiteBg?: boolean | null;
+  logoWhiteBgMode?: 'NONE' | 'BACKGROUND' | 'ALL_WHITE' | null;
+  customTexts?: OrderItemCustomText[] | null;
+  productRotation?: 0 | 90 | 180 | 270 | null;
+  customizationElements?: OrderItemCustomizationElement[] | null;
+  quantityOptions?: OrderItemOptionRequest[] | null;
 }
 
 export interface OrderRequest {
@@ -95,6 +150,11 @@ export interface OrderItem {
   logoScale?: number | null;
   logoRotation?: number | null;
   logoRemoveWhiteBg?: boolean | null;
+  logoWhiteBgMode?: 'NONE' | 'BACKGROUND' | 'ALL_WHITE' | null;
+  customTexts?: OrderItemCustomText[] | null;
+  productRotation?: 0 | 90 | 180 | 270 | null;
+  customizationElements?: OrderItemCustomizationElement[] | null;
+  quantityOptions?: OrderItemOption[] | null;
 }
 
 export interface Order {
@@ -106,7 +166,7 @@ export interface Order {
   customerPhone?: string | null;
   userId: number;
   status: OrderStatus;
-  origin?: 'MANUAL' | 'LOJA_INTEGRADA';
+  origin?: 'MANUAL' | 'LOJA_INTEGRADA' | 'SITE_PROPRIO';
   unread?: boolean;
   totalAmount: number | null;
   notes: string | null;

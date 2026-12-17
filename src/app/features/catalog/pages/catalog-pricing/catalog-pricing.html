@@ -1,15 +1,29 @@
-<p-dialog [header]="(publishAfterSave() ? 'Precificar e publicar ' : 'Precificar ') + (product().name || product().reference)"
+<p-dialog [header]="(ownSitePublish() ? 'Publicar no site próprio · ' : publishAfterSave() ? 'Precificar e publicar ' : 'Precificar ') + (product().name || product().reference)"
   [visible]="true" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
   [draggable]="false" [resizable]="false"
   [style]="{ width: 'min(48rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
   [contentStyle]="{ overflowY: 'auto' }"
   (visibleChange)="!$event && closed.emit()">
   <div class="pricing-body">
+    @if (ownSitePublish()) {
+      <p class="status">Defina ou ajuste o preço de venda (exibido como <strong>Valor estimado</strong>) ou publique sem preço para exibir <strong>Sob consulta</strong> no catálogo público.</p>
+    }
     @if (message()) {
       <p class="notice notice-error" role="alert">{{ message() }}</p>
     }
     @if (loading()) {
       <p class="status" role="status">Carregando precificação…</p>
+    } @else if (!isXbz()) {
+      <div class="pricing-controls">
+        <div class="fields">
+          <div class="field">
+            <label for="pricing-manual-sale">Preço de venda do produto (opcional)</label>
+            <p-inputnumber inputId="pricing-manual-sale" mode="currency" currency="BRL" locale="pt-BR" [min]="0"
+              [style]="{ width: '100%' }" [inputStyle]="{ width: '100%' }"
+              [disabled]="saving()" [ngModel]="manualSalePrice()" (ngModelChange)="manualSalePrice.set($event)" />
+          </div>
+        </div>
+      </div>
     } @else if (preview() || current(); as data) {
       <div class="pricing-controls">
         <div class="fields">
@@ -65,9 +79,18 @@
   <ng-template #footer>
     <div class="actions">
       <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="saving()" (onClick)="closed.emit()" />
-      <p-button [label]="publishAfterSave() ? 'Salvar e publicar' : 'Salvar'"
-        [icon]="publishAfterSave() ? 'pi pi-cloud-upload' : 'pi pi-check'"
-        [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
+      @if (ownSitePublish()) {
+        <p-button label="Publicar sem preço (Sob consulta)" severity="secondary" [outlined]="true" icon="pi pi-globe"
+          [disabled]="loading() || saving()" (onClick)="publishWithoutPrice()" />
+        <p-button [label]="preview() || (!isXbz() && manualSalePrice() !== null) ? 'Salvar e publicar' : 'Publicar com preço atual'"
+          icon="pi pi-globe"
+          [disabled]="loading() || saving() || (isXbz() ? (!preview() && !hasExistingSalePrice()) : manualSalePrice() === null)"
+          [loading]="saving()" (onClick)="publishOwnSiteAction()" />
+      } @else {
+        <p-button [label]="publishAfterSave() ? 'Salvar e publicar' : 'Salvar'"
+          [icon]="publishAfterSave() ? 'pi pi-cloud-upload' : 'pi pi-check'"
+          [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
+      }
     </div>
   </ng-template>
 </p-dialog>

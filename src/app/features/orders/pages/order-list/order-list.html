@@ -55,7 +55,7 @@
             />
           </td>
 
-          <td class="order-origin">{{ order.origin === 'LOJA_INTEGRADA' ? 'Loja Integrada' : 'Manual' }}</td>
+          <td class="order-origin">{{ originLabel(order.origin) }}</td>
           <td class="amount">{{ order.totalAmount | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
 
           <td class="order-date">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
