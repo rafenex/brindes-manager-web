@@ -7,7 +7,6 @@
     </div>
     @if (isAdmin()) {
       <div class="batch-actions">
-        <p-button label="Histórico de lotes" [loading]="historyLoading()" [text]="true" (onClick)="showBatch()" />
         <a pButton label="Novo produto" icon="pi pi-plus" routerLink="/products/new"></a>
       </div>
     }
@@ -90,23 +89,6 @@
       </p>
     }
     @if (results(); as result) {
-      @if (isAdmin() && !orderSelection()) {
-        <div class="batch-actions" aria-label="Operações em lote">
-          <span role="status">{{ batchSelection().size }} selecionados</span>
-          @if (batchSelection().size) {
-            <p-button label="Selecionar todos os filtrados" [loading]="batchAction() === 'selection'" [text]="true" [disabled]="batchBusy() || loading()"
-              (onClick)="selectFiltered()" />
-            <p-button label="Adicionar ao lote" icon="pi pi-plus" [outlined]="true" [disabled]="batchBusy()"
-              (onClick)="addSelectedToBatch()" />
-            <p-button label="Limpar seleção" [text]="true" [disabled]="batchBusy()" (onClick)="clearBatchSelection()" />
-            <p-button label="Ações em lote" [loading]="batchAction() === 'preview'" icon="pi pi-angle-down" [disabled]="batchBusy()"
-              (onClick)="batchActions.toggle($event)" />
-            <p-menu #batchActions [popup]="true" [model]="batchMenu" appendTo="body" />
-          }
-          <p-button [label]="'Lote (' + batchItems().length + ')'" icon="pi pi-list" severity="secondary" [outlined]="true"
-            (onClick)="openBatchModal()" />
-        </div>
-      }
       @if (!loading() && !error() && !orderSelection() && !result.lastSync) {
         <p class="empty">Nenhum catálogo integrado importado.</p>
       }
@@ -117,12 +99,6 @@
           <p-table [value]="result.items" [loading]="loading()" [tableStyle]="{ 'min-width': orderSelection() ? '62rem' : '86rem' }">
             <ng-template #header>
               <tr>
-                @if (isAdmin() && !orderSelection()) {
-                  <th scope="col" class="col-select">
-                    <input type="checkbox" aria-label="Selecionar página" [checked]="pageSelected()"
-                      (change)="togglePageSelection($any($event.target).checked)" />
-                  </th>
-                }
                 <th scope="col" class="col-image">Imagem</th>
                 <th scope="col" class="col-source">Origem</th>
                 <th scope="col" class="col-reference">Referência</th>
@@ -151,13 +127,6 @@
             </ng-template>
             <ng-template #body let-item>
               <tr [class.inactive]="!item.active">
-                @if (isAdmin() && !orderSelection()) {
-                  <td class="col-select">
-                    <input type="checkbox" [attr.aria-label]="'Selecionar ' + item.reference"
-                      [checked]="batchSelection().has(item.id)"
-                      (change)="toggleBatchSelection([item.id], $any($event.target).checked)" />
-                  </td>
-                }
                 <td class="col-image">
                   <ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item), product: item }" />
                 </td>
@@ -185,14 +154,6 @@
                     }
                     @if (!item.active) { <span class="status-note">Inativo</span> }
                     @if (!orderSelection()) {
-                      <span class="status-note">Loja Integrada: {{ publicationLabel(item) }}</span>
-                      @if (item.publicationBlockReason || item.publicationError) {
-                        <p-button type="button" icon="pi pi-info-circle" [text]="true" [rounded]="true" size="small"
-                          class="meta-info-btn" pTooltip="Ver detalhes da publicação" tooltipEvent="both" tooltipPosition="top"
-                          [ariaLabel]="'Ver detalhes de publicação de ' + item.reference"
-                          (onClick)="publicationDetail.set((item.publicationBlockReason || '') +
-                            (item.publicationError && item.publicationError !== item.publicationBlockReason ? ' ' + item.publicationError : ''))" />
-                      }
                       <span class="status-note">Site próprio: {{ item.ownSitePublished ? 'Publicado' : 'Não publicado' }}</span>
                     }
                   </div>
@@ -260,21 +221,6 @@
                           (onClick)="pricingProduct.set(item)" />
                       }
                       @if (isAdmin()) {
-                        <p-button type="button" icon="pi pi-cloud-upload" [text]="true" [rounded]="true"
-                          [pTooltip]="publishing() === item.id && !withdrawing() ? 'Publicando na Loja Integrada…' : (canPriceAndPublish(item) ? 'Precificar e publicar na Loja Integrada' : 'Publicar na Loja Integrada')"
-                          tooltipEvent="both" tooltipPosition="top"
-                          [ariaLabel]="publishing() === item.id && !withdrawing() ? 'Publicando na Loja Integrada…' : 'Publicar na Loja Integrada'"
-                          [loading]="publishing() === item.id && !withdrawing()"
-                          [disabled]="publishing() !== null || !item.active || (!!item.publicationBlockReason && !canPriceAndPublish(item))"
-                          (onClick)="publishInStore(item)" />
-                        @if (item.canWithdraw) {
-                          <p-button type="button" icon="pi pi-cloud-download" severity="secondary" [text]="true" [rounded]="true"
-                            [pTooltip]="publishing() === item.id && withdrawing() ? 'Retirando da loja…' : 'Retirar da loja'"
-                            tooltipEvent="both" tooltipPosition="top"
-                            [ariaLabel]="publishing() === item.id && withdrawing() ? 'Retirando da loja…' : 'Retirar da loja'"
-                            [loading]="publishing() === item.id && withdrawing()"
-                            [disabled]="publishing() !== null" (onClick)="publishInStore(item, true)" />
-                        }
                         <p-button type="button" icon="pi pi-globe" [severity]="item.ownSitePublished ? 'success' : 'secondary'" [text]="true" [rounded]="true"
                           [pTooltip]="item.ownSitePublished ? 'Retirar do site próprio' : 'Publicar no site próprio'"
                           tooltipEvent="both" tooltipPosition="top"
@@ -341,132 +287,6 @@
     (closed)="instagramPostProductId.set(null)"
     (postSaved)="savedPostsRefresh.set(savedPostsRefresh() + 1)"
   />
-}
-
-@if (batchPublicationPreview(); as preview) {
-  <p-dialog [header]="operationLabel[preview.operation ?? 'PUBLISH'] + ' selecionados'" [visible]="true" [modal]="true"
-    [style]="{ width: '42rem', maxWidth: '95vw' }"
-    (visibleChange)="!$event && batchPublicationPreview.set(null)">
-    <p>{{ preview.data.total }} selecionados · {{ preview.data.eligible }} elegíveis ·
-      @if (!preview.operation) { {{ preview.data.alreadyPublished }} já publicados · }
-      {{ preview.data.invalid }} inelegíveis</p>
-    @if (preview.operation === 'UPDATE') {
-      <p>A loja será comparada com o catálogo. Somente recursos com alterações serão gravados. As imagens existentes na galeria serão mantidas.</p>
-    }
-    @if (preview.operation === 'WITHDRAW') {
-      <p>Os produtos serão desativados na loja e continuarão vinculados ao catálogo.</p>
-    }
-    @if (preview.data.unconfirmedStock?.length) {
-      <p role="status">Estoque não confirmado para os produtos abaixo. Esses saldos não serão enviados à loja.
-        As demais informações serão processadas normalmente.</p>
-      <ul class="batch-issues" aria-label="Produtos com estoque não confirmado">
-        @for (product of preview.data.unconfirmedStock; track product.productId) {
-          <li>{{ product.reference }}</li>
-        }
-      </ul>
-    }
-    @if (preview.data.products?.length) {
-      <ul class="batch-issues" aria-label="Produtos elegíveis">
-        @for (product of preview.data.products; track product.productId) {
-          <li>{{ product.reference }}</li>
-        }
-      </ul>
-    }
-    @if (preview.data.issues.length) {
-      <ul class="batch-issues">
-        @for (issue of preview.data.issues; track issue.productId) {
-          <li><strong>{{ issue.reference }}</strong> · {{ issue.reason }}</li>
-        }
-      </ul>
-    }
-    @if (preview.data.unpriced || batchMarkup() !== null) {
-      <p>O acréscimo se aplica aos produtos elegíveis sem preço.</p>
-      <label for="batch-markup">Acréscimo (%)</label>
-      <input pInputText id="batch-markup" type="number" min="0" step="0.0001" [disabled]="batchBusy()"
-        [ngModel]="batchMarkup()" (ngModelChange)="setBatchMarkup($event)" aria-describedby="batch-markup-help" />
-      <p id="batch-markup-help">{{ markupError() }}</p>
-      <p-button label="Calcular prévia" [loading]="batchAction() === 'prices'" [outlined]="true" [disabled]="!!markupError() || batchBusy()"
-        (onClick)="calculateBatchPrices()" />
-      @if (preview.markup !== undefined && preview.data.prices.length) {
-        <ul class="batch-issues" aria-label="Prévia de preços">
-          @for (item of preview.data.prices; track item.productId) {
-            <li>{{ item.reference }} · {{ item.salePrice | currency:'BRL' }}</li>
-          }
-        </ul>
-      }
-    }
-    <p-button label="Confirmar lote" [loading]="batchAction() === 'confirm'"
-      [disabled]="!preview.data.eligible || batchBusy() || (preview.data.unpriced > 0 && preview.markup === undefined)"
-      (onClick)="confirmBatch()" />
-  </p-dialog>
-}
-
-@if (publicationDetail()) {
-  <p-dialog header="Detalhes da publicação" [visible]="true" [modal]="true"
-    (visibleChange)="!$event && publicationDetail.set('')">
-    <p>{{ publicationDetail() }}</p>
-  </p-dialog>
-}
-
-@if (batchVisible()) {
-  <p-dialog header="Histórico de lotes" [visible]="true" [modal]="true"
-    [style]="{ width: '42rem', maxWidth: '95vw' }" (visibleChange)="!$event && closeBatch()">
-    @if (historyLoading()) { <p role="status">Carregando histórico…</p> }
-    @if (historyError()) { <p role="alert">Não foi possível carregar o histórico de lotes.</p> }
-    @if (progressError()) { <p role="alert">Não foi possível consultar o progresso do lote.</p> }
-    @if (batchHistory().length) {
-      <label for="batch-history">Lote</label>
-      <select id="batch-history" [ngModel]="batchJob()?.id" (ngModelChange)="viewBatch($event)">
-        @for (item of batchHistory(); track item.id) {
-          <option [ngValue]="item.id">#{{ item.id }} · {{ operationLabel[item.operation ?? 'PUBLISH'] }} · {{ item.createdAt | date:'short' }}</option>
-        }
-      </select>
-    }
-    @if (progressLoading() && !historyLoading()) { <p role="status">Carregando progresso…</p> }
-    @if (batchJob(); as job) {
-      <p role="status">{{ batchStatus[job.state] }} · {{ job.total }} selecionados</p>
-      <progress [attr.aria-label]="'Progresso do lote'" [max]="job.total" [value]="job.total - job.pending"></progress>
-      <p>{{ job.pending }} pendentes · {{ job.published }} {{ operationResult[job.operation ?? 'PUBLISH'] }} · {{ job.skipped }} ignorados ·
-        {{ job.failed }} com falha · {{ job.canceled }} cancelados</p>
-      <div class="batch-actions">
-        @if (job.state === 'ACTIVE') {
-          <p-button label="Pausar" [outlined]="true" [disabled]="batchBusy()" [loading]="batchAction() === 'pause'" (onClick)="controlBatch('pause')" />
-        }
-        @if (job.state === 'PAUSED') {
-          <p-button label="Retomar" [disabled]="batchBusy()" [loading]="batchAction() === 'resume'" (onClick)="controlBatch('resume')" />
-        }
-        @if (job.state === 'ACTIVE' || job.state === 'PAUSED') {
-          <p-button label="Cancelar restantes" severity="danger" [outlined]="true" [disabled]="batchBusy()"
-            [loading]="batchAction() === 'cancel'" (onClick)="controlBatch('cancel')" />
-        } @else if (job.failed && !job.pending) {
-          <p-button label="Tentar novamente as falhas" [disabled]="batchBusy()" [loading]="batchAction() === 'retry'" (onClick)="controlBatch('retry')" />
-        }
-      </div>
-      @if (job.warnings?.length) {
-        <p><strong>Avisos de imagens da Loja Integrada</strong></p>
-        <ul class="batch-issues">
-          @for (warning of job.warnings; track warning.productId) {
-            <li><strong>{{ warning.reference }}</strong>
-              <ul>
-                @for (message of warning.reason.split('\n'); track $index) {
-                  <li>{{ message }}</li>
-                }
-              </ul>
-            </li>
-          }
-        </ul>
-      }
-      @if (job.issues.length) {
-        <ul class="batch-issues">
-          @for (issue of job.issues; track issue.productId) {
-            <li><strong>{{ issue.reference }}</strong> · {{ issue.reason }}</li>
-          }
-        </ul>
-      }
-    } @else if (!historyLoading() && !progressLoading() && !historyError() && !progressError()) {
-      <p>Nenhum lote disponível.</p>
-    }
-  </p-dialog>
 }
 }
 
@@ -573,7 +393,7 @@
 </ng-template>
 
 @if (pricingProduct(); as product) {
-  <app-catalog-pricing [product]="product" [publishAfterSave]="pricingToPublish()" [ownSitePublish]="pricingToOwnSite()"
+  <app-catalog-pricing [product]="product" [ownSitePublish]="pricingToOwnSite()"
     (closed)="closePricing()" (saved)="pricingSaved()" (publishDirect)="publishOwnSiteFromModal($event)" />
 }
 
@@ -591,61 +411,6 @@
     </div>
   }
 </ng-template>
-
-<p-dialog [visible]="batchModalVisible()" (visibleChange)="!$event && closeBatchModal()"
-  header="Gerenciamento do lote" [modal]="true" [dismissableMask]="true" [closeOnEscape]="true"
-  [draggable]="false" [resizable]="false" styleClass="batch-modal-dialog">
-  @if (!batchItems().length) {
-    <p class="empty">Nenhum produto adicionado ao lote.</p>
-  } @else {
-    <div class="batch-modal-actions">
-      <p-button label="Precificar e publicar" icon="pi pi-tag" [disabled]="batchBusy()"
-        (onClick)="previewBatchFromModal()" />
-      <p-button label="Publicar" icon="pi pi-upload" severity="secondary" [outlined]="true" [disabled]="batchBusy()"
-        (onClick)="previewBatchFromModal('PUBLISH')" />
-      <p-button label="Atualizar na loja" icon="pi pi-refresh" severity="secondary" [outlined]="true" [disabled]="batchBusy()"
-        (onClick)="previewBatchFromModal('UPDATE')" />
-      <p-button label="Retirar da loja" icon="pi pi-eye-slash" severity="secondary" [outlined]="true" [disabled]="batchBusy()"
-        (onClick)="previewBatchFromModal('WITHDRAW')" />
-      <p-button label="Limpar lote" icon="pi pi-trash" severity="danger" [text]="true" [disabled]="batchBusy()"
-        (onClick)="clearBatch()" />
-    </div>
-    @if (batchJob(); as job) {
-      <div class="batch-modal-results" role="status">
-        <strong>Última operação ({{ job.operation ? operationLabel[job.operation] : 'Lote' }}):</strong>
-        {{ job.published }} sucesso(s), {{ job.failed }} falha(s) de {{ job.total }}.
-      </div>
-    }
-    <p-table [value]="batchItems()" styleClass="p-datatable-sm">
-      <ng-template #header>
-        <tr>
-          <th scope="col">Imagem</th>
-          <th scope="col">Referência</th>
-          <th scope="col">Nome</th>
-          <th scope="col">Fornecedor</th>
-          <th scope="col">Preço</th>
-          <th scope="col">Status</th>
-          <th scope="col"></th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-item>
-        <tr>
-          <td><ng-container *ngTemplateOutlet="picture; context: { $implicit: thumbnail(item), product: item }" /></td>
-          <td>{{ item.reference }}</td>
-          <td>{{ item.name }}</td>
-          <td>{{ item.supplierName || '-' }}</td>
-          <td>{{ item.salePrice !== null && item.salePrice !== undefined ? (item.salePrice | currency:'BRL':'symbol':'1.2-2') : '-' }}</td>
-          <td>{{ publicationLabel(item) }}</td>
-          <td>
-            <button pButton type="button" icon="pi pi-trash" severity="danger" [text]="true"
-              [attr.aria-label]="'Remover ' + item.name + ' do lote'"
-              (click)="removeFromBatch(item.id)"></button>
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
-  }
-</p-dialog>
 
 <p-dialog [visible]="imagePreviewVisible()" (visibleChange)="!$event && closeImagePreview()"
   [header]="imagePreviewProductName()" [modal]="true" [dismissableMask]="true" [closeOnEscape]="true"

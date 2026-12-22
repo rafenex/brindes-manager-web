@@ -43,7 +43,7 @@ import { AuthService } from '../../core/auth/auth.service';
             </article>
             <article class="feature-item">
               <h2>Integrações comerciais</h2>
-              <p>Publicação e sincronização com a Loja Integrada e importação de solicitações de orçamento recebidas no Gmail.</p>
+              <p>Publicação no Site próprio e importação de solicitações de orçamento recebidas no Gmail.</p>
             </article>
             <article class="feature-item">
               <h2>Gestão multiempresa</h2>

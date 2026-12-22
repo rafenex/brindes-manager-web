@@ -30,7 +30,7 @@ interface GmailStatus {
   styleUrl: '../integration-panel.scss',
   styles: '.gmail-schedule { gap: .625rem; align-items: baseline; }',
   template: `
-    <p-card header="Gmail" subheader="Recebimento de orçamentos da Loja Integrada">
+    <p-card header="Gmail" subheader="Recebimento de orçamentos por e-mail">
       @if (status(); as gmail) {
         <p-tag [severity]="gmail.connected ? 'success' : gmail.authorizationFailed ? 'warn' : 'secondary'"
           [value]="gmail.connected ? 'Conectado' : gmail.authorizationFailed ? 'Autorização pendente' : 'Desconectado'" />

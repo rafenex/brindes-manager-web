@@ -46,7 +46,7 @@ import { AuthService } from '../../core/auth/auth.service';
           <section class="doc-section">
             <h2>3. Integrações externas</h2>
             <ul>
-              <li>A ativação de integrações (como Gmail, Loja Integrada e fornecedores) é opcional e realizada exclusivamente por administradores da empresa.</li>
+              <li>A ativação de integrações (como Gmail e fornecedores) é opcional e realizada exclusivamente por administradores da empresa.</li>
               <li>O funcionamento das integrações depende da disponibilidade dos serviços externos e da validade das autorizações concedidas pela empresa.</li>
             </ul>
           </section>

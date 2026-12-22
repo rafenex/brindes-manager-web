@@ -8,16 +8,15 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { MenuModule } from 'primeng/menu';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
-import { Observable, Subject, catchError, exhaustMap, finalize, of, switchMap, timer } from 'rxjs';
+import { Subject, catchError, finalize, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
-import { BatchHistory, BatchOperation, BatchPreview, BatchProgress, CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 import { InstagramPostModal } from '../../../products/components/instagram-post-modal/instagram-post-modal';
@@ -39,7 +38,7 @@ interface CatalogRequest {
 @Component({
   selector: 'app-catalog-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule,
-    DialogModule, InputTextModule, MenuModule, PaginatorModule, SelectModule, TableModule, TooltipModule, CatalogPricingDialog,
+    DialogModule, InputTextModule, PaginatorModule, SelectModule, TableModule, TooltipModule, CatalogPricingDialog,
     InstagramPostModal, ProductSavedPosts],
   templateUrl: './catalog-list.html',
   styleUrl: './catalog-list.scss',
@@ -77,7 +76,6 @@ export class CatalogList implements OnInit {
   readonly source = signal<CatalogSource>('');
   readonly priced = signal<CatalogPricingFilter>('');
   readonly pricingProduct = signal<CatalogProduct | null>(null);
-  readonly pricingToPublish = signal(false);
   readonly pricingToOwnSite = signal(false);
   readonly size = signal(20);
   readonly sort = signal<CatalogRequest['sort']>(null);
@@ -87,49 +85,10 @@ export class CatalogList implements OnInit {
   readonly selected = signal<CatalogProduct | null>(null);
   readonly instagramPostProductId = signal<number | null>(null);
   readonly savedPostsRefresh = signal(0);
-  readonly publishing = signal<number | null>(null);
   readonly ownSitePublishing = signal<number | null>(null);
-  readonly batchSelection = signal<ReadonlySet<number>>(new Set());
-  readonly batchItems = signal<CatalogProduct[]>([]);
-  readonly batchModalVisible = signal(false);
-  readonly batchAction = signal<string | null>(null);
-  readonly batchBusy = computed(() => this.batchAction() !== null);
-  readonly historyLoading = signal(false);
-  readonly historyError = signal(false);
-  readonly progressLoading = signal(false);
-  readonly progressError = signal(false);
   readonly categoriesLoading = signal(false);
   readonly suppliersLoading = signal(false);
   readonly deactivating = signal<number | null>(null);
-  readonly withdrawing = signal(false);
-  readonly batchJob = signal<BatchProgress | null>(null);
-  readonly batchVisible = signal(false);
-  readonly batchMarkup = signal<number | null>(null);
-  readonly batchPublicationPreview = signal<{ ids: number[]; data: BatchPreview; operation?: BatchOperation; markup?: number } | null>(null);
-  readonly batchHistory = signal<BatchHistory[]>([]);
-  readonly publicationDetail = signal('');
-  readonly markupError = computed(() => {
-    const markup = this.batchMarkup();
-    if (markup === null) return 'Informe um acréscimo.';
-    if (!Number.isFinite(markup) || markup < 0) return 'Informe um acréscimo não negativo.';
-    return Number(markup.toFixed(4)) !== markup ? 'Use até quatro casas decimais.' : '';
-  });
-  readonly operationLabel = { PUBLISH: 'Publicar', UPDATE: 'Atualizar', WITHDRAW: 'Retirar' };
-  readonly operationResult = { PUBLISH: 'publicados', UPDATE: 'atualizados', WITHDRAW: 'retirados' };
-  readonly batchMenu = (['PUBLISH', 'UPDATE', 'WITHDRAW'] as const).map(operation => ({
-    label: this.operationLabel[operation] + ' em lote',
-    command: () => this.previewBatch(operation === 'PUBLISH' ? undefined : operation),
-  }));
-  readonly batchStatus = {
-    ACTIVE: 'Em processamento', PAUSED: 'Pausado', CANCELED: 'Cancelado', DONE: 'Concluído',
-  };
-  private readonly trackedBatch = new Subject<number | undefined | null>();
-  private readonly publicationLabels = {
-    NOT_PUBLISHED: 'Não publicado',
-    PUBLISHED: 'Publicado',
-    WITHDRAWN: 'Retirado',
-    FAILED: 'Falha na publicação',
-  };
   readonly failedImages = signal<ReadonlySet<string>>(new Set());
   readonly imagePreviewProductName = signal<string>('');
   readonly imagePreviewUrls = signal<string[]>([]);
@@ -140,7 +99,6 @@ export class CatalogList implements OnInit {
     { label: 'Todos', value: '' },
     { label: 'Manual', value: 'MANUAL' },
     { label: 'Integrado', value: 'XBZ' },
-    { label: 'Loja Integrada', value: 'LOJA_INTEGRADA' },
   ];
   readonly pricingOptions = [
     { label: 'Todos', value: '' },
@@ -149,23 +107,6 @@ export class CatalogList implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.trackedBatch.pipe(
-      switchMap(id => id !== null ? timer(0, 2000).pipe(exhaustMap(() =>
-        this.service.batchProgress(id ?? this.batchJob()?.id).pipe(catchError(() => {
-          this.progressLoading.set(false);
-          this.progressError.set(true);
-          return of(undefined);
-        }))))
-        : of(undefined)),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe(progress => {
-      if (progress === undefined) return;
-      this.progressLoading.set(false);
-      this.progressError.set(false);
-      const previous = this.batchJob();
-      this.batchJob.set(progress);
-      if (previous && progress && previous.published !== progress.published) this.retry();
-    });
     this.requests.pipe(
       switchMap(({ page, size, query, source, priced, supplierId, categoryId, sort }) => {
         const options: CatalogQueryOptions = {
@@ -183,7 +124,6 @@ export class CatalogList implements OnInit {
     ).subscribe(result => {
       if (result) {
         this.results.set(result);
-        this.syncBatchItems(result.items);
         this.saveState();
       }
       this.error.set(result === null);
@@ -229,7 +169,6 @@ export class CatalogList implements OnInit {
 
   changeCategory(id: number | null): void {
     this.categoryId.set(id);
-    this.clearBatchSelection();
     this.load(0);
   }
 
@@ -238,7 +177,7 @@ export class CatalogList implements OnInit {
   }
 
   sourceLabel(source: CatalogProduct['source']): string {
-    return source === 'MANUAL' ? 'Manual' : source === 'XBZ' ? 'Integrado' : 'Loja Integrada';
+    return source === 'MANUAL' ? 'Manual' : 'Integrado';
   }
   chooseVariant(product: CatalogProduct, variant: CatalogVariant): void {
     if (product.active && variant.active) {
@@ -248,7 +187,6 @@ export class CatalogList implements OnInit {
 
   applySearch(): void {
     this.appliedSearch = this.search().trim();
-    this.clearBatchSelection();
     this.load(0);
   }
 
@@ -266,34 +204,26 @@ export class CatalogList implements OnInit {
 
   changeSource(source: CatalogSource): void {
     this.source.set(source);
-    this.clearBatchSelection();
     this.load(0);
   }
 
   changePricingFilter(priced: CatalogPricingFilter): void {
     this.priced.set(priced);
-    this.clearBatchSelection();
     this.load(0);
   }
 
   closePricing(): void {
     this.pricingProduct.set(null);
-    this.pricingToPublish.set(false);
     this.pricingToOwnSite.set(false);
   }
 
   pricingSaved(): void {
     const product = this.pricingProduct();
-    const shouldPublishStore = this.pricingToPublish();
     const shouldPublishOwnSite = this.pricingToOwnSite();
     this.closePricing();
     this.messages.add({ severity: 'success', summary: 'Precificação salva' });
     if (shouldPublishOwnSite && product) {
       this.executePublishOnOwnSite(product, false);
-      return;
-    }
-    if (shouldPublishStore && product) {
-      this.executePublishInStore(product, false);
       return;
     }
     this.load(this.currentPage);
@@ -306,76 +236,6 @@ export class CatalogList implements OnInit {
     this.executePublishOnOwnSite(product, false, options);
   }
 
-  toggleBatchSelection(ids: number[], selected: boolean): void {
-    this.batchSelection.update(current => {
-      const next = new Set(current);
-      ids.forEach(id => selected ? next.add(id) : next.delete(id));
-      return next;
-    });
-  }
-
-  pageSelected(): boolean {
-    const products = this.results()?.items ?? [];
-    return products.length > 0 && products.every(product => this.batchSelection().has(product.id));
-  }
-
-  togglePageSelection(checked: boolean): void {
-    this.toggleBatchSelection((this.results()?.items ?? []).map(product => product.id), checked);
-  }
-
-  clearBatchSelection(): void {
-    this.batchSelection.set(new Set());
-  }
-
-  addSelectedToBatch(): void {
-    const selectedIds = this.batchSelection();
-    if (!selectedIds.size) return;
-    const currentItems = this.results()?.items ?? [];
-    const toAdd = currentItems.filter(item => selectedIds.has(item.id));
-    if (!toAdd.length) return;
-    this.batchItems.update(existing => {
-      const seen = new Set(existing.map(item => item.id));
-      const next = [...existing];
-      toAdd.forEach(item => {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          next.push(item);
-        }
-      });
-      return next;
-    });
-    this.clearBatchSelection();
-  }
-
-  openBatchModal(): void {
-    this.batchModalVisible.set(true);
-  }
-
-  closeBatchModal(): void {
-    this.batchModalVisible.set(false);
-  }
-
-  removeFromBatch(productId: number): void {
-    this.batchItems.update(items => items.filter(item => item.id !== productId));
-  }
-
-  clearBatch(): void {
-    this.batchItems.set([]);
-  }
-
-  previewBatchFromModal(operation?: BatchOperation): void {
-    const ids = this.batchItems().map(item => item.id);
-    if (!ids.length) return;
-    this.batchMarkup.set(null);
-    const request = operation ? this.service.batchPreview(ids, undefined, operation) : this.service.batchPreview(ids);
-    this.runBatch('preview', request, data => this.batchPublicationPreview.set({ ids, data, operation }));
-  }
-
-  private syncBatchItems(items: CatalogProduct[]): void {
-    const byId = new Map(items.map(item => [item.id, item]));
-    this.batchItems.update(current => current.map(item => byId.get(item.id) ?? item));
-  }
-
   private saveState(): void {
     try {
       sessionStorage.setItem('catalog-list-state', JSON.stringify({
@@ -386,7 +246,6 @@ export class CatalogList implements OnInit {
         priced: this.priced(),
         sort: this.sort(),
         page: this.currentPage,
-        selection: [...this.batchSelection()],
       }));
     } catch { /* ignore storage errors */ }
   }
@@ -402,99 +261,13 @@ export class CatalogList implements OnInit {
       }
       if (state.supplierId !== undefined) this.supplierId.set(state.supplierId);
       if (state.categoryId !== undefined) this.categoryId.set(state.categoryId);
-      if (state.source !== undefined) this.source.set(state.source);
+      if (state.source === 'MANUAL' || state.source === 'XBZ' || state.source === '') this.source.set(state.source);
       if (state.priced !== undefined) this.priced.set(state.priced);
       if (state.sort !== undefined) this.sort.set(state.sort);
-      if (Array.isArray(state.selection)) this.batchSelection.set(new Set(state.selection));
       return typeof state.page === 'number' && state.page >= 0 ? state.page : 0;
     } catch {
       return 0;
     }
-  }
-
-  selectFiltered(): void {
-    this.runBatch('selection', this.service.batchSelection(this.appliedSearch, this.source(), this.priced(),
-      this.supplierId(), this.categoryId()), ids => this.batchSelection.set(new Set(ids)));
-  }
-
-  previewBatch(operation?: BatchOperation): void {
-    const ids = [...this.batchSelection()];
-    this.batchMarkup.set(null);
-    const request = operation ? this.service.batchPreview(ids, undefined, operation) : this.service.batchPreview(ids);
-    this.runBatch('preview', request, data => this.batchPublicationPreview.set({ ids, data, operation }));
-  }
-
-  setBatchMarkup(markup: number | null): void {
-    this.batchMarkup.set(markup);
-    this.batchPublicationPreview.update(preview => preview ? { ...preview, markup: undefined } : null);
-  }
-
-  calculateBatchPrices(): void {
-    const preview = this.batchPublicationPreview();
-    const markup = this.batchMarkup();
-    if (!preview || markup === null || this.markupError()) return;
-    this.runBatch('prices', this.service.batchPreview(preview.ids, markup),
-      data => this.batchPublicationPreview.set({ ids: preview.ids, data, markup }));
-  }
-
-  confirmBatch(): void {
-    const preview = this.batchPublicationPreview();
-    if (!preview?.data.eligible || (preview.data.unpriced > 0 && preview.markup === undefined)) return;
-    const request = preview.operation
-      ? this.service.startBatch(preview.ids, undefined, preview.operation)
-      : this.service.startBatch(preview.ids, preview.markup);
-    this.runBatch('confirm', request, progress => {
-      this.batchPublicationPreview.set(null);
-      this.batchJob.set(progress);
-      this.messages.add({ severity: 'success', summary: 'Lote iniciado', detail: 'Acompanhe o processamento no histórico de lotes.' });
-      this.retry();
-      this.showBatch();
-    });
-  }
-
-  showBatch(): void {
-    this.batchVisible.set(true);
-    this.progressLoading.set(!this.batchJob());
-    this.progressError.set(false);
-    this.trackedBatch.next(this.batchJob()?.id);
-    if (this.historyLoading()) return;
-    this.historyLoading.set(true);
-    this.historyError.set(false);
-    this.service.batchHistory().pipe(takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.historyLoading.set(false))).subscribe({
-      next: history => this.batchHistory.set(history),
-      error: () => this.historyError.set(true),
-    });
-  }
-
-  viewBatch(id: number): void {
-    this.progressLoading.set(true);
-    this.progressError.set(false);
-    this.batchJob.set(null);
-    this.trackedBatch.next(id);
-  }
-
-  closeBatch(): void {
-    this.batchVisible.set(false);
-    this.trackedBatch.next(null);
-    this.batchJob.set(null);
-  }
-
-  controlBatch(action: string): void {
-    const job = this.batchJob();
-    if (job) this.runBatch(action, this.service.controlBatch(job.id, action), progress => this.batchJob.set(progress));
-  }
-
-  private runBatch<T>(action: string, request: Observable<T>, next: (result: T) => void): void {
-    if (this.batchBusy()) return;
-    this.batchAction.set(action);
-    request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.batchAction.set(null))).subscribe({
-      next,
-      error: error => {
-        this.messages.add({ severity: 'error', summary: 'A operação em lote falhou',
-          detail: error.error?.messages?.[0] ?? error.error?.detail ?? 'Tente novamente.' });
-      },
-    });
   }
 
   paginate(event: PaginatorState): void {
@@ -562,62 +335,11 @@ export class CatalogList implements OnInit {
     this.imagePreviewIndex.update(index => (index + 1) % total);
   }
 
-  publicationLabel(product: CatalogProduct): string {
-    return this.publicationLabels[product.publicationStatus ?? 'NOT_PUBLISHED'];
-  }
-
-  canPriceAndPublish(product: CatalogProduct): boolean {
-    return product.active
-      && product.source === 'XBZ'
-      && !!product.publicationBlockReason?.startsWith('Informe o preço de venda');
-  }
-
-  publishInStore(product: CatalogProduct, withdraw = false): void {
-    if (!this.isAdmin() || this.orderSelection() || this.publishing() !== null) return;
-    if (!withdraw && this.canPriceAndPublish(product)) {
-      this.pricingToPublish.set(true);
-      this.pricingProduct.set(product);
-      return;
-    }
-    if (!withdraw && (!product.active || product.publicationBlockReason)) return;
-
-    this.confirmation.confirm({
-      header: withdraw ? 'Retirar da Loja Integrada' : 'Publicar na Loja Integrada',
-      message: withdraw ? 'Retirar ' + product.reference + ' da loja?' : 'Publicar ' + product.reference + ' na loja?',
-      acceptLabel: withdraw ? 'Retirar' : 'Publicar',
-      rejectLabel: 'Cancelar',
-      accept: () => this.executePublishInStore(product, withdraw),
-    });
-  }
-
-  private executePublishInStore(product: CatalogProduct, withdraw: boolean): void {
-    if (this.publishing() !== null) return;
-    this.withdrawing.set(withdraw);
-    this.publishing.set(product.id);
-    this.service.publishInStore(product.id, withdraw)
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.publishing.set(null)))
-      .subscribe({
-        next: result => {
-          this.messages.add({ severity: 'success', summary: withdraw ? 'Produto retirado' : 'Produto publicado' });
-          for (const warning of result?.warnings ?? []) {
-            this.messages.add({ severity: 'warn', summary: 'Imagens na Loja Integrada', detail: warning, sticky: true });
-          }
-          this.load(this.currentPage);
-        },
-        error: error => {
-          this.messages.add({ severity: 'error', summary: 'Loja Integrada',
-            detail: error.error?.messages?.[0] ?? 'Não foi possível concluir a operação.' });
-          this.load(this.currentPage);
-        },
-      });
-  }
-
   publishOnOwnSite(product: CatalogProduct): void {
     const withdraw = Boolean(product.ownSitePublished);
     if (!this.isAdmin() || this.orderSelection() || this.ownSitePublishing() !== null) return;
     if (!withdraw) {
       if (!product.active) return;
-      this.pricingToPublish.set(false);
       this.pricingToOwnSite.set(true);
       this.pricingProduct.set(product);
       return;

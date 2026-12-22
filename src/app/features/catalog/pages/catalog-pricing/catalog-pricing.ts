@@ -90,7 +90,6 @@ export class CatalogPricingDialog implements OnInit {
   private readonly previews = new Subject<PricingInput | null>();
 
   readonly product = input.required<CatalogProduct>();
-  readonly publishAfterSave = input(false);
   readonly ownSitePublish = input(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
