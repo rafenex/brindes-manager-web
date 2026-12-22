@@ -155,7 +155,7 @@
           <div class="seo-header">
             <div>
               <h2>Otimização SEO</h2>
-              <p>Melhore o título, a descrição e a URL amigável para os buscadores e para a Loja Integrada.</p>
+              <p>Melhore o título, a descrição e a URL amigável para os buscadores e para o Site próprio.</p>
             </div>
             <p-button
               type="button"
@@ -232,9 +232,9 @@
             />
             @if (seoSlugLocked) {
               @if (form.controls.seoSlug.value) {
-                <small>URL real publicada na Loja Integrada, bloqueada para edição para preservar a indexação.</small>
+                <small>URL amigável bloqueada para edição para preservar a indexação.</small>
               } @else {
-                <small>URL real preservada na Loja Integrada (bloqueada para edição; será exibida após a próxima atualização na loja).</small>
+                <small>URL amigável bloqueada para edição.</small>
               }
             } @else if (form.controls.seoSlug.invalid && form.controls.seoSlug.touched) {
               <small class="seo-alert" role="alert">Use apenas letras minúsculas sem acento, números e hífens.</small>

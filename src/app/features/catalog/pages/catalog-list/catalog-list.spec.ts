@@ -24,10 +24,7 @@ describe('CatalogList', () => {
   let previewPricing: jasmine.Spy;
   let savePricing: jasmine.Spy;
   let synced$: Subject<void>;
-  let publishInStore: jasmine.Spy;
-  let batchSelection: jasmine.Spy;
-  let batchPreview: jasmine.Spy;
-  let startBatch: jasmine.Spy;
+  let publishOnOwnSite: jasmine.Spy;
   let isAdmin: jasmine.Spy;
 
   const sampleCategories: Category[] = [
@@ -70,13 +67,8 @@ describe('CatalogList', () => {
     previewPricing = jasmine.createSpy('previewPricing');
     savePricing = jasmine.createSpy('savePricing');
     synced$ = new Subject<void>();
-    publishInStore = jasmine.createSpy('publishInStore');
-    batchSelection = jasmine.createSpy('batchSelection').and.returnValue(of([1, 2, 99]));
-    batchPreview = jasmine.createSpy('batchPreview').and.returnValue(of({
-      total: 3, eligible: 1, alreadyPublished: 1, invalid: 1, unpriced: 0, prices: [], issues: [],
-    }));
-    startBatch = jasmine.createSpy('startBatch').and.returnValue(of({
-      id: 9, state: 'ACTIVE', total: 3, pending: 1, published: 0, skipped: 2, failed: 0, canceled: 0, issues: [],
+    publishOnOwnSite = jasmine.createSpy('publishOnOwnSite').and.returnValue(of({
+      productId: 1, ownSitePublished: true, ownSitePublishedAt: '2026-12-22T12:00:00Z',
     }));
     isAdmin = jasmine.createSpy('isAdmin').and.returnValue(true);
     remove = jasmine.createSpy('delete').and.returnValue(of(void 0));
@@ -87,8 +79,7 @@ describe('CatalogList', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing, publishInStore,
-          batchSelection, batchPreview, startBatch, batchHistory: () => of([]) } },
+        { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing, publishOnOwnSite } },
         { provide: CategoryService, useValue: { findAll: findCategories } },
         { provide: AuthService, useValue: { isAdmin } },
         { provide: SupplierService, useValue: { findAll: () => of([{ id: 7, name: 'XBZ' }]) } },
@@ -102,10 +93,9 @@ describe('CatalogList', () => {
     spyOn(router, 'navigate').and.resolveTo(true);
   });
 
-  it('sorts from the column header across pages and retains selected products', () => {
+  it('sorts from the column header across pages', () => {
     fixture.detectChanges();
     const list = fixture.componentInstance;
-    list.toggleBatchSelection([1, 99], true);
     list.paginate({ first: 20, rows: 20 });
     const host: HTMLElement = fixture.nativeElement;
     const stock = [...host.querySelectorAll<HTMLButtonElement>('.sort-header')]
@@ -118,7 +108,6 @@ describe('CatalogList', () => {
     fixture.detectChanges();
     expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { sort: 'stock', direction: 'desc' });
     expect(stock.closest('th')?.getAttribute('aria-sort')).toBe('descending');
-    expect([...list.batchSelection()]).toEqual([1, 99]);
     list.paginate({ first: 20, rows: 20 });
     expect(query).toHaveBeenCalledWith(1, 20, '', '', '', { sort: 'stock', direction: 'desc' });
   });
@@ -155,72 +144,6 @@ describe('CatalogList', () => {
     pending.error(new Error('Falha simulada'));
     expect(list.deactivating()).toBeNull();
     expect(messages).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error' }));
-  });
-
-  it('keeps page selections and starts a batch from a confirmed filtered snapshot', () => {
-    fixture.detectChanges();
-    const list = fixture.componentInstance;
-    list.togglePageSelection(true);
-    expect([...list.batchSelection()]).toEqual([1, 2]);
-    list.paginate({ first: 20, rows: 20 });
-    expect(list.batchSelection().size).toBe(2);
-    list.search.set('caneca');
-    list.applySearch();
-    list.selectFiltered();
-    expect(batchSelection).toHaveBeenCalledWith('caneca', '', '', null, null);
-    expect([...list.batchSelection()]).toEqual([1, 2, 99]);
-    list.previewBatch();
-    expect(batchPreview).toHaveBeenCalledOnceWith([1, 2, 99]);
-    expect(startBatch).not.toHaveBeenCalled();
-    list.confirmBatch();
-    expect(startBatch).toHaveBeenCalledOnceWith([1, 2, 99], undefined);
-    expect(list.batchJob()?.id).toBe(9);
-    list.closeBatch();
-  });
-
-  it('previews and confirms updates without pricing or changing the selection', () => {
-    fixture.detectChanges();
-    const list = fixture.componentInstance;
-    list.toggleBatchSelection([1], true);
-    list.previewBatch('UPDATE');
-    expect(batchPreview).toHaveBeenCalledOnceWith([1], undefined, 'UPDATE');
-    expect(startBatch).not.toHaveBeenCalled();
-    list.confirmBatch();
-    expect(startBatch).toHaveBeenCalledOnceWith([1], undefined, 'UPDATE');
-    list.batchJob.update(job => ({
-      ...job!,
-      state: 'DONE',
-      pending: 0,
-      published: 1,
-      warnings: [{ productId: 1, reference: 'CANECA', reason: 'Imagem rejeitada\nAssociação recusada' }],
-    }));
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Avisos de imagens da Loja Integrada');
-    expect(fixture.nativeElement.textContent).toContain('Imagem rejeitada');
-    expect(fixture.nativeElement.textContent).toContain('Associação recusada');
-    expect([...list.batchSelection()]).toEqual([1]);
-    list.closeBatch();
-  });
-
-  it('requires a valid markup and a calculated preview for unpriced items', () => {
-    fixture.detectChanges();
-    const list = fixture.componentInstance;
-    list.toggleBatchSelection([2], true);
-    batchPreview.and.returnValues(of({ total: 1, eligible: 0, alreadyPublished: 0,
-      invalid: 0, unpriced: 1, prices: [], issues: [] }), of({ total: 1, eligible: 1,
-      alreadyPublished: 0, invalid: 0, unpriced: 1, prices: [{ productId: 2, reference: 'CANECA', salePrice: 25 }], issues: [] }));
-    list.previewBatch();
-    list.confirmBatch();
-    expect(startBatch).not.toHaveBeenCalled();
-    list.setBatchMarkup(-1);
-    expect(list.markupError()).toContain('não negativo');
-    list.setBatchMarkup(150);
-    list.calculateBatchPrices();
-    expect(batchPreview).toHaveBeenCalledWith([2], 150);
-    expect(list.batchPublicationPreview()?.data.prices[0].salePrice).toBe(25);
-    list.confirmBatch();
-    expect(startBatch).toHaveBeenCalledWith([2], 150);
-    list.closeBatch();
   });
 
   it('filters and paginates the selector and emits the chosen variation', () => {
@@ -331,72 +254,30 @@ describe('CatalogList', () => {
     expect(fixture.componentInstance.results()?.lastSync?.productCount).toBe(4);
   });
 
-  it('publishes and withdraws using explicit administrative actions and refreshes the current page', () => {
-    const initial = { ...manual, publicationStatus: 'NOT_PUBLISHED' as const };
-    const published = { ...manual, publicationStatus: 'PUBLISHED' as const, canWithdraw: true };
+  it('publishes and withdraws on own site using explicit administrative actions', () => {
+    const initial = { ...manual, ownSitePublished: false };
+    const published = { ...manual, ownSitePublished: true };
     query.and.returnValues(of({ ...page, items: [initial] }), of({ ...page, items: [published] }),
-      of({ ...page, items: [{ ...published, publicationStatus: 'WITHDRAWN', canWithdraw: false }] }));
-    const warning = 'Imagem rejeitada (CANECA): https://example.test/imagem.jpg';
-    publishInStore.and.returnValues(of({ warnings: [warning] }), of({}));
+      of({ ...page, items: [initial] }));
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
-    const click = (label: string) => {
-      [...host.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === label)!.click();
-      fixture.detectChanges();
-    };
-    expect(host.textContent).toContain('Não publicado');
-    expect(publishInStore).not.toHaveBeenCalled();
-    click('Publicar na Loja Integrada');
-    expect(publishInStore).toHaveBeenCalledWith(manual.id, false);
-    expect(confirm).toHaveBeenCalled();
-    expect(host.textContent).toContain('Publicado');
-    expect(messages).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'warn', detail: warning }));
-    click('Retirar da loja');
-    expect(publishInStore).toHaveBeenCalledWith(manual.id, true);
-    expect(host.textContent).toContain('Retirado');
-  });
+    expect(host.textContent).toContain('Site próprio: Não publicado');
+    expect(host.textContent).not.toContain('Loja Integrada');
 
-  it('opens pricing modal and publishes right after saving when an XBZ product is blocked only by missing price', fakeAsync(() => {
-    const unpriced = { ...integrated, salePrice: null, publicationBlockReason: 'Informe o preço de venda do produto.' };
-    const empty = { version: 'v1', markupPercent: null, variants: [{ ...integrated.variants[0], salePrice: null }] };
-    const saved = { version: 'v2', markupPercent: 30, variants: [{ ...integrated.variants[0], salePrice: 14.5 }] };
-    query.and.returnValue(of({ ...page, items: [unpriced] }));
-    pricing.and.returnValue(of(empty));
-    previewPricing.and.returnValue(of(saved));
-    savePricing.and.returnValue(of(saved));
-    publishInStore.and.returnValue(of({}));
+    const publishBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Publicar no site próprio"]')!;
+    publishBtn.click();
     fixture.detectChanges();
-
-    const publishButton = [...fixture.nativeElement.querySelectorAll('button')]
-      .find((candidate: HTMLButtonElement) => candidate.getAttribute('aria-label') === 'Publicar na Loja Integrada') as HTMLButtonElement;
-    expect(publishButton.disabled).toBeFalse();
-    publishButton.click();
-    fixture.detectChanges();
-
     const dialog = fixture.debugElement.query(By.directive(CatalogPricingDialog)).componentInstance as CatalogPricingDialog;
-    expect(dialog.publishAfterSave()).toBeTrue();
-    dialog.change(30);
-    tick(200);
-    dialog.save();
-    expect(savePricing).toHaveBeenCalledWith(unpriced.id, 'v1', { markupPercent: 30 });
-    expect(publishInStore).toHaveBeenCalledWith(unpriced.id, false);
-  }));
+    expect(dialog.ownSitePublish()).toBeTrue();
+    dialog.publishWithoutPrice();
+    fixture.detectChanges();
+    expect(publishOnOwnSite).toHaveBeenCalledWith(manual.id, false, { updatePrice: true, salePrice: null });
+    expect(host.textContent).toContain('Site próprio: Publicado');
 
-  it('disables publication and displays the current validation reason', () => {
-    const product = { ...manual, publicationBlockReason: 'Selecione uma categoria ativa para publicar o produto.' };
-    query.and.returnValue(of({ ...page, items: [product] }));
+    const withdrawBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Retirar do site próprio"]')!;
+    withdrawBtn.click();
     fixture.detectChanges();
-    const host: HTMLElement = fixture.nativeElement;
-    const button = [...host.querySelectorAll('button')]
-      .find(candidate => candidate.getAttribute('aria-label') === 'Publicar na Loja Integrada');
-    expect(button?.disabled).toBeTrue();
-    expect(host.textContent).not.toContain(product.publicationBlockReason);
-    host.querySelector<HTMLButtonElement>('button[aria-label="Ver detalhes de publicação de MAN-1"]')!.click();
-    fixture.detectChanges();
-    expect(host.textContent).toContain(product.publicationBlockReason);
-    fixture.componentInstance.publishInStore(product);
-    expect(confirm).not.toHaveBeenCalled();
-    expect(publishInStore).not.toHaveBeenCalled();
+    expect(publishOnOwnSite).toHaveBeenCalledWith(manual.id, true, undefined);
   });
 
   it('hides management actions from users without admin access', () => {
@@ -405,7 +286,7 @@ describe('CatalogList', () => {
     expect(fixture.nativeElement.querySelector('a[href="/products/new"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Editar Caneca manual"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('button[aria-label="Desativar Caneca manual"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('button[aria-label="Publicar na Loja Integrada"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Publicar no site próprio"]')).toBeNull();
   });
 
   it('distinguishes the first load without an import from an empty result', () => {
@@ -521,50 +402,16 @@ describe('CatalogList', () => {
     list.changeSupplier(7);
     expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { supplierId: 7 });
 
-    list.changeSource('LOJA_INTEGRADA');
-    expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', '', { supplierId: 7 });
+    list.changeSource('XBZ');
+    expect(query).toHaveBeenCalledWith(0, 20, '', 'XBZ', '', { supplierId: 7 });
 
     list.changePricingFilter('false');
-    expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', 'false', { supplierId: 7 });
+    expect(query).toHaveBeenCalledWith(0, 20, '', 'XBZ', 'false', { supplierId: 7 });
 
     list.paginate({ first: 40, rows: 20 });
-    expect(query).toHaveBeenCalledWith(2, 20, '', 'LOJA_INTEGRADA', 'false', { supplierId: 7 });
+    expect(query).toHaveBeenCalledWith(2, 20, '', 'XBZ', 'false', { supplierId: 7 });
 
     list.changeSupplier(null);
-    expect(query).toHaveBeenCalledWith(0, 20, '', 'LOJA_INTEGRADA', 'false');
-  });
-
-  it('clears temporary selection on filter change and preserves it across pages', () => {
-    const fixture = TestBed.createComponent(CatalogList);
-    fixture.detectChanges();
-    const list = fixture.componentInstance;
-    list.toggleBatchSelection([manual.id], true);
-    expect(list.batchSelection().has(manual.id)).toBeTrue();
-
-    list.paginate({ first: 20, rows: 20 });
-    expect(list.batchSelection().has(manual.id)).toBeTrue();
-
-    list.changeSource('XBZ');
-    expect(list.batchSelection().size).toBe(0);
-  });
-
-  it('accumulates unique products in batch, allows individual removal and clearing', () => {
-    const fixture = TestBed.createComponent(CatalogList);
-    fixture.detectChanges();
-    const list = fixture.componentInstance;
-    list.toggleBatchSelection([manual.id], true);
-    list.addSelectedToBatch();
-    expect(list.batchItems().map(i => i.id)).toEqual([manual.id]);
-    expect(list.batchSelection().size).toBe(0);
-
-    list.toggleBatchSelection([manual.id, integrated.id], true);
-    list.addSelectedToBatch();
-    expect(list.batchItems().map(i => i.id)).toEqual([manual.id, integrated.id]);
-
-    list.removeFromBatch(manual.id);
-    expect(list.batchItems().map(i => i.id)).toEqual([integrated.id]);
-
-    list.clearBatch();
-    expect(list.batchItems().length).toBe(0);
+    expect(query).toHaveBeenCalledWith(0, 20, '', 'XBZ', 'false');
   });
 });

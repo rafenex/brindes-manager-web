@@ -166,7 +166,7 @@ export interface Order {
   customerPhone?: string | null;
   userId: number;
   status: OrderStatus;
-  origin?: 'MANUAL' | 'LOJA_INTEGRADA' | 'SITE_PROPRIO';
+  origin?: 'MANUAL' | 'GMAIL' | 'SITE_PROPRIO';
   unread?: boolean;
   totalAmount: number | null;
   notes: string | null;

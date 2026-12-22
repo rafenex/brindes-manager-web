@@ -90,7 +90,7 @@ interface OrderItemRow extends Omit<OrderItemRequest, 'productId'> {
 })
 export class OrderForm implements OnInit {
   orderId: number | null = null;
-  origin: 'MANUAL' | 'LOJA_INTEGRADA' | 'SITE_PROPRIO' = 'MANUAL';
+  origin: 'MANUAL' | 'GMAIL' | 'SITE_PROPRIO' = 'MANUAL';
   createdAt: string | null = null;
   original = '';
   orderCode: string | null = null;
@@ -111,12 +111,12 @@ export class OrderForm implements OnInit {
 
   get originLabel(): string {
     if (this.origin === 'SITE_PROPRIO') return 'Site próprio';
-    if (this.origin === 'LOJA_INTEGRADA') return 'Loja Integrada';
+    if (this.origin === 'GMAIL') return 'E-mail (Gmail)';
     return 'Manual';
   }
 
   get hasOriginalRequest(): boolean {
-    return this.origin === 'LOJA_INTEGRADA' || this.origin === 'SITE_PROPRIO';
+    return this.origin === 'GMAIL' || this.origin === 'SITE_PROPRIO';
   }
 
   get originalButtonLabel(): string {

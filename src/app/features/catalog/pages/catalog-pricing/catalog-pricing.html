@@ -1,4 +1,4 @@
-<p-dialog [header]="(ownSitePublish() ? 'Publicar no site próprio · ' : publishAfterSave() ? 'Precificar e publicar ' : 'Precificar ') + (product().name || product().reference)"
+<p-dialog [header]="(ownSitePublish() ? 'Publicar no site próprio · ' : 'Precificar ') + (product().name || product().reference)"
   [visible]="true" [modal]="true" [closable]="!saving()" [closeOnEscape]="!saving()"
   [draggable]="false" [resizable]="false"
   [style]="{ width: 'min(48rem, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh' }"
@@ -87,8 +87,8 @@
           [disabled]="loading() || saving() || (isXbz() ? (!preview() && !hasExistingSalePrice()) : manualSalePrice() === null)"
           [loading]="saving()" (onClick)="publishOwnSiteAction()" />
       } @else {
-        <p-button [label]="publishAfterSave() ? 'Salvar e publicar' : 'Salvar'"
-          [icon]="publishAfterSave() ? 'pi pi-cloud-upload' : 'pi pi-check'"
+        <p-button label="Salvar"
+          icon="pi pi-check"
           [disabled]="!preview() || saving()" [loading]="saving()" (onClick)="save()" />
       }
     </div>

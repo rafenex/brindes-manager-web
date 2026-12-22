@@ -34,7 +34,7 @@ describe('user-management permissions', () => {
   }
 
   it('sends the same bearer token to both integration settings endpoints', () => {
-    for (const url of ['/api/integrations/xbz', '/api/integrations/loja-integrada']) {
+    for (const url of ['/api/integrations/xbz', '/api/integrations/gmail']) {
       http.get(url).subscribe();
       const request = requests.expectOne({ method: 'GET', url });
       expect(request.request.headers.get('Authorization')).toBe(`Bearer ${auth.getToken()}`);

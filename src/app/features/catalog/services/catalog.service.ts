@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Subject, tap } from 'rxjs';
 import type { XbzQuota } from '../../integrations/xbz/xbz-settings.service';
 
-export type CatalogSource = 'MANUAL' | 'XBZ' | 'LOJA_INTEGRADA' | '';
+export type CatalogSource = 'MANUAL' | 'XBZ' | '';
 export type CatalogPricingFilter = '' | 'true' | 'false';
 
 export interface PricingVariant {
@@ -54,11 +54,9 @@ export interface CatalogVariant {
   supplierName: string | null;
 }
 
-export type PublicationState = 'NOT_PUBLISHED' | 'PUBLISHED' | 'WITHDRAWN' | 'FAILED';
-
 export interface CatalogProduct {
   id: number;
-  source: 'MANUAL' | 'XBZ' | 'LOJA_INTEGRADA';
+  source: 'MANUAL' | 'XBZ';
   reference: string;
   name: string | null;
   description: string | null;
@@ -68,10 +66,6 @@ export interface CatalogProduct {
   markupPercent: number | null;
   imageUrls?: string[] | null;
   variants: CatalogVariant[];
-  publicationStatus?: PublicationState;
-  publicationError?: string | null;
-  publicationBlockReason?: string | null;
-  canWithdraw?: boolean;
   ownSitePublished?: boolean;
 }
 
@@ -99,40 +93,8 @@ export interface CatalogSyncResult {
   quota: XbzQuota;
 }
 
-export type BatchOperation = 'PUBLISH' | 'UPDATE' | 'WITHDRAW';
-
-export interface BatchPreview {
-  unconfirmedStock?: { productId: number; reference: string }[];
-  products?: { productId: number; reference: string }[];
-  total: number;
-  eligible: number;
-  alreadyPublished: number;
-  invalid: number;
-  unpriced: number;
-  prices: { productId: number; reference: string; salePrice: number }[];
-  issues: BatchIssue[];
-}
-
-export interface BatchIssue { productId: number; reference: string; reason: string }
-export interface BatchHistory { id: number; state: BatchProgress['state']; createdAt: string; operation?: BatchOperation }
-
-export interface BatchProgress {
-  operation?: BatchOperation;
-  id: number;
-  state: 'ACTIVE' | 'PAUSED' | 'CANCELED' | 'DONE';
-  total: number;
-  pending: number;
-  published: number;
-  skipped: number;
-  failed: number;
-  canceled: number;
-  issues: BatchIssue[];
-  warnings?: BatchIssue[];
-}
-
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
-  private readonly batch = '/api/catalog/batch';
   private readonly http = inject(HttpClient);
   private readonly syncCompleted = new Subject<void>();
   readonly synced$ = this.syncCompleted.asObservable();
@@ -156,43 +118,10 @@ export class CatalogService {
     });
   }
 
-  publishInStore(id: number, withdraw: boolean) {
-    const action = withdraw ? 'retirar' : 'publicar';
-    return this.http.post<{ warnings?: string[] } | null>(`/api/catalog/${id}/loja-integrada/${action}`, null);
-  }
-
   publishOnOwnSite(id: number, withdraw: boolean, options?: { updatePrice?: boolean; salePrice?: number | null }) {
     const action = withdraw ? 'retirar' : 'publicar';
     return this.http.post<{ productId: number; ownSitePublished: boolean; ownSitePublishedAt: string | null }>(
       `/api/catalog/${id}/site-proprio/${action}`, withdraw ? null : (options ?? null));
-  }
-
-  batchSelection(q: string, source: CatalogSource, priced: CatalogPricingFilter,
-    supplierId: number | null, categoryId: number | null) {
-    return this.http.get<number[]>(this.batch + '/selection', {
-      params: { q, ...(source && { source }), ...(priced && { priced }),
-        ...(supplierId !== null && { supplierId }), ...(categoryId !== null && { categoryId }) },
-    });
-  }
-
-  batchHistory() {
-    return this.http.get<BatchHistory[]>(this.batch + '/jobs');
-  }
-
-  batchPreview(ids: number[], markupPercent?: number, operation?: BatchOperation) {
-    return this.http.post<BatchPreview>(this.batch + (operation ? '/preview/' + operation : '/preview'), { ids, markupPercent });
-  }
-
-  startBatch(ids: number[], markupPercent?: number, operation?: BatchOperation) {
-    return this.http.post<BatchProgress>(this.batch + (operation ? '/jobs/start/' + operation : '/jobs'), { ids, markupPercent });
-  }
-
-  batchProgress(id?: number) {
-    return this.http.get<BatchProgress | null>(this.batch + '/jobs/' + (id ?? 'latest'));
-  }
-
-  controlBatch(id: number, action: string) {
-    return this.http.post<BatchProgress>(this.batch + '/jobs/' + id + '/' + action, null);
   }
 
   pricing(id: number) {
