@@ -71,6 +71,7 @@ export interface EditorRequest {
   seoTitleCustom?: boolean;
   seoDescriptionCustom?: boolean;
   seoSlugCustom?: boolean;
+  editTarget?: 'LOCAL' | 'CORE';
 }
 
 export interface EditorProduct extends Omit<EditorRequest, 'simpleStock'> {
@@ -80,6 +81,9 @@ export interface EditorProduct extends Omit<EditorRequest, 'simpleStock'> {
   revision: string;
   markupPercent?: number | null;
   seoSlugLocked?: boolean;
+  sharingScope?: 'EXCLUSIVE' | 'SHARED';
+  shared?: boolean;
+  canEditCore?: boolean;
 }
 
 export interface SeoSuggestRequest {
@@ -106,14 +110,21 @@ export class ProductService {
 
   constructor(private readonly http: HttpClient) {}
 
-  editor(id: number): Observable<EditorProduct> {
+  editor(id: number, companyId?: number | null): Observable<EditorProduct> {
+    if (companyId != null) {
+      return this.http.get<EditorProduct>(`${this.apiUrl}/editor/${id}`, { params: { companyId } });
+    }
     return this.http.get<EditorProduct>(`${this.apiUrl}/editor/${id}`);
   }
 
-  saveEditor(request: EditorRequest, id: number | null): Observable<EditorProduct> {
-    return id === null
-      ? this.http.post<EditorProduct>(`${this.apiUrl}/editor`, request)
-      : this.http.put<EditorProduct>(`${this.apiUrl}/editor/${id}`, request);
+  saveEditor(request: EditorRequest, id: number | null, companyId?: number | null): Observable<EditorProduct> {
+    if (id === null) {
+      return this.http.post<EditorProduct>(`${this.apiUrl}/editor`, request);
+    }
+    if (companyId != null) {
+      return this.http.put<EditorProduct>(`${this.apiUrl}/editor/${id}`, request, { params: { companyId } });
+    }
+    return this.http.put<EditorProduct>(`${this.apiUrl}/editor/${id}`, request);
   }
 
   suggestSeo(request: SeoSuggestRequest): Observable<SeoSuggestion> {

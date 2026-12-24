@@ -1,0 +1,143 @@
+<p-dialog
+  header="Compartilhar produtos entre empresas"
+  [visible]="visible()"
+  [modal]="true"
+  [closable]="!submitting()"
+  [dismissableMask]="!submitting()"
+  [style]="{ width: '46rem', maxWidth: '95vw' }"
+  (visibleChange)="!$event && close()">
+
+  <div class="share-dialog-body">
+    <div class="origin-banner">
+      <strong>Empresa de origem:</strong> {{ sourceCompanyName() || 'Não definida' }}
+      <span class="origin-count">
+        · {{ products().length }} {{ products().length === 1 ? 'produto selecionado' : 'produtos selecionados' }}
+      </span>
+    </div>
+
+    @if (!result()) {
+      <p class="hint">
+        Descrição e imagens centrais são compartilhadas por padrão sem duplicação de arquivos.
+        Os produtos entram ativos e <strong>não publicados</strong> no catálogo público das empresas de destino.
+      </p>
+
+      <fieldset class="copy-options">
+        <legend>Valores comerciais copiados da empresa de origem ({{ sourceCompanyName() }})</legend>
+        <label class="checkbox-row">
+          <p-checkbox [binary]="true" [ngModel]="copySourcePrice()" (ngModelChange)="copySourcePrice.set($event)" />
+          <span>Copiar custo (preço de origem)</span>
+        </label>
+        <label class="checkbox-row">
+          <p-checkbox [binary]="true" [ngModel]="copySalePrice()" (ngModelChange)="copySalePrice.set($event)" />
+          <span>Copiar preço de venda</span>
+        </label>
+        <label class="checkbox-row">
+          <p-checkbox [binary]="true" [ngModel]="copyMarkup()" (ngModelChange)="copyMarkup.set($event)" />
+          <span>Copiar margem / acréscimo (%)</span>
+        </label>
+      </fieldset>
+
+      <div class="targets-section">
+        <h3>Empresas de destino</h3>
+        @if (!targetConfigs().length) {
+          <p class="empty-targets">Não há outras empresas ativas disponíveis para compartilhamento.</p>
+        } @else {
+          @for (target of targetConfigs(); track target.company.id) {
+            <div class="target-card" [class.selected]="target.selected">
+              <label class="checkbox-row target-header">
+                <p-checkbox [binary]="true" [ngModel]="target.selected" (ngModelChange)="toggleTarget(target, $event)" />
+                <strong>{{ target.company.name }}</strong>
+                @if (target.company.code) {
+                  <span class="company-code">({{ target.company.code }})</span>
+                }
+              </label>
+
+              @if (target.selected) {
+                @if (target.loading) {
+                  <p class="loading-text">Carregando fornecedores e categorias…</p>
+                } @else {
+                  <div class="target-fields">
+                    <div class="field">
+                      <label>Fornecedor na empresa de destino</label>
+                      <p-select
+                        [options]="target.suppliers"
+                        optionLabel="name"
+                        optionValue="id"
+                        placeholder="Selecione um fornecedor"
+                        [showClear]="true"
+                        [(ngModel)]="target.supplierId"
+                        appendTo="body" />
+                    </div>
+                    <div class="field">
+                      <label>Ou cadastrar novo fornecedor</label>
+                      <input pInputText [(ngModel)]="target.newSupplierName" placeholder="Nome do novo fornecedor" />
+                    </div>
+                    <div class="field">
+                      <label>Estratégia de categoria</label>
+                      <p-select
+                        [options]="strategyOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="target.categoryStrategy"
+                        appendTo="body" />
+                    </div>
+                    @if (target.categoryStrategy === 'FIXED_CATEGORY') {
+                      <div class="field">
+                        <label>Categoria de destino</label>
+                        <p-select
+                          [options]="target.categories"
+                          optionLabel="name"
+                          optionValue="id"
+                          placeholder="Selecione a categoria"
+                          [filter]="true"
+                          [(ngModel)]="target.targetCategoryId"
+                          appendTo="body" />
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          }
+        }
+      </div>
+
+      @if (error()) {
+        <p class="error-msg" role="alert">{{ error() }}</p>
+      }
+
+      <div class="dialog-footer">
+        <p-button label="Cancelar" severity="secondary" [text]="true" [disabled]="submitting()" (onClick)="close()" />
+        <p-button
+          label="Compartilhar"
+          icon="pi pi-share-alt"
+          [loading]="submitting()"
+          [disabled]="!canSubmit()"
+          (onClick)="submit()" />
+      </div>
+    } @else {
+      @if (result(); as res) {
+        <div class="result-summary">
+          <span class="badge shared">Compartilhados: {{ res.sharedCount }}</span>
+          <span class="badge ignored">Ignorados: {{ res.ignoredCount }}</span>
+          <span class="badge error">Erros: {{ res.errorCount }}</span>
+        </div>
+        <div class="result-list">
+          @for (item of res.items; track $index) {
+            <div class="result-row" [class]="item.status.toLowerCase()">
+              <div>
+                <strong>{{ item.productReference || ('#' + item.productId) }}</strong>
+                @if (item.productName) { — {{ item.productName }} }
+                <span class="target-label">→ {{ item.targetCompanyName || ('Empresa #' + item.targetCompanyId) }}</span>
+              </div>
+              <small>{{ item.message }}</small>
+            </div>
+          }
+        </div>
+        <div class="dialog-footer">
+          <p-button label="Fechar" icon="pi pi-check" (onClick)="close()" />
+        </div>
+      }
+    }
+  </div>
+</p-dialog>

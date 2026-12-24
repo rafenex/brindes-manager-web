@@ -54,6 +54,13 @@ export interface CatalogVariant {
   supplierName: string | null;
 }
 
+export interface CatalogLinkedCompany {
+  id: number;
+  name: string;
+  code: string | null;
+  published: boolean;
+}
+
 export interface CatalogProduct {
   id: number;
   source: 'MANUAL' | 'XBZ';
@@ -67,6 +74,10 @@ export interface CatalogProduct {
   imageUrls?: string[] | null;
   variants: CatalogVariant[];
   ownSitePublished?: boolean;
+  sharingScope?: 'EXCLUSIVE' | 'SHARED';
+  shared?: boolean;
+  linkedCompanies?: CatalogLinkedCompany[];
+  canEditCore?: boolean;
 }
 
 export type CatalogSortField = 'product' | 'originPrice' | 'salePrice' | 'stock';
@@ -76,6 +87,7 @@ export interface CatalogQueryOptions {
   orderSelection?: boolean;
   supplierId?: number | null;
   categoryId?: number | null;
+  companyId?: number | null;
   sort?: CatalogSortField;
   direction?: CatalogSortDirection;
 }
@@ -112,6 +124,7 @@ export class CatalogService {
         ...(orderSelection && { orderSelection: true }),
         ...(options?.supplierId != null && { supplierId: options.supplierId }),
         ...(options?.categoryId != null && { categoryId: options.categoryId }),
+        ...(options?.companyId != null && { companyId: options.companyId }),
         ...(options?.sort && { sort: options.sort }),
         ...(options?.direction && { direction: options.direction }),
       },

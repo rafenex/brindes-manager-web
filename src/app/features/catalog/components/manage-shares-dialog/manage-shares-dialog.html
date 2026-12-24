@@ -1,0 +1,58 @@
+<p-dialog
+  [header]="products().length === 1 ? 'Gerenciar vínculos do produto' : 'Desvincular produtos em lote'"
+  [visible]="visible()"
+  [modal]="true"
+  [closable]="!submitting()"
+  [dismissableMask]="!submitting()"
+  [style]="{ width: '34rem', maxWidth: '95vw' }"
+  (visibleChange)="!$event && close()">
+
+  <div class="manage-shares-body">
+    @if (products().length === 1) {
+      <p class="subtitle">
+        <strong>{{ products()[0].reference }}</strong> — {{ products()[0].name || products()[0].reference }}
+      </p>
+    } @else {
+      <p class="subtitle">{{ products().length }} produtos selecionados para desvinculação segura.</p>
+    }
+
+    <p class="hint">
+      A desvinculação remove o acesso e a publicação apenas nas empresas selecionadas,
+      preservando outras empresas vinculadas, imagens referenciadas e o histórico de pedidos e orçamentos.
+    </p>
+
+    @if (loading()) {
+      <p class="loading">Carregando empresas vinculadas…</p>
+    } @else {
+      <div class="company-list">
+        @for (company of availableCompanies(); track company.id) {
+          <label class="company-row">
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="isSelected(company.id)"
+              (ngModelChange)="toggleCompany(company.id, $event)" />
+            <span>{{ company.name }}</span>
+            @if (company.published) {
+              <small class="published-tag">Publicado no site</small>
+            }
+          </label>
+        }
+      </div>
+    }
+
+    @if (error()) {
+      <p class="error-msg" role="alert">{{ error() }}</p>
+    }
+
+    <div class="dialog-footer">
+      <p-button label="Cancelar" severity="secondary" [text]="true" [disabled]="submitting()" (onClick)="close()" />
+      <p-button
+        label="Desvincular selecionadas"
+        icon="pi pi-link"
+        severity="danger"
+        [loading]="submitting()"
+        [disabled]="submitting() || selectedCompanyIds().size === 0"
+        (onClick)="submitUnlink()" />
+    </div>
+  </div>
+</p-dialog>
