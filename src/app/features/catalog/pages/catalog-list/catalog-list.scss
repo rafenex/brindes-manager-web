@@ -61,6 +61,63 @@
   flex: 0 1 12rem;
 }
 
+.sharing-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .65rem .9rem;
+  margin-bottom: .75rem;
+  border-radius: .5rem;
+  background: var(--p-surface-100, #f3f4f6);
+  border: 1px solid var(--app-border);
+}
+
+.sharing-batch-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.col-select {
+  width: 2.75rem;
+}
+
+.col-sharing {
+  min-width: 11rem;
+}
+
+.sharing-badge {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  background: var(--p-surface-100, #f3f4f6);
+  color: var(--app-muted);
+
+  &.shared {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+}
+
+.linked-companies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-top: .3rem;
+}
+
+.company-chip {
+  font-size: .72rem;
+  padding: .1rem .4rem;
+  border-radius: .25rem;
+  background: var(--p-surface-100, #f3f4f6);
+  border: 1px solid var(--app-border);
+}
+
 .table-scroll {
   overflow-x: auto;
   max-width: 100%;

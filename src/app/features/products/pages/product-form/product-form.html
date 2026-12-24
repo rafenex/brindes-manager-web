@@ -19,6 +19,17 @@
     }
 
     <form [formGroup]="form" (ngSubmit)="save()">
+      @if (!draft && shared) {
+        <div class="field shared-banner">
+          @if (canEditCore) {
+            <label for="product-edit-target">Escopo da edição (produto compartilhado)</label>
+            <p-select inputId="product-edit-target" [options]="editTargetOptions" optionLabel="label" optionValue="value"
+              [(ngModel)]="editTarget" [ngModelOptions]="{ standalone: true }" appendTo="body" />
+          } @else {
+            <small>Produto compartilhado: suas alterações em nome, descrição, imagens, preço e categoria serão aplicadas apenas na sua empresa.</small>
+          }
+        </div>
+      }
       <div class="field">
         <label for="reference">Referência *</label>
 

@@ -33,7 +33,10 @@ export class CategoryService {
 
   constructor(private readonly http: HttpClient) {}
 
-  findAll(): Observable<Category[]> {
+  findAll(companyId?: number | null): Observable<Category[]> {
+    if (companyId != null) {
+      return this.http.get<Category[]>(this.apiUrl, { params: { companyId } });
+    }
     return this.http.get<Category[]>(this.apiUrl);
   }
 

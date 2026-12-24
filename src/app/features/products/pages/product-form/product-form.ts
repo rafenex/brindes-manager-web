@@ -54,6 +54,14 @@ export class ProductForm implements OnInit {
   @Output() readonly draftConfirmed = new EventEmitter<CreateProductRequest>();
   @Output() readonly draftCancelled = new EventEmitter<void>();
   productId: number | null = null;
+  companyId: number | null = null;
+  shared = false;
+  canEditCore = true;
+  editTarget: 'LOCAL' | 'CORE' = 'LOCAL';
+  readonly editTargetOptions = [
+    { label: 'Personalização local desta empresa', value: 'LOCAL' as const },
+    { label: 'Núcleo central compartilhado (reflete nas empresas vinculadas)', value: 'CORE' as const },
+  ];
 
   categoryOptions: {
     label: string;
@@ -142,10 +150,15 @@ export class ProductForm implements OnInit {
     } else {
       const id = this.route.snapshot.paramMap.get('id');
       this.productId = id ? Number(id) : null;
+      const cid = this.route.snapshot.queryParamMap?.get('companyId');
+      this.companyId = cid ? Number(cid) : null;
     }
     this.loadCategories();
     this.suppliersLoading = true;
-    this.supplierService.findAll().pipe(finalize(() => this.suppliersLoading = false)).subscribe({
+    const suppliers$ = this.companyId !== null
+      ? this.supplierService.findAll(this.companyId)
+      : this.supplierService.findAll();
+    suppliers$.pipe(finalize(() => this.suppliersLoading = false)).subscribe({
       next: suppliers => this.suppliers = suppliers,
       error: () => this.supplierLoadFailed = true,
     });
@@ -231,9 +244,15 @@ export class ProductForm implements OnInit {
 
     this.loading = true;
 
-    this.productService.editor(this.productId).subscribe({
+    const editor$ = this.companyId !== null
+      ? this.productService.editor(this.productId, this.companyId)
+      : this.productService.editor(this.productId);
+    editor$.subscribe({
       next: (product) => {
         this.integrated = product.source !== 'MANUAL';
+        this.shared = Boolean(product.shared || product.sharingScope === 'SHARED');
+        this.canEditCore = product.canEditCore !== undefined ? Boolean(product.canEditCore) : !this.shared;
+        this.editTarget = 'LOCAL';
         if (this.integrated) {
           this.form.controls.basePrice.clearValidators();
           this.form.controls.categoryId.clearValidators();
@@ -318,11 +337,14 @@ export class ProductForm implements OnInit {
       seoTitleCustom: this.seoTitleCustom,
       seoDescriptionCustom: this.seoDescriptionCustom,
       seoSlugCustom: this.seoSlugCustom,
+      ...(this.shared && { editTarget: this.canEditCore ? this.editTarget : 'LOCAL' }),
     };
 
     this.saving = true;
     this.saveError = '';
-    const saveProduct = this.productService.saveEditor(request, this.productId);
+    const saveProduct = this.companyId !== null
+      ? this.productService.saveEditor(request, this.productId, this.companyId)
+      : this.productService.saveEditor(request, this.productId);
     saveProduct.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
         this.messages?.add({ severity: 'success', summary: 'Produto salvo' });

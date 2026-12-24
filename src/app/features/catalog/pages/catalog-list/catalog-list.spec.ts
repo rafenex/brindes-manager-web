@@ -9,6 +9,7 @@ import { Category, CategoryService } from '../../../categories/services/category
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogList } from './catalog-list';
 import { CatalogPage, CatalogProduct, CatalogService } from '../../services/catalog.service';
+import { CatalogSharingService } from '../../services/catalog-sharing.service';
 import { ProductService } from '../../../products/services/product.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
 
@@ -26,6 +27,8 @@ describe('CatalogList', () => {
   let synced$: Subject<void>;
   let publishOnOwnSite: jasmine.Spy;
   let isAdmin: jasmine.Spy;
+  let isSuperAdmin: jasmine.Spy;
+  let listCompanies: jasmine.Spy;
 
   const sampleCategories: Category[] = [
     { id: 10, name: 'Canecas', description: null, active: true, source: 'XBZ', createdAt: '', updatedAt: '' },
@@ -71,6 +74,11 @@ describe('CatalogList', () => {
       productId: 1, ownSitePublished: true, ownSitePublishedAt: '2026-12-22T12:00:00Z',
     }));
     isAdmin = jasmine.createSpy('isAdmin').and.returnValue(true);
+    isSuperAdmin = jasmine.createSpy('isSuperAdmin').and.returnValue(false);
+    listCompanies = jasmine.createSpy('listCompanies').and.returnValue(of([
+      { id: 1, name: 'DVR Brindes', code: 'DVR' },
+      { id: 2, name: 'Suzan Brindes', code: 'SUZAN' },
+    ]));
     remove = jasmine.createSpy('delete').and.returnValue(of(void 0));
     confirm = jasmine.createSpy('confirm').and.callFake((options: { accept?: () => void }) => options.accept?.());
     messages = jasmine.createSpy('add');
@@ -81,7 +89,8 @@ describe('CatalogList', () => {
         provideRouter([]),
         { provide: CatalogService, useValue: { query, synced$, pricing, previewPricing, savePricing, publishOnOwnSite } },
         { provide: CategoryService, useValue: { findAll: findCategories } },
-        { provide: AuthService, useValue: { isAdmin } },
+        { provide: AuthService, useValue: { isAdmin, isSuperAdmin } },
+        { provide: CatalogSharingService, useValue: { listCompanies } },
         { provide: SupplierService, useValue: { findAll: () => of([{ id: 7, name: 'XBZ' }]) } },
         { provide: ProductService, useValue: { delete: remove } },
         { provide: ConfirmationService, useValue: { confirm } },
@@ -413,5 +422,54 @@ describe('CatalogList', () => {
 
     list.changeSupplier(null);
     expect(query).toHaveBeenCalledWith(0, 20, '', 'XBZ', 'false');
+  });
+
+  it('hides sharing selector, column and actions for ADMIN and USER', () => {
+    isAdmin.and.returnValue(true);
+    isSuperAdmin.and.returnValue(false);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('label[for="catalog-company"]')).toBeNull();
+    expect(host.querySelector('.col-sharing')).toBeNull();
+    expect(host.querySelector('.col-select')).toBeNull();
+    expect(listCompanies).not.toHaveBeenCalled();
+  });
+
+  it('shows source company selector, sharing column and batch actions exclusively for SUPER_ADMIN', () => {
+    isSuperAdmin.and.returnValue(true);
+    page.items = [{
+      ...manual,
+      sharingScope: 'SHARED',
+      shared: true,
+      linkedCompanies: [
+        { id: 1, name: 'DVR Brindes', code: 'DVR', published: true },
+        { id: 2, name: 'Suzan Brindes', code: 'SUZAN', published: false },
+      ],
+    }];
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const list = fixture.componentInstance;
+    expect(listCompanies).toHaveBeenCalled();
+    expect(host.querySelector('label[for="catalog-company"]')).not.toBeNull();
+    expect(host.querySelector('.col-sharing')).not.toBeNull();
+    expect(host.textContent).toContain('Compartilhado');
+    expect(host.textContent).toContain('DVR Brindes');
+    expect(host.textContent).toContain('Suzan Brindes');
+
+    list.changeSourceCompany(2);
+    expect(query).toHaveBeenCalledWith(0, 20, '', '', '', { companyId: 2 });
+
+    list.toggleProductSelection(page.items[0], true);
+    fixture.detectChanges();
+    expect(host.querySelector('.sharing-batch-bar')).not.toBeNull();
+
+    list.openShareBatch();
+    expect(list.shareDialogVisible()).toBeTrue();
+    expect(list.shareDialogProducts().length).toBe(1);
+
+    list.openUnlinkBatch();
+    expect(list.manageSharesVisible()).toBeTrue();
   });
 });

@@ -26,7 +26,10 @@ export class SupplierService {
   private readonly http = inject(HttpClient);
   private readonly url = '/api/suppliers';
 
-  findAll() {
+  findAll(companyId?: number | null) {
+    if (companyId != null) {
+      return this.http.get<Supplier[]>(this.url, { params: { companyId } });
+    }
     return this.http.get<Supplier[]>(this.url);
   }
 

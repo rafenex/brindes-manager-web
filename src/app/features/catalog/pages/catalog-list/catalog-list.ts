@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
@@ -17,8 +18,11 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { Category, CategoryService } from '../../../categories/services/category.service';
 import { ProductService } from '../../../products/services/product.service';
 import { CatalogPage, CatalogPricingFilter, CatalogProduct, CatalogQueryOptions, CatalogService, CatalogSortDirection, CatalogSortField, CatalogSource, CatalogVariant } from '../../services/catalog.service';
+import { CatalogSharingService, ShareCompanySummary } from '../../services/catalog-sharing.service';
 import { SupplierService } from '../../../suppliers/services/supplier.service';
 import { CatalogPricingDialog } from '../catalog-pricing/catalog-pricing';
+import { ShareProductsDialog } from '../../components/share-products-dialog/share-products-dialog';
+import { ManageSharesDialog } from '../../components/manage-shares-dialog/manage-shares-dialog';
 import { InstagramPostModal } from '../../../products/components/instagram-post-modal/instagram-post-modal';
 import { ProductSavedPosts } from '../../../products/components/product-saved-posts/product-saved-posts';
 
@@ -32,14 +36,15 @@ interface CatalogRequest {
   priced: CatalogPricingFilter;
   supplierId: number | null;
   categoryId: number | null;
+  companyId: number | null;
   sort: { field: CatalogSortField; direction: CatalogSortDirection } | null;
 }
 
 @Component({
   selector: 'app-catalog-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, ButtonModule,
-    DialogModule, InputTextModule, PaginatorModule, SelectModule, TableModule, TooltipModule, CatalogPricingDialog,
-    InstagramPostModal, ProductSavedPosts],
+    CheckboxModule, DialogModule, InputTextModule, PaginatorModule, SelectModule, TableModule, TooltipModule,
+    CatalogPricingDialog, ShareProductsDialog, ManageSharesDialog, InstagramPostModal, ProductSavedPosts],
   templateUrl: './catalog-list.html',
   styleUrl: './catalog-list.scss',
 })
@@ -69,8 +74,24 @@ export class CatalogList implements OnInit {
   ]);
   private readonly suppliers = inject(SupplierService);
   private readonly categories = inject(CategoryService);
+  private readonly sharing = inject(CatalogSharingService);
   private appliedSearch = '';
   private currentPage = 0;
+
+  // Compartilhamento entre empresas (exclusivo SUPER_ADMIN — D07, C01, C02)
+  readonly companies = signal<ShareCompanySummary[]>([]);
+  readonly companiesLoading = signal(false);
+  readonly sourceCompanyId = signal<number | null>(null);
+  readonly sourceCompanyName = computed(() => {
+    const id = this.sourceCompanyId();
+    return this.companies().find(c => c.id === id)?.name ?? '';
+  });
+  readonly selectedProductsMap = signal<Map<number, CatalogProduct>>(new Map());
+  readonly selectedProductsList = computed(() => [...this.selectedProductsMap().values()]);
+  readonly shareDialogProducts = signal<CatalogProduct[]>([]);
+  readonly shareDialogVisible = signal(false);
+  readonly manageSharesProducts = signal<CatalogProduct[]>([]);
+  readonly manageSharesVisible = signal(false);
 
   readonly search = signal('');
   readonly source = signal<CatalogSource>('');
@@ -108,11 +129,12 @@ export class CatalogList implements OnInit {
 
   ngOnInit(): void {
     this.requests.pipe(
-      switchMap(({ page, size, query, source, priced, supplierId, categoryId, sort }) => {
+      switchMap(({ page, size, query, source, priced, supplierId, categoryId, companyId, sort }) => {
         const options: CatalogQueryOptions = {
           ...(this.orderSelection() && { orderSelection: true }),
           ...(supplierId !== null && { supplierId }),
           ...(categoryId !== null && { categoryId }),
+          ...(companyId !== null && { companyId }),
           ...(sort && { sort: sort.field, direction: sort.direction }),
         };
         const request$ = Object.keys(options).length
@@ -129,6 +151,9 @@ export class CatalogList implements OnInit {
       this.error.set(result === null);
       this.loading.set(false);
     });
+    if (this.isSuperAdmin() && !this.orderSelection()) {
+      this.loadCompanies();
+    }
     this.loadCategories();
     this.loadSuppliers();
     this.service.synced$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -143,7 +168,9 @@ export class CatalogList implements OnInit {
     if (this.categoriesLoading()) return;
     this.categoriesLoading.set(true);
     this.categoriesError.set(false);
-    this.categories.findAll().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.categoriesLoading.set(false))).subscribe({
+    const cid = this.sourceCompanyId();
+    const request$ = cid !== null ? this.categories.findAll(cid) : this.categories.findAll();
+    request$.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.categoriesLoading.set(false))).subscribe({
       next: categories => this.categoriesList.set(categories),
       error: () => this.categoriesError.set(true),
     });
@@ -153,13 +180,121 @@ export class CatalogList implements OnInit {
     if (this.suppliersLoading()) return;
     this.suppliersLoading.set(true);
     this.supplierError.set(false);
-    this.suppliers.findAll().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.suppliersLoading.set(false))).subscribe({
+    const cid = this.sourceCompanyId();
+    const request$ = cid !== null ? this.suppliers.findAll(cid) : this.suppliers.findAll();
+    request$.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.suppliersLoading.set(false))).subscribe({
       next: suppliers => this.supplierOptions.set([
         { label: 'Todos', value: null },
         ...suppliers.map(supplier => ({ label: supplier.name, value: supplier.id })),
       ]),
       error: () => this.supplierError.set(true),
     });
+  }
+
+  loadCompanies(): void {
+    if (this.companiesLoading()) return;
+    this.companiesLoading.set(true);
+    this.sharing.listCompanies()
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.companiesLoading.set(false)))
+      .subscribe({
+        next: list => {
+          this.companies.set(list);
+          if (this.sourceCompanyId() === null && list.length > 0) {
+            const ownCompanyName = this.auth.getCompanyName?.() ?? '';
+            const preferred = list.find(c => c.name === ownCompanyName) ?? list[0];
+            this.sourceCompanyId.set(preferred.id);
+          }
+        },
+        error: () => { /* falha silenciosa, mantém empresa padrão do token */ },
+      });
+  }
+
+  changeSourceCompany(companyId: number | null): void {
+    this.sourceCompanyId.set(companyId);
+    this.categoryId.set(null);
+    this.supplierId.set(null);
+    this.clearSelection();
+    this.loadCategories();
+    this.loadSuppliers();
+    this.load(0);
+  }
+
+  isSuperAdmin(): boolean {
+    return Boolean(this.auth.isSuperAdmin?.());
+  }
+
+  isProductSelected(productId: number): boolean {
+    return this.selectedProductsMap().has(productId);
+  }
+
+  toggleProductSelection(product: CatalogProduct, checked: boolean): void {
+    const next = new Map(this.selectedProductsMap());
+    if (checked) {
+      next.set(product.id, product);
+    } else {
+      next.delete(product.id);
+    }
+    this.selectedProductsMap.set(next);
+  }
+
+  allPageSelected(): boolean {
+    const items = this.results()?.items ?? [];
+    return items.length > 0 && items.every(item => this.selectedProductsMap().has(item.id));
+  }
+
+  toggleSelectAllPage(checked: boolean): void {
+    const items = this.results()?.items ?? [];
+    const next = new Map(this.selectedProductsMap());
+    for (const item of items) {
+      if (checked) {
+        next.set(item.id, item);
+      } else {
+        next.delete(item.id);
+      }
+    }
+    this.selectedProductsMap.set(next);
+  }
+
+  clearSelection(): void {
+    this.selectedProductsMap.set(new Map());
+  }
+
+  openShareSingle(product: CatalogProduct): void {
+    if (!this.isSuperAdmin()) return;
+    this.shareDialogProducts.set([product]);
+    this.shareDialogVisible.set(true);
+  }
+
+  openShareBatch(): void {
+    if (!this.isSuperAdmin() || !this.selectedProductsList().length) return;
+    this.shareDialogProducts.set(this.selectedProductsList());
+    this.shareDialogVisible.set(true);
+  }
+
+  openManageShares(product: CatalogProduct): void {
+    if (!this.isSuperAdmin()) return;
+    this.manageSharesProducts.set([product]);
+    this.manageSharesVisible.set(true);
+  }
+
+  openUnlinkBatch(): void {
+    if (!this.isSuperAdmin() || !this.selectedProductsList().length) return;
+    this.manageSharesProducts.set(this.selectedProductsList());
+    this.manageSharesVisible.set(true);
+  }
+
+  onShareCompleted(): void {
+    this.clearSelection();
+    this.load(this.currentPage);
+  }
+
+  onUnlinkCompleted(): void {
+    this.clearSelection();
+    this.load(this.currentPage);
+  }
+
+  sharingScopeLabel(product: CatalogProduct): string {
+    return product.shared || product.sharingScope === 'SHARED' ? 'Compartilhado' : 'Exclusivo';
   }
 
   changeSupplier(id: number | null): void {
@@ -389,7 +524,12 @@ export class CatalogList implements OnInit {
 
   edit(product: CatalogProduct): void {
     if (this.canEdit(product)) {
-      this.router.navigate(['/products', product.id, 'edit']);
+      const cid = this.isSuperAdmin() ? this.sourceCompanyId() : null;
+      if (cid !== null) {
+        this.router.navigate(['/products', product.id, 'edit'], { queryParams: { companyId: cid } });
+      } else {
+        this.router.navigate(['/products', product.id, 'edit']);
+      }
     }
   }
 
@@ -397,11 +537,14 @@ export class CatalogList implements OnInit {
     if (!this.canManage(product) || this.deactivating() !== null) {
       return;
     }
+    const isShared = Boolean(product.shared || product.sharingScope === 'SHARED');
     this.confirmation.confirm({
-      header: 'Desativar produto',
-      message: 'O produto deixará de ser oferecido em novos pedidos, mas continuará consultável no catálogo.',
+      header: isShared ? 'Desvincular produto compartilhado' : 'Desativar produto',
+      message: isShared
+        ? 'O produto será desvinculado apenas desta empresa, preservando outras empresas vinculadas e o histórico de pedidos.'
+        : 'O produto deixará de ser oferecido em novos pedidos, mas continuará consultável no catálogo.',
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Desativar',
+      acceptLabel: isShared ? 'Desvincular' : 'Desativar',
       rejectLabel: 'Cancelar',
       accept: () => {
         if (this.deactivating() !== null) return;
@@ -456,6 +599,6 @@ export class CatalogList implements OnInit {
     this.error.set(false);
     if (this.orderSelection()) this.results.set(null);
     this.requests.next({ page, size: this.size(), query: this.appliedSearch, source: this.source(), priced: this.priced(),
-      supplierId: this.supplierId(), categoryId: this.categoryId(), sort: this.sort() });
+      supplierId: this.supplierId(), categoryId: this.categoryId(), companyId: this.sourceCompanyId(), sort: this.sort() });
   }
 }
